@@ -1,5 +1,7 @@
 """Demo script for testing scrapers during development."""
 
+import asyncio
+
 from scrapers.environment_canada import (
     BuoyData,
     LandStationData,
@@ -71,15 +73,20 @@ def print_land_station_data(data: LandStationData) -> None:
     print(f"  Snow Depth:     {format_value(data.snow_depth_cm, 'cm')}")
 
 
-if __name__ == "__main__":
+async def main() -> None:
+    """Run demo fetching weather data from multiple sources."""
     # Example 1: Marine buoy - Halifax Harbour
-    buoy_result = fetch_buoy_data("44258")
+    buoy_result = await fetch_buoy_data("44258")
     if buoy_result:
         print_buoy_data(buoy_result)
 
     print("\n" + "=" * 50)
 
-    # Example 2: Land station - Western Head, Nova Scotia
-    station_result = fetch_land_station_data("WWE")
+    # Example 2: Land station - Osborne Head, Nova Scotia
+    station_result = await fetch_land_station_data("AOS")
     if station_result:
         print_land_station_data(station_result)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

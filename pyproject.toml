@@ -5,14 +5,16 @@ description = "Surf conditions tracker - aggregates wave and wind data for surf 
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "requests>=2.32.5",
+    "httpx>=0.28.0",
 ]
 
 [dependency-groups]
 dev = [
     "mypy>=1.19.1",
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.0",
+    "respx>=0.22.0",
     "ruff>=0.14.10",
-    "types-requests>=2.32.4.20250913",
 ]
 
 [tool.ruff]
@@ -47,3 +49,7 @@ python_version = "3.14"
 strict = true
 warn_return_any = true
 warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
