@@ -1,0 +1,8 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv
