@@ -128,20 +128,20 @@ async def fetch_buoy_data(station_id: str) -> ObservationData | None:
         return None
 
 
-async def fetch_land_station_data(tc_id: str) -> ObservationData | None:
+async def fetch_land_station_data(station_id: str) -> ObservationData | None:
     """Fetch the latest real-time data for a land-based weather station.
 
     Uses the Environment Canada MSC Datamart (SWOB-ML format).
 
     Args:
-        tc_id: The Transport Canada station ID (e.g., "AOS" for Osborne Head).
-               The "C" prefix will be added automatically if not present.
+        station_id: The Transport Canada station ID (e.g., "AOS" for Osborne Head).
+                    The "C" prefix will be added automatically if not present.
 
     Returns:
         ObservationData with observation data, or None if fetch failed.
     """
     # Ensure TC ID has the "C" prefix for Canadian stations
-    tc_id = "C" + tc_id.upper() if not tc_id.upper().startswith("C") else tc_id.upper()
+    tc_id = "C" + station_id.upper() if not station_id.upper().startswith("C") else station_id.upper()
 
     # URL for latest observation (simplest approach - no date directory needed)
     latest_url = f"https://dd.weather.gc.ca/today/observations/swob-ml/latest/{tc_id}-AUTO-swob.xml"
