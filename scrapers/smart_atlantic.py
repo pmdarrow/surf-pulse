@@ -59,7 +59,7 @@ async def _get_dataset_info(
     for row in data.get("table", {}).get("rows", []):
         if row[0] == "variable":
             fields.append(row[1])
-        elif row[0] == "attribute" and row[1] == "NC_GLOBAL" and row[2] == "long_name":
+        elif row[0] == "attribute" and row[1] == "NC_GLOBAL" and row[2] == "title":
             long_name = row[4]
 
     return fields, long_name
