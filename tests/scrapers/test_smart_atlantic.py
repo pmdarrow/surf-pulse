@@ -61,7 +61,7 @@ class TestFetchStationData:
         assert isinstance(result, ObservationData)
         assert result.station_id == "SMA_halifax"
         assert result.source == "smart_atlantic"
-        assert result.station_name == "smb_halifax"
+        assert result.station_name == "Halifax Harbour Smart Buoy"
         assert result.timestamp == datetime(2025, 12, 23, 23, 53, 1, tzinfo=UTC)
         assert result.latitude == 44.556
         assert result.longitude == -63.544

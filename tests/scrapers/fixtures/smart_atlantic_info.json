@@ -3,6 +3,7 @@
     "columnNames": ["Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"],
     "columnTypes": ["String", "String", "String", "String", "String"],
     "rows": [
+      ["attribute", "NC_GLOBAL", "long_name", "String", "Halifax Harbour Smart Buoy"],
       ["variable", "station_name", null, "String", null],
       ["variable", "time", null, "String", null],
       ["variable", "longitude", null, "double", null],

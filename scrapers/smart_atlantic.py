@@ -36,15 +36,17 @@ from .parsing import (
 SOURCE = "smart_atlantic"
 
 
-async def _get_dataset_fields(client: httpx.AsyncClient, dataset_id: str) -> list[str]:
-    """Fetch the available fields for a dataset.
+async def _get_dataset_info(
+    client: httpx.AsyncClient, dataset_id: str
+) -> tuple[list[str], str | None]:
+    """Fetch the available fields and metadata for a dataset.
 
     Args:
         client: The HTTP client to use.
         dataset_id: The dataset ID.
 
     Returns:
-        List of field names available in the dataset.
+        Tuple of (field names, long_name or None).
     """
     info_url = f"https://www.smartatlantic.ca/erddap/info/{dataset_id}/index.json"
     response = await client.get(info_url)
@@ -52,10 +54,15 @@ async def _get_dataset_fields(client: httpx.AsyncClient, dataset_id: str) -> lis
 
     data = response.json()
     fields = []
+    long_name = None
+
     for row in data.get("table", {}).get("rows", []):
         if row[0] == "variable":
             fields.append(row[1])
-    return fields
+        elif row[0] == "attribute" and row[1] == "NC_GLOBAL" and row[2] == "long_name":
+            long_name = row[4]
+
+    return fields, long_name
 
 
 def _build_erddap_url(dataset_id: str, fields: list[str]) -> str:
@@ -79,7 +86,9 @@ def _build_erddap_url(dataset_id: str, fields: list[str]) -> str:
     return base_url + query
 
 
-def _parse_response(dataset_id: str, data: dict) -> ObservationData | None:
+def _parse_response(
+    dataset_id: str, data: dict, long_name: str | None = None
+) -> ObservationData | None:
     """Parse the ERDDAP JSON response into an ObservationData object.
 
     Args:
@@ -107,10 +116,13 @@ def _parse_response(dataset_id: str, data: dict) -> ObservationData | None:
     wind_gust_ms = parse_float(values.get("wind_spd_max"))
     current_speed_mms = parse_int(values.get("curr_spd_avg"))
 
+    # Prefer long_name from metadata, fall back to station_name from data
+    station_name = long_name or parse_str(values.get("station_name"))
+
     return ObservationData(
         station_id=dataset_id,
         source=SOURCE,
-        station_name=parse_str(values.get("station_name")),
+        station_name=station_name,
         timestamp=parse_timestamp(values.get("time")),
         latitude=parse_float(values.get("latitude")),
         longitude=parse_float(values.get("longitude")),
@@ -159,8 +171,8 @@ async def fetch_station_data(dataset_id: str) -> ObservationData | None:
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
-            # First, get available fields for this dataset
-            fields = await _get_dataset_fields(client, dataset_id)
+            # First, get available fields and metadata for this dataset
+            fields, long_name = await _get_dataset_info(client, dataset_id)
 
             if not fields:
                 return None
@@ -172,7 +184,7 @@ async def fetch_station_data(dataset_id: str) -> ObservationData | None:
             response.raise_for_status()
 
             data = response.json()
-            return _parse_response(dataset_id, data)
+            return _parse_response(dataset_id, data, long_name)
 
     except httpx.HTTPStatusError:
         return None
