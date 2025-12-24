@@ -100,9 +100,7 @@ class TestFetchBuoyData:
 
     async def test_returns_none_on_poi_error(self, respx_mock: MockRouter) -> None:
         """Test returns None when POI endpoint fails."""
-        respx_mock.get(url__regex=r".*/api/poi/.*").mock(
-            return_value=httpx.Response(500)
-        )
+        respx_mock.get(url__regex=r".*/api/poi/.*").mock(return_value=httpx.Response(500))
 
         result = await fetch_buoy_data("SPOT-31011C")
 
@@ -137,9 +135,7 @@ class TestFetchBuoyData:
 class TestListBuoys:
     """Tests for list_buoys function."""
 
-    async def test_lists_spotter_buoys(
-        self, respx_mock: MockRouter, poi_json: dict
-    ) -> None:
+    async def test_lists_spotter_buoys(self, respx_mock: MockRouter, poi_json: dict) -> None:
         """Test that only spotterBuoy entries are returned."""
         respx_mock.get(url__regex=r".*/api/poi/.*").mock(
             return_value=httpx.Response(200, json=poi_json)
@@ -175,9 +171,7 @@ class TestListBuoys:
 
     async def test_returns_empty_list_on_404(self, respx_mock: MockRouter) -> None:
         """Test returns empty list when endpoint not found."""
-        respx_mock.get(url__regex=r".*/api/poi/.*").mock(
-            return_value=httpx.Response(404)
-        )
+        respx_mock.get(url__regex=r".*/api/poi/.*").mock(return_value=httpx.Response(404))
 
         result = await list_buoys()
 

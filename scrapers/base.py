@@ -66,4 +66,3 @@ class ObservationData:
     current_speed_ms: float | None = None
     current_dir_deg: int | None = None
     tide_height_m: float | None = None
-

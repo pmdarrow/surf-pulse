@@ -141,7 +141,9 @@ async def fetch_land_station_data(station_id: str) -> ObservationData | None:
         ObservationData with observation data, or None if fetch failed.
     """
     # Ensure TC ID has the "C" prefix for Canadian stations
-    tc_id = "C" + station_id.upper() if not station_id.upper().startswith("C") else station_id.upper()
+    tc_id = (
+        "C" + station_id.upper() if not station_id.upper().startswith("C") else station_id.upper()
+    )
 
     # URL for latest observation (simplest approach - no date directory needed)
     latest_url = f"https://dd.weather.gc.ca/today/observations/swob-ml/latest/{tc_id}-AUTO-swob.xml"

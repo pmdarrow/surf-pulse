@@ -16,6 +16,7 @@ Data Notes:
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -41,7 +42,7 @@ class BuoyInfo:
     is_active: bool = True
 
 
-def _extract_latest_value(series_data: list) -> tuple[int | None, float | None]:
+def _extract_latest_value(series_data: list[Any]) -> tuple[int | None, float | None]:
     """Extract latest timestamp and value from series data.
 
     Args:
@@ -61,7 +62,7 @@ def _extract_latest_value(series_data: list) -> tuple[int | None, float | None]:
 
 
 def _extract_latest_with_direction(
-    series_data: list,
+    series_data: list[Any],
 ) -> tuple[int | None, float | None, int | None]:
     """Extract latest timestamp, value, and direction from series data.
 
@@ -81,7 +82,7 @@ def _extract_latest_with_direction(
     return parse_int(latest[0]), parse_float(latest[1]), parse_int(latest[2])
 
 
-def _parse_timeseries_response(buoy_id: str, data: list) -> ObservationData | None:
+def _parse_timeseries_response(buoy_id: str, data: list[Any]) -> ObservationData | None:
     """Parse the timeseries API response into an ObservationData object.
 
     Args:
@@ -120,9 +121,7 @@ def _parse_timeseries_response(buoy_id: str, data: list) -> ObservationData | No
             for series in series_list:
                 name = series.get("name", "")
                 if "Peak Period" in name:
-                    ts, val, direction = _extract_latest_with_direction(
-                        series.get("data", [])
-                    )
+                    ts, val, direction = _extract_latest_with_direction(series.get("data", []))
                     if ts:
                         timestamp_ms = ts
                     peak_wave_period_s = val
@@ -140,9 +139,7 @@ def _parse_timeseries_response(buoy_id: str, data: list) -> ObservationData | No
                         timestamp_ms = ts
                     wind_speed_kts = val
                 elif name == "Wind Direction":
-                    _, _, direction = _extract_latest_with_direction(
-                        series.get("data", [])
-                    )
+                    _, _, direction = _extract_latest_with_direction(series.get("data", []))
                     wind_dir_deg = direction
 
         elif title == "Sea Surface Temperature":

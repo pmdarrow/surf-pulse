@@ -133,9 +133,7 @@ class TestFetchStationData:
 
         assert result is None
 
-    async def test_returns_none_on_404_error(
-        self, respx_mock: MockRouter, info_json: dict
-    ) -> None:
+    async def test_returns_none_on_404_error(self, respx_mock: MockRouter, info_json: dict) -> None:
         """Test returns None when dataset not found (404)."""
         respx_mock.get(url__regex=r".*/info/SMA_invalid/index\.json").mock(
             return_value=httpx.Response(404)
@@ -145,9 +143,7 @@ class TestFetchStationData:
 
         assert result is None
 
-    async def test_returns_none_on_request_exception(
-        self, respx_mock: MockRouter
-    ) -> None:
+    async def test_returns_none_on_request_exception(self, respx_mock: MockRouter) -> None:
         """Test returns None on network errors."""
         respx_mock.get(url__regex=r".*/info/SMA_halifax/index\.json").mock(
             side_effect=httpx.ConnectError("Network error")
@@ -161,9 +157,7 @@ class TestFetchStationData:
 class TestListStationDatasets:
     """Tests for list_datasets function."""
 
-    async def test_lists_sma_datasets(
-        self, respx_mock: MockRouter, datasets_json: dict
-    ) -> None:
+    async def test_lists_sma_datasets(self, respx_mock: MockRouter, datasets_json: dict) -> None:
         """Test that only SMA_ datasets are returned."""
         respx_mock.get(url__regex=r".*/tabledap/allDatasets\.json.*").mock(
             return_value=httpx.Response(200, json=datasets_json)

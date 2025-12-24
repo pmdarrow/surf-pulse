@@ -21,6 +21,8 @@ Data Notes:
 - Current speed is in mm/s
 """
 
+from typing import Any
+
 import httpx
 
 from .base import ObservationData
@@ -81,19 +83,20 @@ def _build_erddap_url(dataset_id: str, fields: list[str]) -> str:
     # - Request specified fields
     # - Filter to last 2 hours using ERDDAP's relative time syntax
     # - Get the row with maximum time value (latest observation)
-    query = f"?{','.join(fields)}&time>now-2hours&orderByMax(\"time\")"
+    query = f'?{",".join(fields)}&time>now-2hours&orderByMax("time")'
 
     return base_url + query
 
 
 def _parse_response(
-    dataset_id: str, data: dict, long_name: str | None = None
+    dataset_id: str, data: dict[str, Any], long_name: str | None = None
 ) -> ObservationData | None:
     """Parse the ERDDAP JSON response into an ObservationData object.
 
     Args:
         dataset_id: The dataset ID for reference.
         data: The parsed JSON response.
+        long_name: Optional friendly station name from metadata.
 
     Returns:
         ObservationData with the latest observation, or None if no data.
@@ -108,8 +111,7 @@ def _parse_response(
     # Get the first (and should be only) row
     row = rows[0]
 
-    # Build a dict mapping column names to values
-    values = dict(zip(column_names, row))
+    values = dict(zip(column_names, row, strict=True))
 
     # Parse raw values
     wind_speed_ms = parse_float(values.get("wind_spd_avg"))

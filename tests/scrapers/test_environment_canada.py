@@ -100,9 +100,7 @@ class TestFetchBuoyData:
         first_call_url = str(dir_route.calls[0].request.url)
         assert "4400258" in first_call_url
 
-    async def test_returns_none_when_no_observations_found(
-        self, respx_mock: MockRouter
-    ) -> None:
+    async def test_returns_none_when_no_observations_found(self, respx_mock: MockRouter) -> None:
         """Test returns None when directory listing has no XML files."""
         respx_mock.get(url__regex=r".*/moored-buoys/\d+/4400258/$").mock(
             return_value=httpx.Response(200, text="<html><body>No files</body></html>")
@@ -114,17 +112,13 @@ class TestFetchBuoyData:
 
     async def test_returns_none_on_404_error(self, respx_mock: MockRouter) -> None:
         """Test returns None when station not found (404)."""
-        respx_mock.get(url__regex=r".*/moored-buoys/.*").mock(
-            return_value=httpx.Response(404)
-        )
+        respx_mock.get(url__regex=r".*/moored-buoys/.*").mock(return_value=httpx.Response(404))
 
         result = await fetch_buoy_data("99999")
 
         assert result is None
 
-    async def test_returns_none_on_request_exception(
-        self, respx_mock: MockRouter
-    ) -> None:
+    async def test_returns_none_on_request_exception(self, respx_mock: MockRouter) -> None:
         """Test returns None on network errors."""
         respx_mock.get(url__regex=r".*/moored-buoys/.*").mock(
             side_effect=httpx.ConnectError("Network error")
@@ -209,9 +203,7 @@ class TestFetchLandStationData:
 
         assert result is None
 
-    async def test_returns_none_on_request_exception(
-        self, respx_mock: MockRouter
-    ) -> None:
+    async def test_returns_none_on_request_exception(self, respx_mock: MockRouter) -> None:
         """Test returns None on network errors."""
         respx_mock.get(url__regex=r".*/latest/.*-AUTO-swob\.xml$").mock(
             side_effect=httpx.ConnectError("Network error")
@@ -221,9 +213,7 @@ class TestFetchLandStationData:
 
         assert result is None
 
-    async def test_returns_none_on_xml_parse_error(
-        self, respx_mock: MockRouter
-    ) -> None:
+    async def test_returns_none_on_xml_parse_error(self, respx_mock: MockRouter) -> None:
         """Test returns None when XML parsing fails."""
         respx_mock.get(url__regex=r".*/latest/CAOS-AUTO-swob\.xml$").mock(
             return_value=httpx.Response(200, content=b"<invalid xml")
