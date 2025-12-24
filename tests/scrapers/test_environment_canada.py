@@ -19,13 +19,13 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 @pytest.fixture
 def buoy_xml() -> bytes:
     """Load buoy XML fixture."""
-    return (FIXTURES_DIR / "buoy_44258.xml").read_bytes()
+    return (FIXTURES_DIR / "environment_canada_buoy_44258.xml").read_bytes()
 
 
 @pytest.fixture
 def land_station_xml() -> bytes:
     """Load land station XML fixture."""
-    return (FIXTURES_DIR / "land_station_aos.xml").read_bytes()
+    return (FIXTURES_DIR / "environment_canada_land_station_aos.xml").read_bytes()
 
 
 @pytest.fixture

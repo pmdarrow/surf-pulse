@@ -1,0 +1,15 @@
+{
+  "table": {
+    "columnNames": ["datasetID"],
+    "columnTypes": ["String"],
+    "columnUnits": [null],
+    "rows": [
+      ["allDatasets"],
+      ["SMA_halifax"],
+      ["SMA_st_johns"],
+      ["SMA_saint_john"],
+      ["other_dataset"]
+    ]
+  }
+}
+

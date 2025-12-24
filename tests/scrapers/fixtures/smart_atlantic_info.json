@@ -1,0 +1,27 @@
+{
+  "table": {
+    "columnNames": ["Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"],
+    "columnTypes": ["String", "String", "String", "String", "String"],
+    "rows": [
+      ["variable", "station_name", null, "String", null],
+      ["variable", "time", null, "String", null],
+      ["variable", "longitude", null, "double", null],
+      ["variable", "latitude", null, "double", null],
+      ["variable", "wind_spd_avg", null, "float", null],
+      ["variable", "wind_spd_max", null, "float", null],
+      ["variable", "wind_dir_avg", null, "short", null],
+      ["variable", "air_temp_avg", null, "float", null],
+      ["variable", "air_pressure_avg", null, "float", null],
+      ["variable", "surface_temp_avg", null, "float", null],
+      ["variable", "wave_ht_max", null, "float", null],
+      ["variable", "wave_ht_sig", null, "float", null],
+      ["variable", "wave_dir_avg", null, "double", null],
+      ["variable", "wave_spread_avg", null, "double", null],
+      ["variable", "wave_period_max", null, "float", null],
+      ["variable", "curr_spd_avg", null, "short", null],
+      ["variable", "curr_dir_avg", null, "short", null],
+      ["variable", "wind_chill", null, "float", null]
+    ]
+  }
+}
+
