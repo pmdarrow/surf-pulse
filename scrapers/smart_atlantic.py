@@ -129,29 +129,23 @@ def _parse_response(
         timestamp=parse_timestamp(values.get("time")),
         latitude=parse_float(values.get("latitude")),
         longitude=parse_float(values.get("longitude")),
-        # Wind (convert m/s to km/h)
         wind_speed_kmh=ms_to_kmh(wind_speed_ms),
         wind_gust_kmh=ms_to_kmh(wind_gust_ms),
         wind_dir_deg=parse_int(values.get("wind_dir_avg")),
         wind_chill_c=parse_float(values.get("wind_chill")),
-        # Temperature
         air_temp_c=parse_float(values.get("air_temp_avg")),
         dew_point_c=parse_float(values.get("air_dewpoint_avg")),
         humidex_c=parse_float(values.get("humidex")),
         sea_temp_c=parse_float(values.get("surface_temp_avg")),
-        # Atmosphere (mbar = hPa, no conversion needed)
         humidity_pct=parse_float(values.get("air_humidity_avg")),
         pressure_hpa=parse_float(values.get("air_pressure_avg")),
-        # Waves
         sig_wave_height_m=parse_float(values.get("wave_ht_sig")),
         max_wave_height_m=parse_float(values.get("wave_ht_max")),
         peak_wave_period_s=parse_float(values.get("wave_period_max")),
         wave_dir_deg=parse_int(parse_float(values.get("wave_dir_avg"))),
         wave_spread_deg=parse_float(values.get("wave_spread_avg")),
-        # Current (convert mm/s to m/s)
         current_speed_ms=mms_to_ms(parse_float(current_speed_mms)),
         current_dir_deg=parse_int(values.get("curr_dir_avg")),
-        # Tide
         tide_height_m=parse_float(values.get("tide_ht_avg")),
     )
 

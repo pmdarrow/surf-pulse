@@ -154,15 +154,12 @@ def _parse_timeseries_response(buoy_id: str, data: list[Any]) -> ObservationData
         station_id=buoy_id,
         source=SOURCE,
         timestamp=parse_timestamp(timestamp_ms),
-        # Waves (convert feet to meters)
         sig_wave_height_m=feet_to_m(sig_wave_height_ft),
         peak_wave_period_s=peak_wave_period_s,
         mean_wave_period_s=mean_wave_period_s,
         wave_dir_deg=wave_dir_deg,
-        # Wind (convert knots to km/h)
         wind_speed_kmh=knots_to_kmh(wind_speed_kts),
         wind_dir_deg=wind_dir_deg,
-        # Temperature (already Celsius)
         sea_temp_c=sea_temp_c,
     )
 

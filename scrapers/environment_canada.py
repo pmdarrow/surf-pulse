@@ -103,20 +103,16 @@ async def fetch_buoy_data(station_id: str) -> ObservationData | None:
                 latitude=parse_float(get("lat")),
                 longitude=parse_float(get("long")),
                 timestamp=parse_timestamp(get("date_tm")),
-                # Wind (already km/h)
                 wind_speed_kmh=parse_float(get("avg_wnd_spd_pst10mts")),
                 wind_gust_kmh=parse_float(get("max_wnd_spd_pst10mts")),
                 wind_dir_deg=parse_int(get("avg_wnd_dir_pst10mts")),
-                # Waves
                 sig_wave_height_m=parse_float(get("avg_sig_wave_hgt_pst20mts")),
                 sig_wave_period_s=parse_float(get("avg_sig_wave_pd_pst20mts")),
                 max_wave_height_m=parse_float(get("max_wave_hgt_pst20mts")),
                 peak_wave_period_s=parse_float(get("pk_wave_pd_pst20mts")),
                 wave_dir_deg=parse_int(get("avg_pk_wave_dir_pst20mts")),
-                # Temperature
                 air_temp_c=parse_float(get("avg_air_temp_pst10mts")),
                 sea_temp_c=parse_float(get("avg_sea_sfc_temp_pst10mts")),
-                # Pressure (sea level)
                 pressure_hpa=parse_float(get("avg_mslp_pst10mts")),
             )
 
@@ -169,20 +165,15 @@ async def fetch_land_station_data(station_id: str) -> ObservationData | None:
                 longitude=parse_float(get("long")),
                 elevation_m=parse_float(get("stn_elev")),
                 timestamp=parse_timestamp(get("date_tm")),
-                # Temperature
                 air_temp_c=parse_float(get("air_temp")),
                 max_temp_1hr_c=parse_float(get("max_air_temp_pst1hr")),
                 min_temp_1hr_c=parse_float(get("min_air_temp_pst1hr")),
                 dew_point_c=parse_float(get("dwpt_temp")),
-                # Humidity
                 humidity_pct=parse_float(parse_int(get("rel_hum"))),
-                # Wind (already km/h)
                 wind_speed_kmh=parse_float(get("avg_wnd_spd_10m_pst10mts")),
                 wind_gust_kmh=parse_float(get("max_wnd_spd_10m_pst1hr")),
                 wind_dir_deg=parse_int(get("avg_wnd_dir_10m_pst10mts")),
-                # Pressure (sea level)
                 pressure_hpa=parse_float(get("mslp")),
-                # Precipitation
                 precip_1hr_mm=parse_float(get("pcpn_amt_pst1hr")),
                 precip_24hr_mm=parse_float(get("pcpn_amt_pst24hrs")),
                 snow_depth_cm=parse_float(get("avg_snw_dpth_pst5mts")),
