@@ -1,14 +1,15 @@
 """Tests for SmartAtlantic scraper."""
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 from respx import MockRouter
 
+from scrapers.base import ObservationData
 from scrapers.smart_atlantic import (
-    StationData,
     fetch_station_data,
     list_datasets,
 )
@@ -57,25 +58,29 @@ class TestFetchStationData:
         result = await fetch_station_data("SMA_halifax")
 
         assert result is not None
-        assert isinstance(result, StationData)
-        assert result.dataset_id == "SMA_halifax"
+        assert isinstance(result, ObservationData)
+        assert result.station_id == "SMA_halifax"
+        assert result.source == "smart_atlantic"
         assert result.station_name == "smb_halifax"
-        assert result.timestamp_utc == "2025-12-23T23:53:01Z"
+        assert result.timestamp == datetime(2025, 12, 23, 23, 53, 1, tzinfo=UTC)
         assert result.latitude == 44.556
         assert result.longitude == -63.544
-        assert result.wind_speed_ms == 8.5
-        assert result.wind_gust_ms == 12.3
-        assert result.wind_dir == 315
+        # Wind speed converted from m/s to km/h (8.5 * 3.6 = 30.6)
+        assert result.wind_speed_kmh == 30.6
+        # Wind gust converted from m/s to km/h (12.3 * 3.6 = 44.28)
+        assert result.wind_gust_kmh == 44.28
+        assert result.wind_dir_deg == 315
         assert result.air_temp_c == 2.1
-        assert result.air_pressure_mbar == 1015.2
+        assert result.pressure_hpa == 1015.2
         assert result.sea_temp_c == 6.8
         assert result.sig_wave_height_m == 1.2
         assert result.max_wave_height_m == 1.8
-        assert result.wave_period_s == 8.5
-        assert result.wave_direction == 135.0
-        assert result.wave_spread == 45.0
-        assert result.current_speed_mms == 250
-        assert result.current_direction == 180
+        assert result.peak_wave_period_s == 8.5
+        assert result.wave_dir_deg == 135
+        assert result.wave_spread_deg == 45.0
+        # Current speed converted from mm/s to m/s (250 / 1000 = 0.25)
+        assert result.current_speed_ms == 0.25
+        assert result.current_dir_deg == 180
         assert result.wind_chill_c == -2.5
 
     async def test_adds_sma_prefix_if_missing(
@@ -92,7 +97,7 @@ class TestFetchStationData:
         result = await fetch_station_data("halifax")
 
         assert result is not None
-        assert result.dataset_id == "SMA_halifax"
+        assert result.station_id == "SMA_halifax"
         assert route.called
         call_url = str(route.calls[0].request.url)
         assert "SMA_halifax" in call_url
@@ -111,7 +116,7 @@ class TestFetchStationData:
         result = await fetch_station_data("SMA_halifax")
 
         assert result is not None
-        assert result.dataset_id == "SMA_halifax"
+        assert result.station_id == "SMA_halifax"
 
     async def test_returns_none_when_no_data(
         self, respx_mock: MockRouter, empty_json: dict, info_json: dict
@@ -189,4 +194,3 @@ class TestListStationDatasets:
         result = await list_datasets()
 
         assert result == []
-

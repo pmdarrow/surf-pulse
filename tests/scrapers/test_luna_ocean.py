@@ -1,14 +1,15 @@
 """Tests for LunaOcean scraper."""
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 from respx import MockRouter
 
+from scrapers.base import ObservationData
 from scrapers.luna_ocean import (
-    BuoyData,
     BuoyInfo,
     fetch_buoy_data,
     list_buoys,
@@ -52,18 +53,22 @@ class TestFetchBuoyData:
         result = await fetch_buoy_data("SPOT-31011C")
 
         assert result is not None
-        assert isinstance(result, BuoyData)
-        assert result.buoy_id == "SPOT-31011C"
-        assert result.location_name == "Wine Harbour Buoy"
+        assert isinstance(result, ObservationData)
+        assert result.station_id == "SPOT-31011C"
+        assert result.source == "luna_ocean"
+        assert result.station_name == "Wine Harbour Buoy"
         assert result.latitude == 44.9891983
         assert result.longitude == -61.7655133
-        assert result.timestamp_utc == 1766540484000
-        assert result.sig_wave_height_ft == pytest.approx(1.936, rel=0.01)
+        # Timestamp: 1766559684000 ms -> 2025-12-24T01:41:24 UTC
+        assert result.timestamp == datetime(2025, 12, 24, 1, 41, 24, tzinfo=UTC)
+        # Wave height converted from feet to meters (1.936 * 0.3048)
+        assert result.sig_wave_height_m == 0.59
         assert result.peak_wave_period_s == 9.3
         assert result.mean_wave_period_s == 4.8
-        assert result.wave_direction == pytest.approx(219.531, rel=0.01)
-        assert result.wind_speed_kts == 7.76
-        assert result.wind_direction == 302
+        assert result.wave_dir_deg == 219  # Truncated from 219.531
+        # Wind speed converted from knots to km/h (7.76 * 1.852)
+        assert result.wind_speed_kmh == 14.37
+        assert result.wind_dir_deg == 302
         assert result.sea_temp_c == 4.48
 
     async def test_returns_none_when_buoy_not_found(
@@ -177,4 +182,3 @@ class TestListBuoys:
         result = await list_buoys()
 
         assert result == []
-

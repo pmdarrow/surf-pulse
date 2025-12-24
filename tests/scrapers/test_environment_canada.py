@@ -1,14 +1,14 @@
 """Tests for Environment Canada scraper."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 from respx import MockRouter
 
+from scrapers.base import ObservationData
 from scrapers.environment_canada import (
-    BuoyData,
-    LandStationData,
     fetch_buoy_data,
     fetch_land_station_data,
 )
@@ -60,24 +60,24 @@ class TestFetchBuoyData:
         result = await fetch_buoy_data("44258")
 
         assert result is not None
-        assert isinstance(result, BuoyData)
+        assert isinstance(result, ObservationData)
         assert result.station_id == "44258"
+        assert result.source == "environment_canada"
         assert result.station_name == "HALIFAX HARBOUR"
-        assert result.timestamp_utc == "2025-12-23T22:05:00.000Z"
+        assert result.timestamp == datetime(2025, 12, 23, 22, 5, 0, tzinfo=UTC)
         assert result.latitude == 44.502
         assert result.longitude == -63.403
         assert result.wind_speed_kmh == 21.6
         assert result.wind_gust_kmh == 26.6
-        assert result.wind_dir == 342
+        assert result.wind_dir_deg == 342
         assert result.sig_wave_height_m == 0.6
         assert result.sig_wave_period_s == 5.6
         assert result.max_wave_height_m == 1.0
         assert result.peak_wave_period_s == 9.1
-        assert result.wave_direction == 202
+        assert result.wave_dir_deg == 202
         assert result.air_temp_c == -5.9
         assert result.sea_temp_c == 4.5
-        assert result.station_pressure_hpa == 1022.8
-        assert result.sea_level_pressure_hpa == 1022.8
+        assert result.pressure_hpa == 1022.8
 
     async def test_converts_5_digit_station_id_to_7_digit(
         self, respx_mock: MockRouter, buoy_xml: bytes, buoy_directory_html: str
@@ -149,10 +149,11 @@ class TestFetchLandStationData:
         result = await fetch_land_station_data("AOS")
 
         assert result is not None
-        assert isinstance(result, LandStationData)
+        assert isinstance(result, ObservationData)
         assert result.station_id == "CAOS"
+        assert result.source == "environment_canada"
         assert result.station_name == "OSBORNE HEAD"
-        assert result.timestamp_utc == "2025-12-23T23:00:00.000Z"
+        assert result.timestamp == datetime(2025, 12, 23, 23, 0, 0, tzinfo=UTC)
         assert result.latitude == 44.612771
         assert result.longitude == -63.4225
         assert result.elevation_m == 31.639
@@ -160,12 +161,11 @@ class TestFetchLandStationData:
         assert result.max_temp_1hr_c == -8.4
         assert result.min_temp_1hr_c == -9.2
         assert result.dew_point_c == -15.1
-        assert result.rel_humidity_pct == 60
+        assert result.humidity_pct == 60.0
         assert result.wind_speed_kmh == 10.2
         assert result.wind_gust_kmh == 14.1
-        assert result.wind_dir == 325
-        assert result.station_pressure_hpa == 1018.9
-        assert result.sea_level_pressure_hpa == 1023.0
+        assert result.wind_dir_deg == 325
+        assert result.pressure_hpa == 1023.0
         assert result.precip_1hr_mm is None
         assert result.precip_24hr_mm is None
         assert result.snow_depth_cm is None

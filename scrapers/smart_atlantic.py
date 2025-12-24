@@ -21,65 +21,19 @@ Data Notes:
 - Current speed is in mm/s
 """
 
-from dataclasses import dataclass
-
 import httpx
 
+from .base import ObservationData
+from .parsing import (
+    mms_to_ms,
+    ms_to_kmh,
+    parse_float,
+    parse_int,
+    parse_str,
+    parse_timestamp,
+)
 
-@dataclass
-class StationData:
-    """SmartAtlantic buoy/station observation data."""
-
-    dataset_id: str
-    station_name: str | None = None
-    timestamp_utc: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
-    wind_speed_ms: float | None = None
-    wind_gust_ms: float | None = None
-    wind_dir: int | None = None
-    wind_chill_c: float | None = None
-    air_temp_c: float | None = None
-    air_pressure_mbar: float | None = None
-    humidity_pct: float | None = None
-    dew_point_c: float | None = None
-    humidex_c: float | None = None
-    sea_temp_c: float | None = None
-    sig_wave_height_m: float | None = None
-    max_wave_height_m: float | None = None
-    wave_period_s: float | None = None
-    wave_direction: float | None = None
-    wave_spread: float | None = None
-    current_speed_mms: int | None = None
-    current_direction: int | None = None
-    tide_height_m: float | None = None
-
-
-def _get_float(val: float | int | str | None) -> float | None:
-    """Convert value to float, returning None for missing values."""
-    if val is None:
-        return None
-    try:
-        return float(val)
-    except (ValueError, TypeError):
-        return None
-
-
-def _get_int(val: float | int | str | None) -> int | None:
-    """Convert value to int, returning None for missing values."""
-    if val is None:
-        return None
-    try:
-        return int(float(val))
-    except (ValueError, TypeError):
-        return None
-
-
-def _get_str(val: str | None) -> str | None:
-    """Return string or None for missing values."""
-    if val is None:
-        return None
-    return str(val)
+SOURCE = "smart_atlantic"
 
 
 async def _get_dataset_fields(client: httpx.AsyncClient, dataset_id: str) -> list[str]:
@@ -125,15 +79,15 @@ def _build_erddap_url(dataset_id: str, fields: list[str]) -> str:
     return base_url + query
 
 
-def _parse_response(dataset_id: str, data: dict) -> StationData | None:
-    """Parse the ERDDAP JSON response into a StationData object.
+def _parse_response(dataset_id: str, data: dict) -> ObservationData | None:
+    """Parse the ERDDAP JSON response into an ObservationData object.
 
     Args:
         dataset_id: The dataset ID for reference.
         data: The parsed JSON response.
 
     Returns:
-        StationData with the latest observation, or None if no data.
+        ObservationData with the latest observation, or None if no data.
     """
     table = data.get("table", {})
     column_names = table.get("columnNames", [])
@@ -148,35 +102,46 @@ def _parse_response(dataset_id: str, data: dict) -> StationData | None:
     # Build a dict mapping column names to values
     values = dict(zip(column_names, row))
 
-    return StationData(
-        dataset_id=dataset_id,
-        station_name=_get_str(values.get("station_name")),
-        timestamp_utc=_get_str(values.get("time")),
-        latitude=_get_float(values.get("latitude")),
-        longitude=_get_float(values.get("longitude")),
-        # Wind
-        wind_speed_ms=_get_float(values.get("wind_spd_avg")),
-        wind_gust_ms=_get_float(values.get("wind_spd_max")),
-        wind_dir=_get_int(values.get("wind_dir_avg")),
-        wind_chill_c=_get_float(values.get("wind_chill")),
-        air_temp_c=_get_float(values.get("air_temp_avg")),
-        air_pressure_mbar=_get_float(values.get("air_pressure_avg")),
-        humidity_pct=_get_float(values.get("air_humidity_avg")),
-        dew_point_c=_get_float(values.get("air_dewpoint_avg")),
-        humidex_c=_get_float(values.get("humidex")),
-        sea_temp_c=_get_float(values.get("surface_temp_avg")),
-        sig_wave_height_m=_get_float(values.get("wave_ht_sig")),
-        max_wave_height_m=_get_float(values.get("wave_ht_max")),
-        wave_period_s=_get_float(values.get("wave_period_max")),
-        wave_direction=_get_float(values.get("wave_dir_avg")),
-        wave_spread=_get_float(values.get("wave_spread_avg")),
-        current_speed_mms=_get_int(values.get("curr_spd_avg")),
-        current_direction=_get_int(values.get("curr_dir_avg")),
-        tide_height_m=_get_float(values.get("tide_ht_avg")),
+    # Parse raw values
+    wind_speed_ms = parse_float(values.get("wind_spd_avg"))
+    wind_gust_ms = parse_float(values.get("wind_spd_max"))
+    current_speed_mms = parse_int(values.get("curr_spd_avg"))
+
+    return ObservationData(
+        station_id=dataset_id,
+        source=SOURCE,
+        station_name=parse_str(values.get("station_name")),
+        timestamp=parse_timestamp(values.get("time")),
+        latitude=parse_float(values.get("latitude")),
+        longitude=parse_float(values.get("longitude")),
+        # Wind (convert m/s to km/h)
+        wind_speed_kmh=ms_to_kmh(wind_speed_ms),
+        wind_gust_kmh=ms_to_kmh(wind_gust_ms),
+        wind_dir_deg=parse_int(values.get("wind_dir_avg")),
+        wind_chill_c=parse_float(values.get("wind_chill")),
+        # Temperature
+        air_temp_c=parse_float(values.get("air_temp_avg")),
+        dew_point_c=parse_float(values.get("air_dewpoint_avg")),
+        humidex_c=parse_float(values.get("humidex")),
+        sea_temp_c=parse_float(values.get("surface_temp_avg")),
+        # Atmosphere (mbar = hPa, no conversion needed)
+        humidity_pct=parse_float(values.get("air_humidity_avg")),
+        pressure_hpa=parse_float(values.get("air_pressure_avg")),
+        # Waves
+        sig_wave_height_m=parse_float(values.get("wave_ht_sig")),
+        max_wave_height_m=parse_float(values.get("wave_ht_max")),
+        peak_wave_period_s=parse_float(values.get("wave_period_max")),
+        wave_dir_deg=parse_int(parse_float(values.get("wave_dir_avg"))),
+        wave_spread_deg=parse_float(values.get("wave_spread_avg")),
+        # Current (convert mm/s to m/s)
+        current_speed_ms=mms_to_ms(parse_float(current_speed_mms)),
+        current_dir_deg=parse_int(values.get("curr_dir_avg")),
+        # Tide
+        tide_height_m=parse_float(values.get("tide_ht_avg")),
     )
 
 
-async def fetch_station_data(dataset_id: str) -> StationData | None:
+async def fetch_station_data(dataset_id: str) -> ObservationData | None:
     """Fetch the latest real-time data from a SmartAtlantic station.
 
     Uses the SmartAtlantic ERDDAP tabledap API.
@@ -186,7 +151,7 @@ async def fetch_station_data(dataset_id: str) -> StationData | None:
                     Can be with or without "SMA_" prefix.
 
     Returns:
-        StationData with observation data, or None if fetch failed.
+        ObservationData with observation data, or None if fetch failed.
     """
     # Normalize dataset ID - add SMA_ prefix if not present
     if not dataset_id.startswith("SMA_"):
@@ -236,4 +201,3 @@ async def list_datasets() -> list[str]:
 
     except (httpx.HTTPStatusError, httpx.RequestError):
         return []
-

@@ -19,9 +19,14 @@ from dataclasses import dataclass
 
 import httpx
 
+from .base import ObservationData
+from .parsing import feet_to_m, knots_to_kmh, parse_float, parse_int, parse_timestamp
+
 # API endpoints
 POI_URL = "https://lunaocean.app/api/poi/1000100010"
 TIMESERIES_URL = "https://lunaocean.app/api/timeseries/waveBuoy"
+
+SOURCE = "luna_ocean"
 
 
 @dataclass
@@ -34,44 +39,6 @@ class BuoyInfo:
     longitude: float
     credit: str | None = None
     is_active: bool = True
-
-
-@dataclass
-class BuoyData:
-    """LunaOcean Spotter buoy observation data."""
-
-    buoy_id: str
-    location_name: str | None = None
-    timestamp_utc: int | None = None  # Unix timestamp in milliseconds
-    latitude: float | None = None
-    longitude: float | None = None
-    sig_wave_height_ft: float | None = None
-    peak_wave_period_s: float | None = None
-    mean_wave_period_s: float | None = None
-    wave_direction: float | None = None
-    wind_speed_kts: float | None = None
-    wind_direction: int | None = None
-    sea_temp_c: float | None = None
-
-
-def _get_float(val: float | int | str | None) -> float | None:
-    """Convert value to float, returning None for missing values."""
-    if val is None:
-        return None
-    try:
-        return float(val)
-    except (ValueError, TypeError):
-        return None
-
-
-def _get_int(val: float | int | str | None) -> int | None:
-    """Convert value to int, returning None for missing values."""
-    if val is None:
-        return None
-    try:
-        return int(float(val))
-    except (ValueError, TypeError):
-        return None
 
 
 def _extract_latest_value(series_data: list) -> tuple[int | None, float | None]:
@@ -90,7 +57,7 @@ def _extract_latest_value(series_data: list) -> tuple[int | None, float | None]:
     if not latest or len(latest) < 2:
         return None, None
 
-    return _get_int(latest[0]), _get_float(latest[1])
+    return parse_int(latest[0]), parse_float(latest[1])
 
 
 def _extract_latest_with_direction(
@@ -111,24 +78,31 @@ def _extract_latest_with_direction(
     if not latest or len(latest) < 3:
         return None, None, None
 
-    return _get_int(latest[0]), _get_float(latest[1]), _get_int(latest[2])
+    return parse_int(latest[0]), parse_float(latest[1]), parse_int(latest[2])
 
 
-def _parse_timeseries_response(buoy_id: str, data: list) -> BuoyData | None:
-    """Parse the timeseries API response into a BuoyData object.
+def _parse_timeseries_response(buoy_id: str, data: list) -> ObservationData | None:
+    """Parse the timeseries API response into an ObservationData object.
 
     Args:
         buoy_id: The buoy ID for reference.
         data: The parsed JSON response (list of chart data).
 
     Returns:
-        BuoyData with the latest observation, or None if no data.
+        ObservationData with the latest observation, or None if no data.
     """
     if not data:
         return None
 
-    result = BuoyData(buoy_id=buoy_id)
-    timestamp = None
+    # Temporary storage for raw values before conversion
+    timestamp_ms: int | None = None
+    sig_wave_height_ft: float | None = None
+    peak_wave_period_s: float | None = None
+    mean_wave_period_s: float | None = None
+    wave_dir_deg: int | None = None
+    wind_speed_kts: float | None = None
+    wind_dir_deg: int | None = None
+    sea_temp_c: float | None = None
 
     for chart in data:
         title = chart.get("title", "")
@@ -139,8 +113,8 @@ def _parse_timeseries_response(buoy_id: str, data: list) -> BuoyData | None:
                 if series.get("name") == "Significant Wave Height":
                     ts, val = _extract_latest_value(series.get("data", []))
                     if ts:
-                        timestamp = ts
-                    result.sig_wave_height_ft = val
+                        timestamp_ms = ts
+                    sig_wave_height_ft = val
 
         elif title == "Wave Period and Direction":
             for series in series_list:
@@ -150,12 +124,12 @@ def _parse_timeseries_response(buoy_id: str, data: list) -> BuoyData | None:
                         series.get("data", [])
                     )
                     if ts:
-                        timestamp = ts
-                    result.peak_wave_period_s = val
-                    result.wave_direction = _get_float(direction)
+                        timestamp_ms = ts
+                    peak_wave_period_s = val
+                    wave_dir_deg = direction
                 elif "Mean Period" in name and "Peak" not in name:
                     _, val, _ = _extract_latest_with_direction(series.get("data", []))
-                    result.mean_wave_period_s = val
+                    mean_wave_period_s = val
 
         elif title == "Wind Speed and Direction":
             for series in series_list:
@@ -163,34 +137,47 @@ def _parse_timeseries_response(buoy_id: str, data: list) -> BuoyData | None:
                 if name == "Wind Speed":
                     ts, val = _extract_latest_value(series.get("data", []))
                     if ts:
-                        timestamp = ts
-                    result.wind_speed_kts = val
+                        timestamp_ms = ts
+                    wind_speed_kts = val
                 elif name == "Wind Direction":
                     _, _, direction = _extract_latest_with_direction(
                         series.get("data", [])
                     )
-                    result.wind_direction = direction
+                    wind_dir_deg = direction
 
         elif title == "Sea Surface Temperature":
             for series in series_list:
                 if series.get("name") == "Sea Surface Temperature":
                     ts, val = _extract_latest_value(series.get("data", []))
                     if ts:
-                        timestamp = ts
-                    result.sea_temp_c = val
+                        timestamp_ms = ts
+                    sea_temp_c = val
 
-    result.timestamp_utc = timestamp
-    return result
+    return ObservationData(
+        station_id=buoy_id,
+        source=SOURCE,
+        timestamp=parse_timestamp(timestamp_ms),
+        # Waves (convert feet to meters)
+        sig_wave_height_m=feet_to_m(sig_wave_height_ft),
+        peak_wave_period_s=peak_wave_period_s,
+        mean_wave_period_s=mean_wave_period_s,
+        wave_dir_deg=wave_dir_deg,
+        # Wind (convert knots to km/h)
+        wind_speed_kmh=knots_to_kmh(wind_speed_kts),
+        wind_dir_deg=wind_dir_deg,
+        # Temperature (already Celsius)
+        sea_temp_c=sea_temp_c,
+    )
 
 
-async def fetch_buoy_data(buoy_id: str) -> BuoyData | None:
+async def fetch_buoy_data(buoy_id: str) -> ObservationData | None:
     """Fetch the latest real-time data from a LunaOcean Spotter buoy.
 
     Args:
         buoy_id: The Spotter buoy ID (e.g., "SPOT-31011C", "SPOT-1285").
 
     Returns:
-        BuoyData with observation data, or None if fetch failed.
+        ObservationData with observation data, or None if fetch failed.
     """
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -237,7 +224,7 @@ async def fetch_buoy_data(buoy_id: str) -> BuoyData | None:
             result = _parse_timeseries_response(buoy_id, data)
 
             if result:
-                result.location_name = buoy_info["locationName"]
+                result.station_name = buoy_info["locationName"]
                 result.latitude = buoy_info["latitude"]
                 result.longitude = buoy_info["longitude"]
 
@@ -283,4 +270,3 @@ async def list_buoys() -> list[BuoyInfo]:
 
     except (httpx.HTTPStatusError, httpx.RequestError):
         return []
-
