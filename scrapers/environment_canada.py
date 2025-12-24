@@ -140,8 +140,6 @@ async def fetch_buoy_data(station_id: str) -> BuoyData | None:
     # Base URL for marine buoy observations
     base_url = f"https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/{today}/{station_id_7digit}/"
 
-    print(f"Fetching data for Buoy {station_id} from Environment Canada...")
-
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             # First, list the directory to find the latest observation file
@@ -152,7 +150,6 @@ async def fetch_buoy_data(station_id: str) -> BuoyData | None:
             xml_files = re.findall(r'href="([^"]+swob\.xml)"', response.text)
 
             if not xml_files:
-                print(f"No observations found for buoy {station_id} today.")
                 return None
 
             # Get the latest file (last in the sorted list)
@@ -190,17 +187,11 @@ async def fetch_buoy_data(station_id: str) -> BuoyData | None:
                 sea_level_pressure_hpa=_get_float(get("avg_mslp_pst10mts")),
             )
 
-    except httpx.HTTPStatusError as e:
-        if e.response.status_code == 404:
-            print(f"Buoy {station_id} not found. Check the station ID or the buoy may be offline.")
-        else:
-            print(f"API Request Failed: {e}")
+    except httpx.HTTPStatusError:
         return None
-    except httpx.RequestError as e:
-        print(f"API Request Failed: {e}")
+    except httpx.RequestError:
         return None
-    except ET.ParseError as e:
-        print(f"Failed to parse XML: {e}")
+    except ET.ParseError:
         return None
 
 
@@ -221,8 +212,6 @@ async def fetch_land_station_data(tc_id: str) -> LandStationData | None:
 
     # URL for latest observation (simplest approach - no date directory needed)
     latest_url = f"https://dd.weather.gc.ca/today/observations/swob-ml/latest/{tc_id}-AUTO-swob.xml"
-
-    print(f"Fetching data for Station {tc_id} from Environment Canada...")
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -259,15 +248,9 @@ async def fetch_land_station_data(tc_id: str) -> LandStationData | None:
                 snow_depth_cm=_get_float(get("avg_snw_dpth_pst5mts")),
             )
 
-    except httpx.HTTPStatusError as e:
-        if e.response.status_code == 404:
-            print(f"Station {tc_id} not found. Check the station ID.")
-        else:
-            print(f"API Request Failed: {e}")
+    except httpx.HTTPStatusError:
         return None
-    except httpx.RequestError as e:
-        print(f"API Request Failed: {e}")
+    except httpx.RequestError:
         return None
-    except ET.ParseError as e:
-        print(f"Failed to parse XML: {e}")
+    except ET.ParseError:
         return None

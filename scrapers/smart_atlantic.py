@@ -21,7 +21,6 @@ Data Notes:
 - Current speed is in mm/s
 """
 
-import time
 from dataclasses import dataclass
 
 import httpx
@@ -193,48 +192,26 @@ async def fetch_station_data(dataset_id: str) -> StationData | None:
     if not dataset_id.startswith("SMA_"):
         dataset_id = f"SMA_{dataset_id}"
 
-    print(f"Fetching data for {dataset_id} from SmartAtlantic...")
-    total_start = time.perf_counter()
-
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             # First, get available fields for this dataset
-            t0 = time.perf_counter()
             fields = await _get_dataset_fields(client, dataset_id)
-            t1 = time.perf_counter()
-            print(f"  [timing] get_dataset_fields: {(t1 - t0) * 1000:.0f}ms")
 
             if not fields:
-                print(f"No fields found for dataset {dataset_id}")
                 return None
 
             # Build URL with the available fields
             url = _build_erddap_url(dataset_id, fields)
 
-            t2 = time.perf_counter()
             response = await client.get(url)
-            t3 = time.perf_counter()
-            print(f"  [timing] fetch_data: {(t3 - t2) * 1000:.0f}ms")
-
             response.raise_for_status()
 
-            t4 = time.perf_counter()
             data = response.json()
-            result = _parse_response(dataset_id, data)
-            t5 = time.perf_counter()
-            print(f"  [timing] parse: {(t5 - t4) * 1000:.0f}ms")
-            print(f"  [timing] total: {(t5 - total_start) * 1000:.0f}ms")
+            return _parse_response(dataset_id, data)
 
-            return result
-
-    except httpx.HTTPStatusError as e:
-        if e.response.status_code == 404:
-            print(f"Dataset {dataset_id} not found. Check the dataset ID.")
-        else:
-            print(f"API Request Failed: {e}")
+    except httpx.HTTPStatusError:
         return None
-    except httpx.RequestError as e:
-        print(f"API Request Failed: {e}")
+    except httpx.RequestError:
         return None
 
 
@@ -257,7 +234,6 @@ async def list_datasets() -> list[str]:
             # Filter to only SMA_ datasets
             return [row[0] for row in rows if row[0].startswith("SMA_")]
 
-    except (httpx.HTTPStatusError, httpx.RequestError) as e:
-        print(f"Failed to list datasets: {e}")
+    except (httpx.HTTPStatusError, httpx.RequestError):
         return []
 
