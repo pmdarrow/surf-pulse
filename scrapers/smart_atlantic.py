@@ -14,11 +14,8 @@ Available Datasets (buoys and stations):
 - SMA_bonavista: Bonavista buoy
 - Plus many more (wharves, shore stations, etc.)
 
-Data Notes:
-- API returns JSON with columnNames, columnTypes, columnUnits, and rows
-- Time is returned as ISO 8601 string (e.g., "2025-12-23T23:53:01Z")
-- Wind speed is in m/s, wave height in meters, temperature in °C
-- Current speed is in mm/s
+Reporting Intervals:
+- Herring Cove buoy: every 30 minutes (at :23 and :53)
 """
 
 from typing import Any

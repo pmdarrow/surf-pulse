@@ -9,10 +9,8 @@ Available Buoys (spotterBuoy type):
 - SPOT-1285: Cross Island Buoy (Luna Sea Solutions)
 - SPOT-31011C: Wine Harbour Buoy (Confederacy of Mainland Mi'kmaq)
 
-Data Notes:
-- API returns timeseries data with timestamps as Unix milliseconds
-- Wave height is in feet, wind speed in knots, temperature in °C
-- Wave/wind direction is in degrees
+Reporting Intervals:
+- Wine Harbour buoy: every 30 minutes (at :11 and :41)
 """
 
 from dataclasses import dataclass

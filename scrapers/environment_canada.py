@@ -18,10 +18,9 @@ Data Paths:
 - Land stations (by date): https://dd.weather.gc.ca/today/observations/swob-ml/{YYYYMMDD}/{TC_ID}/
 - Marine buoys (by date): https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/{YYYYMMDD}/{WMO_ID_7DIGIT}/
 
-Data Notes:
-- Buoys report hourly (at :05 past the hour)
-- Wave data (pst20mts) is averaged over the preceding 20 minutes
-- Wind data (pst10mts) is averaged over the preceding 10 minutes
+Reporting Intervals:
+- Halifax Harbour buoy: hourly at :05
+- Osborne Head station: every 30 minutes (at :00 and :30)
 """
 
 import re
