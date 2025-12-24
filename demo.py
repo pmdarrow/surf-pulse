@@ -122,8 +122,8 @@ async def main() -> None:
     if result:
         print_observation(result)
 
-    # Example 3: SmartAtlantic Halifax Pier 9C
-    result = await fetch_station_data("SMA_halifax_pier9c")
+    # Example 3: SmartAtlantic Halifax
+    result = await fetch_station_data("SMA_halifax")
     if result:
         print_observation(result)
 
