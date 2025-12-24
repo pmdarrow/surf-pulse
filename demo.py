@@ -18,10 +18,11 @@ def format_value(value: float | int | None, unit: str, precision: int = 1) -> st
 
 
 def format_timestamp(data: ObservationData) -> str:
-    """Format timestamp in a friendly way."""
+    """Format timestamp in a friendly way, converted to local timezone."""
     if data.timestamp is None:
         return "N/A"
-    return data.timestamp.strftime("%b %d, %Y %I:%M %p UTC")
+    local_time = data.timestamp.astimezone()
+    return local_time.strftime("%b %d, %Y %I:%M %p %Z")
 
 
 def print_observation(data: ObservationData) -> None:
