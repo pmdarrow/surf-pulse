@@ -17,12 +17,19 @@ def format_value(value: float | int | None, unit: str, precision: int = 1) -> st
     return f"{value} {unit}"
 
 
+def format_timestamp(data: ObservationData) -> str:
+    """Format timestamp in a friendly way."""
+    if data.timestamp is None:
+        return "N/A"
+    return data.timestamp.strftime("%b %d, %Y %I:%M %p UTC")
+
+
 def print_observation(data: ObservationData) -> None:
     """Print formatted observation data from any source."""
     print(f"\n{'=' * 60}")
     print(f"Station:   {data.station_name} ({data.station_id})")
     print(f"Source:    {data.source}")
-    print(f"Time:      {data.timestamp}")
+    print(f"Time:      {format_timestamp(data)}")
     print(f"Location:  {data.latitude}°N, {data.longitude}°W")
 
     if data.elevation_m is not None:
