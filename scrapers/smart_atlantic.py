@@ -116,13 +116,14 @@ def _parse_response(
     wind_gust_ms = parse_float(values.get("wind_spd_max"))
     current_speed_mms = parse_int(values.get("curr_spd_avg"))
 
-    # Prefer long_name from metadata, fall back to station_name from data
-    station_name = long_name or parse_str(values.get("station_name"))
+    # station_name in the data is actually the station ID (e.g., "smb_halifax")
+    # title from metadata is the friendly name (e.g., "Halifax Ocean Terminals: Pier 9C")
+    station_id = parse_str(values.get("station_name")) or dataset_id
 
     return ObservationData(
-        station_id=dataset_id,
+        station_id=station_id,
         source=SOURCE,
-        station_name=station_name,
+        station_name=long_name,
         timestamp=parse_timestamp(values.get("time")),
         latitude=parse_float(values.get("latitude")),
         longitude=parse_float(values.get("longitude")),

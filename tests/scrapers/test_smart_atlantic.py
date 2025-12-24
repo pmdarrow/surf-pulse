@@ -59,7 +59,7 @@ class TestFetchStationData:
 
         assert result is not None
         assert isinstance(result, ObservationData)
-        assert result.station_id == "SMA_halifax"
+        assert result.station_id == "smb_halifax"
         assert result.source == "smart_atlantic"
         assert result.station_name == "Halifax Harbour Smart Buoy"
         assert result.timestamp == datetime(2025, 12, 23, 23, 53, 1, tzinfo=UTC)
@@ -97,7 +97,7 @@ class TestFetchStationData:
         result = await fetch_station_data("halifax")
 
         assert result is not None
-        assert result.station_id == "SMA_halifax"
+        assert result.station_id == "smb_halifax"
         assert route.called
         call_url = str(route.calls[0].request.url)
         assert "SMA_halifax" in call_url
@@ -116,7 +116,7 @@ class TestFetchStationData:
         result = await fetch_station_data("SMA_halifax")
 
         assert result is not None
-        assert result.station_id == "SMA_halifax"
+        assert result.station_id == "smb_halifax"
 
     async def test_returns_none_when_no_data(
         self, respx_mock: MockRouter, empty_json: dict, info_json: dict
