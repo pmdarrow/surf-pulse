@@ -18,9 +18,11 @@ Reporting Intervals:
 - Herring Cove buoy: every 30 minutes (at :23 and :53)
 """
 
+from datetime import datetime
 from typing import Any
 
 import httpx
+from pygeomag import GeoMag
 
 from .base import ObservationData
 from .parsing import (
@@ -33,6 +35,51 @@ from .parsing import (
 )
 
 SOURCE = "smart_atlantic"
+
+# Singleton GeoMag instance for calculating magnetic declination
+_geomag = GeoMag()
+
+
+def _get_declination(lat: float, lon: float) -> float:
+    """Calculate magnetic declination for a given location.
+
+    Uses the World Magnetic Model (WMM) via pygeomag.
+
+    Args:
+        lat: Latitude in decimal degrees.
+        lon: Longitude in decimal degrees.
+
+    Returns:
+        Magnetic declination in degrees (negative = west).
+    """
+    # Use current year as decimal (e.g., 2025.5 for mid-2025)
+    now = datetime.now()
+    decimal_year = now.year + (now.timetuple().tm_yday - 1) / 365.0
+    result = _geomag.calculate(glat=lat, glon=lon, alt=0, time=decimal_year)
+    return result.d
+
+
+def _magnetic_to_true(
+    magnetic_deg: int | None, lat: float | None, lon: float | None
+) -> int | None:
+    """Convert magnetic bearing to true bearing.
+
+    Applies magnetic declination correction based on location and normalizes to 0-360°.
+
+    Args:
+        magnetic_deg: Magnetic bearing in degrees.
+        lat: Latitude of the observation point.
+        lon: Longitude of the observation point.
+
+    Returns:
+        True bearing in degrees, or None if inputs are missing.
+    """
+    if magnetic_deg is None or lat is None or lon is None:
+        return None
+    declination = _get_declination(lat, lon)
+    true_deg = magnetic_deg + declination
+    # Normalize to 0-360
+    return int(true_deg % 360)
 
 
 async def _get_dataset_info(
@@ -114,6 +161,8 @@ def _parse_response(
     wind_speed_ms = parse_float(values.get("wind_spd_avg"))
     wind_gust_ms = parse_float(values.get("wind_spd_max"))
     current_speed_mms = parse_int(values.get("curr_spd_avg"))
+    latitude = parse_float(values.get("latitude"))
+    longitude = parse_float(values.get("longitude"))
 
     # station_name in the data is actually the station ID (e.g., "smb_halifax")
     # title from metadata is the friendly name (e.g., "Halifax Ocean Terminals: Pier 9C")
@@ -124,11 +173,11 @@ def _parse_response(
         source=SOURCE,
         station_name=long_name,
         timestamp=parse_timestamp(values.get("time")),
-        latitude=parse_float(values.get("latitude")),
-        longitude=parse_float(values.get("longitude")),
+        latitude=latitude,
+        longitude=longitude,
         wind_speed_kmh=ms_to_kmh(wind_speed_ms),
         wind_gust_kmh=ms_to_kmh(wind_gust_ms),
-        wind_dir_deg=parse_int(values.get("wind_dir_avg")),
+        wind_dir_deg=_magnetic_to_true(parse_int(values.get("wind_dir_avg")), latitude, longitude),
         wind_chill_c=parse_float(values.get("wind_chill")),
         air_temp_c=parse_float(values.get("air_temp_avg")),
         dew_point_c=parse_float(values.get("air_dewpoint_avg")),
@@ -139,10 +188,14 @@ def _parse_response(
         sig_wave_height_m=parse_float(values.get("wave_ht_sig")),
         max_wave_height_m=parse_float(values.get("wave_ht_max")),
         peak_wave_period_s=parse_float(values.get("wave_period_max")),
-        wave_dir_deg=parse_int(parse_float(values.get("wave_dir_avg"))),
+        wave_dir_deg=_magnetic_to_true(
+            parse_int(parse_float(values.get("wave_dir_avg"))), latitude, longitude
+        ),
         wave_spread_deg=parse_float(values.get("wave_spread_avg")),
         current_speed_ms=mms_to_ms(parse_float(current_speed_mms)),
-        current_dir_deg=parse_int(values.get("curr_dir_avg")),
+        current_dir_deg=_magnetic_to_true(
+            parse_int(values.get("curr_dir_avg")), latitude, longitude
+        ),
         tide_height_m=parse_float(values.get("tide_ht_avg")),
     )
 

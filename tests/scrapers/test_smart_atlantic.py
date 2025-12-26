@@ -69,18 +69,18 @@ class TestFetchStationData:
         assert result.wind_speed_kmh == 30.6
         # Wind gust converted from m/s to km/h (12.3 * 3.6 = 44.28)
         assert result.wind_gust_kmh == 44.28
-        assert result.wind_dir_deg == 315
+        assert result.wind_dir_deg == 298
         assert result.air_temp_c == 2.1
         assert result.pressure_hpa == 1015.2
         assert result.sea_temp_c == 6.8
         assert result.sig_wave_height_m == 1.2
         assert result.max_wave_height_m == 1.8
         assert result.peak_wave_period_s == 8.5
-        assert result.wave_dir_deg == 135
+        assert result.wave_dir_deg == 118
         assert result.wave_spread_deg == 45.0
         # Current speed converted from mm/s to m/s (250 / 1000 = 0.25)
         assert result.current_speed_ms == 0.25
-        assert result.current_dir_deg == 180
+        assert result.current_dir_deg == 163
         assert result.wind_chill_c == -2.5
 
     async def test_adds_sma_prefix_if_missing(
