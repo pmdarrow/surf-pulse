@@ -7,6 +7,33 @@ from scrapers.environment_canada import fetch_buoy_data, fetch_land_station_data
 from scrapers.luna_ocean import fetch_buoy_data as fetch_luna_ocean_data
 from scrapers.smart_atlantic import fetch_station_data
 
+# Cardinal directions for 16-point compass
+CARDINAL_DIRECTIONS = [
+    "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",
+]
+
+
+def kmh_to_knots(val: float | None) -> float | None:
+    """Convert km/h to knots."""
+    return round(val / 1.852, 1) if val is not None else None
+
+
+def m_to_feet(val: float | None) -> float | None:
+    """Convert meters to feet."""
+    return round(val / 0.3048, 1) if val is not None else None
+
+
+def deg_to_cardinal(degrees: float | int | None) -> str | None:
+    """Convert degrees to 16-point cardinal direction."""
+    if degrees is None:
+        return None
+    # Normalize to 0-360
+    degrees = degrees % 360
+    # Each sector is 22.5 degrees, offset by 11.25 to center on each direction
+    index = int((degrees + 11.25) / 22.5) % 16
+    return CARDINAL_DIRECTIONS[index]
+
 
 def format_value(value: float | int | None, unit: str, precision: int = 1) -> str:
     """Format a value with unit, handling None values."""
@@ -34,16 +61,20 @@ def print_observation(data: ObservationData) -> None:
     print(f"Location:  {data.latitude}°N, {data.longitude}°W")
 
     if data.elevation_m is not None:
-        print(f"Elevation: {format_value(data.elevation_m, 'm')}")
+        print(f"Elevation: {format_value(m_to_feet(data.elevation_m), 'ft')}")
 
     # Wind
     if any([data.wind_speed_kmh, data.wind_gust_kmh, data.wind_dir_deg]):
         print()
         print("Wind:")
-        print(f"  Speed:      {format_value(data.wind_speed_kmh, 'km/h')}")
+        print(f"  Speed:      {format_value(kmh_to_knots(data.wind_speed_kmh), 'kts')}")
         if data.wind_gust_kmh is not None:
-            print(f"  Gust:       {format_value(data.wind_gust_kmh, 'km/h')}")
-        print(f"  Direction:  {format_value(data.wind_dir_deg, '°')}")
+            print(f"  Gust:       {format_value(kmh_to_knots(data.wind_gust_kmh), 'kts')}")
+        wind_cardinal = deg_to_cardinal(data.wind_dir_deg)
+        if wind_cardinal and data.wind_dir_deg is not None:
+            print(f"  Direction:  {wind_cardinal} ({data.wind_dir_deg}°)")
+        else:
+            print("  Direction:  N/A")
         if data.wind_chill_c is not None:
             print(f"  Wind Chill: {format_value(data.wind_chill_c, '°C')}")
 
@@ -51,16 +82,20 @@ def print_observation(data: ObservationData) -> None:
     if any([data.sig_wave_height_m, data.peak_wave_period_s, data.wave_dir_deg]):
         print()
         print("Waves:")
-        print(f"  Sig. Height:  {format_value(data.sig_wave_height_m, 'm')}")
+        print(f"  Sig. Height:  {format_value(m_to_feet(data.sig_wave_height_m), 'ft')}")
         if data.max_wave_height_m is not None:
-            print(f"  Max Height:   {format_value(data.max_wave_height_m, 'm')}")
+            print(f"  Max Height:   {format_value(m_to_feet(data.max_wave_height_m), 'ft')}")
         if data.sig_wave_period_s is not None:
             print(f"  Sig. Period:  {format_value(data.sig_wave_period_s, 's')}")
         if data.peak_wave_period_s is not None:
             print(f"  Peak Period:  {format_value(data.peak_wave_period_s, 's')}")
         if data.mean_wave_period_s is not None:
             print(f"  Mean Period:  {format_value(data.mean_wave_period_s, 's')}")
-        print(f"  Direction:    {format_value(data.wave_dir_deg, '°')}")
+        wave_cardinal = deg_to_cardinal(data.wave_dir_deg)
+        if wave_cardinal and data.wave_dir_deg is not None:
+            print(f"  Direction:    {wave_cardinal} ({data.wave_dir_deg}°)")
+        else:
+            print("  Direction:    N/A")
         if data.wave_spread_deg is not None:
             print(f"  Spread:       {format_value(data.wave_spread_deg, '°')}")
 
@@ -105,9 +140,13 @@ def print_observation(data: ObservationData) -> None:
         if data.current_speed_ms is not None:
             print(f"  Current Speed: {format_value(data.current_speed_ms, 'm/s')}")
         if data.current_dir_deg is not None:
-            print(f"  Current Dir:   {format_value(data.current_dir_deg, '°')}")
+            current_cardinal = deg_to_cardinal(data.current_dir_deg)
+            if current_cardinal:
+                print(f"  Current Dir:   {current_cardinal} ({data.current_dir_deg}°)")
+            else:
+                print("  Current Dir:   N/A")
         if data.tide_height_m is not None:
-            print(f"  Tide Height:   {format_value(data.tide_height_m, 'm')}")
+            print(f"  Tide Height:   {format_value(m_to_feet(data.tide_height_m), 'ft')}")
 
 
 async def main() -> None:
