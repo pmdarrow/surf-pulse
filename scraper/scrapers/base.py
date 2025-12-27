@@ -41,6 +41,7 @@ class ObservationData:
     sig_wave_period_s: float | None = None
     peak_wave_period_s: float | None = None
     mean_wave_period_s: float | None = None
+    max_wave_period_s: float | None = None
     wave_dir_deg: int | None = None
     wave_spread_deg: float | None = None
 

@@ -75,7 +75,7 @@ class TestFetchStationData:
         assert result.sea_temp_c == 6.8
         assert result.sig_wave_height_m == 1.2
         assert result.max_wave_height_m == 1.8
-        assert result.peak_wave_period_s == 8.5
+        assert result.max_wave_period_s == 8.5
         assert result.wave_dir_deg == 118
         assert result.wave_spread_deg == 45.0
         # Current speed converted from mm/s to m/s (250 / 1000 = 0.25)

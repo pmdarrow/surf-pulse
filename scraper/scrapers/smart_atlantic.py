@@ -187,7 +187,7 @@ def _parse_response(
         pressure_hpa=parse_float(values.get("air_pressure_avg")),
         sig_wave_height_m=parse_float(values.get("wave_ht_sig")),
         max_wave_height_m=parse_float(values.get("wave_ht_max")),
-        peak_wave_period_s=parse_float(values.get("wave_period_max")),
+        max_wave_period_s=parse_float(values.get("wave_period_max")),
         wave_dir_deg=_magnetic_to_true(
             parse_int(parse_float(values.get("wave_dir_avg"))), latitude, longitude
         ),
