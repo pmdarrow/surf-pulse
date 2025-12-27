@@ -1,0 +1,30 @@
+{
+  // Inherit shared options from base config
+  "extends": "./tsconfig.json",
+
+  // Only include Vite config file
+  "include": ["vite.config.ts"],
+
+  "compilerOptions": {
+    // Enable project references
+    "composite": true,
+
+    // Enable all strict type-checking options
+    "strict": true,
+
+    // Include Node.js type definitions
+    "types": ["node"],
+
+    // Available JavaScript APIs
+    "lib": ["ES2022"],
+
+    // JavaScript version for output
+    "target": "ES2022",
+
+    // Module system for output
+    "module": "ES2022",
+
+    // Use bundler-style module resolution
+    "moduleResolution": "bundler"
+  }
+}

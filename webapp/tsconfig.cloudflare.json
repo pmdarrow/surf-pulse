@@ -1,0 +1,57 @@
+{
+  // Inherit shared options from base config
+  "extends": "./tsconfig.json",
+
+  // Files to include in compilation
+  "include": [
+    ".react-router/types/**/*",
+    "app/**/*",
+    "app/**/.server/**/*",
+    "app/**/.client/**/*",
+    "workers/**/*",
+    "worker-configuration.d.ts"
+  ],
+
+  "compilerOptions": {
+    // Enable project references
+    "composite": true,
+
+    // Enable all strict type-checking options
+    "strict": true,
+
+    // Available JavaScript APIs (DOM for client, ES2022 for modern JS)
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+
+    // Include Vite client types (import.meta.env, etc.)
+    "types": ["vite/client"],
+
+    // JavaScript version for output
+    "target": "ES2022",
+
+    // Module system for output
+    "module": "ES2022",
+
+    // Use bundler-style module resolution
+    "moduleResolution": "bundler",
+
+    // Use React 17+ JSX transform
+    "jsx": "react-jsx",
+
+    // Base directory for resolving non-relative imports
+    "baseUrl": ".",
+
+    // Virtual root directories for module resolution
+    "rootDirs": [".", "./.react-router/types"],
+
+    // Path aliases for cleaner imports
+    "paths": {
+      "~/*": ["./app/*"]
+    },
+
+    // Allow default imports from CommonJS modules
+    "esModuleInterop": true,
+
+    // Allow importing JSON files as modules
+    "resolveJsonModule": true
+  }
+}

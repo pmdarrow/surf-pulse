@@ -1,0 +1,33 @@
+{
+  // No files directly included in this config (handled by references)
+  "files": [],
+
+  // Project references for separate compilation contexts
+  "references": [
+    // Node.js tooling (Vite, etc.)
+    { "path": "./tsconfig.node.json" },
+    // Cloudflare Workers runtime
+    { "path": "./tsconfig.cloudflare.json" }
+  ],
+
+  // Shared compiler options
+  "compilerOptions": {
+    // Type-check JavaScript files
+    "checkJs": true,
+
+    // Enforce explicit import/export type syntax
+    "verbatimModuleSyntax": true,
+
+    // Skip type-checking of declaration files for faster builds
+    "skipLibCheck": true,
+
+    // Enable all strict type-checking options
+    "strict": true,
+
+    // Don't emit compiled output (handled by bundler)
+    "noEmit": true,
+
+    // Include Cloudflare Workers types
+    "types": ["./worker-configuration.d.ts"]
+  }
+}
