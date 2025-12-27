@@ -1,10 +1,12 @@
 import type { Route } from "./+types/home";
-import { Welcome } from "../welcome/welcome";
 
 export function meta({}: Route.MetaArgs) {
   return [
     { title: "Surf Pulse" },
-    { name: "description", content: "Surf conditions tracker - aggregates wave and wind data for surf decisions" },
+    {
+      name: "description",
+      content: "Surf conditions tracker - aggregates wave and wind data for surf decisions",
+    },
   ];
 }
 
@@ -13,5 +15,9 @@ export function loader({ context }: Route.LoaderArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  return <Welcome message={loaderData.message} />;
+  return (
+    <main className="flex min-h-screen items-center justify-center">
+      <h1 className="text-4xl font-bold">Surf Pulse</h1>
+    </main>
+  );
 }
