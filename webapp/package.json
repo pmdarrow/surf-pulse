@@ -4,16 +4,21 @@
   "type": "module",
   "scripts": {
     "build": "react-router build",
-    "cf-typegen": "wrangler types",
+    "cloudflare-typegen": "wrangler types",
+    "db:makemigrations": "drizzle-kit generate",
+    "db:applymigrations": "wrangler d1 migrations apply surf-pulse-db --local",
+    "db:applymigrations:prod": "wrangler d1 migrations apply surf-pulse-db --remote",
+    "db:seed": "wrangler d1 execute surf-pulse-db --local --file=db/seed.sql",
     "deploy": "npm run build && wrangler deploy",
     "dev": "react-router dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "postinstall": "npm run cf-typegen",
+    "postinstall": "npm run cloudflare-typegen",
     "preview": "npm run build && vite preview",
-    "typecheck": "npm run cf-typegen && react-router typegen && tsc -b"
+    "typecheck": "npm run cloudflare-typegen && react-router typegen && tsc -b"
   },
   "dependencies": {
+    "drizzle-orm": "^0.45.1",
     "isbot": "^5.1.31",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
@@ -33,6 +38,7 @@
     "@types/node": "^22",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
+    "drizzle-kit": "^0.31.8",
     "prettier": "^3.7.4",
     "tailwindcss": "^4.1.13",
     "typescript": "^5.9.2",
