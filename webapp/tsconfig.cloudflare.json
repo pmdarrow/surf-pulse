@@ -4,19 +4,12 @@
 
   // Files to include in compilation
   "include": [
-    // React Router generated types
     ".react-router/types/**/*",
-    // Application source files
     "app/**/*",
-    // Server-only code
     "app/**/.server/**/*",
-    // Client-only code
     "app/**/.client/**/*",
-    // Database schema
     "db/**/*",
-    // Cloudflare Workers entry points
     "workers/**/*",
-    // Cloudflare Workers type definitions
     "worker-configuration.d.ts"
   ],
 
