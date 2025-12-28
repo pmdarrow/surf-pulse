@@ -228,7 +228,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   if (stationData.length === 0) {
     return (
       <main className="min-h-screen bg-slate-900 p-8 text-slate-100">
-        <h1 className="mb-8 text-4xl font-bold text-cyan-400">Surf Pulse</h1>
+        <h1 className="mb-8 flex items-center gap-3 text-4xl font-bold text-cyan-400">
+          <img src="/favicon.svg" alt="" className="h-10 w-10" />
+          Surf Pulse
+        </h1>
         <p className="text-slate-400">
           No observations yet. Data will appear after the first scrape runs.
         </p>
@@ -238,7 +241,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="min-h-screen bg-slate-900 p-8 text-slate-100">
-      <h1 className="mb-8 text-4xl font-bold text-cyan-400">Surf Pulse</h1>
+      <h1 className="mb-8 flex items-center gap-3 text-4xl font-bold text-cyan-400">
+        <img src="/favicon.svg" alt="" className="h-10 w-10" />
+        Surf Pulse
+      </h1>
 
       <div className="space-y-8">
         {stationData.map((station) => {
@@ -256,7 +262,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </header>
 
               <div className="overflow-x-auto">
-                <table className="text-sm">
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-700 bg-slate-800/50 text-left text-slate-400">
                       {visibleColumns.map((col) => (
