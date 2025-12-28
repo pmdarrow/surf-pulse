@@ -19,9 +19,9 @@
   "observability": {
     "enabled": true,
   },
-  // Cron trigger: scrape every 30 minutes
+  // Cron trigger: scrape every 10 minutes
   "triggers": {
-    "crons": ["*/30 * * * *"],
+    "crons": ["*/10 * * * *"],
   },
   /**
    * Smart Placement
