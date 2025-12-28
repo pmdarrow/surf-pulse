@@ -8,9 +8,11 @@
     "app/**/*",
     "app/**/.server/**/*",
     "app/**/.client/**/*",
+    "lib/**/*",
     "db/**/*",
     "workers/**/*",
-    "worker-configuration.d.ts"
+    "worker-configuration.d.ts",
+    "types/**/*"
   ],
 
   "compilerOptions": {
@@ -23,8 +25,8 @@
     // Available JavaScript APIs (DOM for client, ES2022 for modern JS)
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
 
-    // Include Vite client types (import.meta.env, etc.)
-    "types": ["vite/client"],
+    // Include Vite client types (import.meta.env, etc.) and Vitest globals
+    "types": ["vite/client", "vitest/globals"],
 
     // JavaScript version for output
     "target": "ES2022",
@@ -46,7 +48,8 @@
 
     // Path aliases for cleaner imports
     "paths": {
-      "~/*": ["./app/*"]
+      "~/*": ["./app/*"],
+      "~/lib/*": ["./lib/*"]
     },
 
     // Allow default imports from CommonJS modules

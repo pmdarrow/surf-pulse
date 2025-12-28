@@ -13,8 +13,8 @@
       "binding": "DB",
       "database_name": "surf-pulse-db",
       "database_id": "d2ea7f3a-a801-4d49-8544-ef651e10d0e2",
-      "migrations_dir": "./db/migrations"
-    }
+      "migrations_dir": "./db/migrations",
+    },
   ],
   "observability": {
     "enabled": true,

@@ -1,0 +1,258 @@
+/**
+ * SmartAtlantic Weather Data Scraper.
+ *
+ * Fetches real-time weather and ocean observations from SmartAtlantic's ERDDAP server.
+ *
+ * Documentation:
+ * - ERDDAP tabledap: https://www.smartatlantic.ca/erddap/tabledap/documentation.html
+ * - Dataset list: https://www.smartatlantic.ca/erddap/tabledap/allDatasets.html
+ *
+ * Available Datasets (buoys and stations):
+ * - SMA_halifax: Halifax Harbour buoy
+ * - SMA_st_johns: St. John's buoy
+ * - SMA_saint_john: Saint John buoy
+ * - SMA_bay_of_exploits: Bay of Exploits buoy
+ * - SMA_bonavista: Bonavista buoy
+ * - Plus many more (wharves, shore stations, etc.)
+ *
+ * Reporting Intervals:
+ * - Herring Cove buoy: every 30 minutes (at :23 and :53)
+ */
+
+import { magvar } from "magvar";
+import type { ObservationData } from "./base";
+import { mmsToMs, msToKmh, parseFloat, parseInt, parseStr, parseTimestamp } from "./parsing";
+
+const SOURCE = "smart_atlantic" as const;
+
+/**
+ * Calculate magnetic declination for a given location.
+ *
+ * Uses the World Magnetic Model (WMM) via the magvar library.
+ *
+ * @param lat - Latitude in decimal degrees.
+ * @param lon - Longitude in decimal degrees.
+ * @returns Magnetic declination in degrees (negative = west).
+ */
+function getDeclination(lat: number, lon: number): number {
+  return magvar(lat, lon);
+}
+
+/**
+ * Convert magnetic bearing to true bearing.
+ *
+ * Applies magnetic declination correction based on location and normalizes to 0-360°.
+ *
+ * @param magneticDeg - Magnetic bearing in degrees.
+ * @param lat - Latitude of the observation point.
+ * @param lon - Longitude of the observation point.
+ * @returns True bearing in degrees, or undefined if inputs are missing.
+ */
+function magneticToTrue(
+  magneticDeg: number | undefined,
+  lat: number | undefined,
+  lon: number | undefined
+): number | undefined {
+  if (magneticDeg === undefined || lat === undefined || lon === undefined) {
+    return undefined;
+  }
+  const declination = getDeclination(lat, lon);
+  const trueDeg = magneticDeg + declination;
+  // Normalize to 0-360
+  return Math.floor(((trueDeg % 360) + 360) % 360);
+}
+
+/**
+ * Fetch the available fields and metadata for a dataset.
+ *
+ * @param datasetId - The dataset ID.
+ * @returns Tuple of [field names, long_name or undefined].
+ */
+async function getDatasetInfo(datasetId: string): Promise<[string[], string | undefined]> {
+  const infoUrl = `https://www.smartatlantic.ca/erddap/info/${datasetId}/index.json`;
+  const response = await fetch(infoUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch dataset info: ${response.status}`);
+  }
+
+  const data = (await response.json()) as {
+    table?: {
+      rows?: Array<[string, string, string, string, string]>;
+    };
+  };
+  const fields: string[] = [];
+  let longName: string | undefined;
+
+  for (const row of data.table?.rows ?? []) {
+    if (row[0] === "variable") {
+      fields.push(row[1]);
+    } else if (row[0] === "attribute" && row[1] === "NC_GLOBAL" && row[2] === "title") {
+      longName = row[4];
+    }
+  }
+
+  return [fields, longName];
+}
+
+/**
+ * Build an ERDDAP tabledap URL for fetching the latest observation.
+ *
+ * @param datasetId - The dataset ID (e.g., "SMA_halifax").
+ * @param fields - List of field names to request.
+ * @returns The URL for fetching JSON data.
+ */
+function buildErddapUrl(datasetId: string, fields: string[]): string {
+  const baseUrl = `https://www.smartatlantic.ca/erddap/tabledap/${datasetId}.json`;
+
+  // Build the query:
+  // - Request specified fields
+  // - Filter to last 2 hours using ERDDAP's relative time syntax
+  // - Get the row with maximum time value (latest observation)
+  const query = `?${fields.join(",")}&time>now-2hours&orderByMax("time")`;
+
+  return baseUrl + query;
+}
+
+/**
+ * Parse the ERDDAP JSON response into an ObservationData object.
+ *
+ * @param datasetId - The dataset ID for reference.
+ * @param data - The parsed JSON response.
+ * @param longName - Optional friendly station name from metadata.
+ * @returns ObservationData with the latest observation, or null if no data.
+ */
+function parseResponse(
+  datasetId: string,
+  data: {
+    table?: {
+      columnNames?: string[];
+      rows?: Array<Array<string | number | null>>;
+    };
+  },
+  longName?: string
+): ObservationData | null {
+  const table = data.table ?? {};
+  const columnNames = table.columnNames ?? [];
+  const rows = table.rows ?? [];
+
+  if (rows.length === 0) {
+    return null;
+  }
+
+  // Get the first (and should be only) row
+  const row = rows[0];
+
+  const values: Record<string, string | number | null> = {};
+  columnNames.forEach((name, index) => {
+    values[name] = row[index];
+  });
+
+  // Parse raw values
+  const windSpeedMs = parseFloat(values.wind_spd_avg);
+  const windGustMs = parseFloat(values.wind_spd_max);
+  const currentSpeedMms = parseInt(values.curr_spd_avg);
+  const latitude = parseFloat(values.latitude);
+  const longitude = parseFloat(values.longitude);
+
+  // station_name in the data is actually the station ID (e.g., "smb_halifax")
+  // title from metadata is the friendly name (e.g., "Halifax Ocean Terminals: Pier 9C")
+  const stationId = parseStr(values.station_name) ?? datasetId;
+
+  return {
+    stationId,
+    source: SOURCE,
+    stationName: longName,
+    timestamp: parseTimestamp(values.time),
+    latitude,
+    longitude,
+    windSpeedKmh: msToKmh(windSpeedMs),
+    windGustKmh: msToKmh(windGustMs),
+    windDirDeg: magneticToTrue(parseInt(values.wind_dir_avg), latitude, longitude),
+    windChillC: parseFloat(values.wind_chill),
+    airTempC: parseFloat(values.air_temp_avg),
+    dewPointC: parseFloat(values.air_dewpoint_avg),
+    humidexC: parseFloat(values.humidex),
+    seaTempC: parseFloat(values.surface_temp_avg),
+    humidityPct: parseFloat(values.air_humidity_avg),
+    pressureHpa: parseFloat(values.air_pressure_avg),
+    sigWaveHeightM: parseFloat(values.wave_ht_sig),
+    maxWaveHeightM: parseFloat(values.wave_ht_max),
+    maxWavePeriodS: parseFloat(values.wave_period_max),
+    waveDirDeg: magneticToTrue(parseInt(parseFloat(values.wave_dir_avg)), latitude, longitude),
+    waveSpreadDeg: parseFloat(values.wave_spread_avg),
+    currentSpeedMs: mmsToMs(parseFloat(currentSpeedMms)),
+    currentDirDeg: magneticToTrue(parseInt(values.curr_dir_avg), latitude, longitude),
+    tideHeightM: parseFloat(values.tide_ht_avg),
+  };
+}
+
+/**
+ * Fetch the latest real-time data from a SmartAtlantic station.
+ *
+ * Uses the SmartAtlantic ERDDAP tabledap API.
+ *
+ * @param datasetId - The ERDDAP dataset ID (e.g., "SMA_halifax", "SMA_st_johns").
+ *                    Can be with or without "SMA_" prefix.
+ * @returns ObservationData with observation data, or null if fetch failed.
+ */
+export async function fetchStationData(datasetId: string): Promise<ObservationData | null> {
+  // Normalize dataset ID - add SMA_ prefix if not present
+  if (!datasetId.startsWith("SMA_")) {
+    datasetId = `SMA_${datasetId}`;
+  }
+
+  try {
+    // First, get available fields and metadata for this dataset
+    const [fields, longName] = await getDatasetInfo(datasetId);
+
+    if (fields.length === 0) {
+      return null;
+    }
+
+    // Build URL with the available fields
+    const url = buildErddapUrl(datasetId, fields);
+
+    const response = await fetch(url);
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = (await response.json()) as {
+      table?: {
+        columnNames?: string[];
+        rows?: Array<Array<string | number | null>>;
+      };
+    };
+    return parseResponse(datasetId, data, longName);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * List all available SmartAtlantic datasets.
+ *
+ * @returns A list of dataset IDs (e.g., ["SMA_halifax", "SMA_st_johns", ...]).
+ */
+export async function listDatasets(): Promise<string[]> {
+  const url = "https://www.smartatlantic.ca/erddap/tabledap/allDatasets.json?datasetID";
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return [];
+    }
+
+    const data = (await response.json()) as {
+      table?: {
+        rows?: Array<[string]>;
+      };
+    };
+    const rows = data.table?.rows ?? [];
+
+    // Filter to only SMA_ datasets
+    return rows.filter((row) => row[0].startsWith("SMA_")).map((row) => row[0]);
+  } catch {
+    return [];
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "_id": "60788500f2079763e991f795",
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-64.1264, 44.2986]
+      },
+      "properties": {
+        "ID": "Spotter1",
+        "poiClass": "waveBuoy",
+        "locationName": "Cross Island Buoy",
+        "text": "",
+        "credit": "Owned by: Luna Sea Solutions | Deploy & maintenance: Lunenburg Whale Tours & South Shore Surf Shop | Mooring: Blandford Marine & Ironbound Traditional Rigging",
+        "isActive": true,
+        "buoyId": "SPOT-1285",
+        "buoySubclass": "nan",
+        "buoyType": "spotterBuoy",
+        "indigenousName": "",
+        "webRef": "",
+        "downMessage": "Temporarily down for maintenance. Back soon! :-)"
+      }
+    },
+    {
+      "_id": "64ff00745a1334b24e34a133",
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-61.7655133, 44.9891983]
+      },
+      "properties": {
+        "ID": "Spotter3",
+        "poiClass": "waveBuoy",
+        "locationName": "Wine Harbour Buoy",
+        "text": "",
+        "credit": "Owned by: Confederacy of Mainland Mi'kmaq. Installed and operated in collaboration with the Whale Sanctuary Project, local fishermen, and www.LunaOcean.app",
+        "isActive": true,
+        "buoyId": "SPOT-31011C",
+        "buoySubclass": "nan",
+        "buoyType": "spotterBuoy",
+        "indigenousName": "",
+        "webRef": "",
+        "downMessage": "Request for data was not successful, please re-click the icon. If that does not work then the buoy is undergoing maintenance, please check again soon."
+      }
+    }
+  ]
+}

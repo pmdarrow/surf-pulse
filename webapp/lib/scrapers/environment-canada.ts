@@ -1,0 +1,184 @@
+/**
+ * Environment Canada Weather Data Scraper.
+ *
+ * Fetches real-time weather observations from Environment Canada's MSC Datamart
+ * using the SWOB-ML (Surface Weather Observation Markup Language) format.
+ *
+ * Documentation:
+ * - SWOB-ML Datamart Guide: https://eccc-msc.github.io/open-data/msc-data/obs_station/readme_obs_insitu_swobdatamart_en/
+ * - Observations Overview: https://eccc-msc.github.io/open-data/msc-data/obs_station/readme_obs_insitu_en/
+ * - MSC Datamart: https://dd.weather.gc.ca/
+ * - MSC GeoMet API: https://api.weather.gc.ca/
+ *
+ * Station Lists (GeoMet API):
+ * - All SWOB stations: https://api.weather.gc.ca/collections/swob-stations/items?f=json
+ * - Marine stations: https://api.weather.gc.ca/collections/swob-marine-stations/items?f=json
+ *
+ * Data Paths:
+ * - Land stations (latest): https://dd.weather.gc.ca/today/observations/swob-ml/latest/{TC_ID}-AUTO-swob.xml
+ * - Land stations (by date): https://dd.weather.gc.ca/today/observations/swob-ml/{YYYYMMDD}/{TC_ID}/
+ * - Marine buoys (by date): https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/{YYYYMMDD}/{WMO_ID_7DIGIT}/
+ *
+ * Reporting Intervals:
+ * - Halifax Harbour buoy: hourly at :05
+ * - Osborne Head station: every 30 minutes (at :00 and :30)
+ */
+
+import type { ObservationData } from "./base";
+import { parseFloat, parseInt, parseStr, parseTimestamp } from "./parsing";
+
+const SOURCE = "environment_canada" as const;
+
+/**
+ * Parse SWOB XML to extract an element value by name.
+ */
+function parseSwobXml(xmlText: string, name: string): string | undefined {
+  // Match: <om:element name="NAME" ... value="VALUE" ... />
+  // or: <om:element ... name="NAME" ... value="VALUE" ... />
+  const regex = new RegExp(
+    `<[^>]*element[^>]*name=["']${name}["'][^>]*value=["']([^"']*)["'][^>]*>|` +
+      `<[^>]*element[^>]*value=["']([^"']*)["'][^>]*name=["']${name}["'][^>]*>`,
+    "i"
+  );
+  const match = xmlText.match(regex);
+  return match?.[1] ?? match?.[2] ?? undefined;
+}
+
+/**
+ * Fetch the latest real-time data for a marine buoy.
+ *
+ * Uses the Environment Canada MSC Datamart (SWOB-ML format).
+ *
+ * @param stationId - The WMO station ID (e.g., "44258" for Halifax Harbour).
+ *                    Will be converted to 7-digit extended format as required by the API.
+ * @returns ObservationData with observation data, or null if fetch failed.
+ */
+export async function fetchBuoyData(stationId: string): Promise<ObservationData | null> {
+  // Convert 5-digit WMO ID to 7-digit extended format
+  // e.g., "44258" -> "4400258" (first 2 digits + "00" + remaining 3 digits)
+  let stationId7digit: string;
+  if (stationId.length === 5) {
+    stationId7digit = stationId.slice(0, 2) + "00" + stationId.slice(2);
+  } else {
+    stationId7digit = stationId.padStart(7, "0");
+  }
+
+  // Get today's date in UTC
+  const now = new Date();
+  const today =
+    now.getUTCFullYear().toString() +
+    (now.getUTCMonth() + 1).toString().padStart(2, "0") +
+    now.getUTCDate().toString().padStart(2, "0");
+
+  // Base URL for marine buoy observations
+  const baseUrl = `https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/${today}/${stationId7digit}/`;
+
+  try {
+    // First, list the directory to find the latest observation file
+    const response = await fetch(baseUrl);
+    if (!response.ok) {
+      return null;
+    }
+
+    const html = await response.text();
+
+    // Parse the directory listing to find XML files
+    const xmlFiles = [...html.matchAll(/href="([^"]+swob\.xml)"/g)].map((m) => m[1]);
+
+    if (xmlFiles.length === 0) {
+      return null;
+    }
+
+    // Get the latest file (last in the sorted list)
+    const latestFile = xmlFiles.sort().at(-1)!;
+    const xmlUrl = baseUrl + latestFile;
+
+    // Fetch the XML data
+    const xmlResponse = await fetch(xmlUrl);
+    if (!xmlResponse.ok) {
+      return null;
+    }
+
+    const xmlText = await xmlResponse.text();
+
+    // Helper to get values from XML
+    const get = (name: string) => parseSwobXml(xmlText, name);
+
+    return {
+      stationId,
+      source: SOURCE,
+      stationName: parseStr(get("stn_nam")),
+      latitude: parseFloat(get("lat")),
+      longitude: parseFloat(get("long")),
+      timestamp: parseTimestamp(get("date_tm")),
+      windSpeedKmh: parseFloat(get("avg_wnd_spd_pst10mts")),
+      windGustKmh: parseFloat(get("max_wnd_spd_pst10mts")),
+      windDirDeg: parseInt(get("avg_wnd_dir_pst10mts")),
+      sigWaveHeightM: parseFloat(get("avg_sig_wave_hgt_pst20mts")),
+      sigWavePeriodS: parseFloat(get("avg_sig_wave_pd_pst20mts")),
+      maxWaveHeightM: parseFloat(get("max_wave_hgt_pst20mts")),
+      peakWavePeriodS: parseFloat(get("pk_wave_pd_pst20mts")),
+      waveDirDeg: parseInt(get("avg_pk_wave_dir_pst20mts")),
+      airTempC: parseFloat(get("avg_air_temp_pst10mts")),
+      seaTempC: parseFloat(get("avg_sea_sfc_temp_pst10mts")),
+      pressureHpa: parseFloat(get("avg_mslp_pst10mts")),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch the latest real-time data for a land-based weather station.
+ *
+ * Uses the Environment Canada MSC Datamart (SWOB-ML format).
+ *
+ * @param stationId - The Transport Canada station ID (e.g., "AOS" for Osborne Head).
+ *                    The "C" prefix will be added automatically if not present.
+ * @returns ObservationData with observation data, or null if fetch failed.
+ */
+export async function fetchLandStationData(stationId: string): Promise<ObservationData | null> {
+  // Ensure TC ID has the "C" prefix for Canadian stations
+  const tcId = stationId.toUpperCase().startsWith("C")
+    ? stationId.toUpperCase()
+    : "C" + stationId.toUpperCase();
+
+  // URL for latest observation (simplest approach - no date directory needed)
+  const latestUrl = `https://dd.weather.gc.ca/today/observations/swob-ml/latest/${tcId}-AUTO-swob.xml`;
+
+  try {
+    const response = await fetch(latestUrl);
+    if (!response.ok) {
+      return null;
+    }
+
+    const xmlText = await response.text();
+
+    // Helper to get values from XML
+    const get = (name: string) => parseSwobXml(xmlText, name);
+
+    return {
+      stationId: tcId,
+      source: SOURCE,
+      stationName: parseStr(get("stn_nam")),
+      latitude: parseFloat(get("lat")),
+      longitude: parseFloat(get("long")),
+      elevationM: parseFloat(get("stn_elev")),
+      timestamp: parseTimestamp(get("date_tm")),
+      airTempC: parseFloat(get("air_temp")),
+      maxTemp1hrC: parseFloat(get("max_air_temp_pst1hr")),
+      minTemp1hrC: parseFloat(get("min_air_temp_pst1hr")),
+      dewPointC: parseFloat(get("dwpt_temp")),
+      humidityPct: parseFloat(parseInt(get("rel_hum"))),
+      windSpeedKmh: parseFloat(get("avg_wnd_spd_10m_pst10mts")),
+      windGustKmh: parseFloat(get("max_wnd_spd_10m_pst1hr")),
+      windDirDeg: parseInt(get("avg_wnd_dir_10m_pst10mts")),
+      pressureHpa: parseFloat(get("mslp")),
+      precip1hrMm: parseFloat(get("pcpn_amt_pst1hr")),
+      precip24hrMm: parseFloat(get("pcpn_amt_pst24hrs")),
+      snowDepthCm: parseFloat(get("avg_snw_dpth_pst5mts")),
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,180 @@
+[
+  {
+    "title": "Wave Height",
+    "credit": "test",
+    "currentData": "Significant wave height: <b>1.9ft</b> |  Peak wave period: <b>9s</b> from <b>220\u00b0 SW</b> |  Sea Surface Temp: <b>4.5\u00b0C</b> |  ",
+    "yAxis": {
+      "label": "Wave Height",
+      "units": "ft"
+    },
+    "tooltip": {
+      "headerFormat": "Wave Height"
+    },
+    "series": [
+      {
+        "type": "spline",
+        "name": "Significant Wave Height",
+        "data": [
+          [1766536884000, 2.1653544],
+          [1766538684000, 2.0341208],
+          [1766540484000, 1.9356955999999998]
+        ],
+        "color": "#2195f3",
+        "showInLegend": false
+      }
+    ],
+    "legend": {
+      "enabled": false,
+      "x": -10,
+      "y": 100
+    },
+    "seriesHiLo": [
+      {
+        "name": "hilo data",
+        "type": "hilo",
+        "dataHiLo": []
+      }
+    ]
+  },
+  {
+    "title": "Wave Period and Direction",
+    "currentData": "",
+    "yAxis": {
+      "label": "Wave Period",
+      "units": "s"
+    },
+    "tooltip": {
+      "headerFormat": "Peak Wave Period"
+    },
+    "series": [
+      {
+        "name": " Mean Period and Direction",
+        "type": "windbarb",
+        "data": [
+          [1766536884000, 10.24, 183.558],
+          [1766538684000, 10.24, 187.601],
+          [1766540484000, 9.3, 219.531]
+        ],
+        "color": "#2195f3",
+        "showInLegend": false
+      },
+      {
+        "name": "Peak Period",
+        "type": "spline",
+        "data": [
+          [1766536884000, 10.24, 183.558],
+          [1766538684000, 10.24, 187.601],
+          [1766540484000, 9.3, 219.531]
+        ],
+        "color": "#2195f3",
+        "showInLegend": false
+      },
+      {
+        "name": "Mean Period",
+        "type": "spline",
+        "data": [
+          [1766536884000, 4.4, 228.366],
+          [1766538684000, 4.58, 222.538],
+          [1766540484000, 4.8, 222.346]
+        ],
+        "color": "#FF7700",
+        "showInLegend": false
+      }
+    ],
+    "legend": {
+      "enabled": false,
+      "x": -10,
+      "y": 100
+    },
+    "seriesHiLo": [
+      {
+        "name": "hilo data",
+        "type": "hilo",
+        "dataHiLo": []
+      }
+    ]
+  },
+  {
+    "title": "Wind Speed and Direction",
+    "currentData": "",
+    "yAxis": {
+      "label": "Wind Speed",
+      "units": "kts"
+    },
+    "tooltip": {
+      "headerFormat": "Wind Speed"
+    },
+    "series": [
+      {
+        "name": "Wind Direction",
+        "type": "windbarb",
+        "data": [
+          [1766536884000, 10.088, 291],
+          [1766538684000, 9.312, 291],
+          [1766540484000, 7.76, 302]
+        ],
+        "color": "#2195f3",
+        "showInLegend": false
+      },
+      {
+        "type": "spline",
+        "name": "Wind Speed",
+        "data": [
+          [1766536884000, 10.088],
+          [1766538684000, 9.312],
+          [1766540484000, 7.76]
+        ],
+        "color": "#2195f3",
+        "showInLegend": false
+      }
+    ],
+    "legend": {
+      "enabled": false,
+      "x": -10,
+      "y": 100
+    },
+    "seriesHiLo": [
+      {
+        "name": "hilo data",
+        "type": "hilo",
+        "dataHiLo": []
+      }
+    ]
+  },
+  {
+    "title": "Sea Surface Temperature",
+    "currentData": "",
+    "yAxis": {
+      "label": "Sea Surface Temperature",
+      "units": "\u00b0C"
+    },
+    "tooltip": {
+      "headerFormat": "Sea Surface Temperature"
+    },
+    "series": [
+      {
+        "type": "spline",
+        "name": "Sea Surface Temperature",
+        "data": [
+          [1766533284000, 4.46],
+          [1766536884000, 4.46],
+          [1766540484000, 4.48]
+        ],
+        "color": "#2195f3",
+        "showInLegend": false
+      }
+    ],
+    "legend": {
+      "enabled": false,
+      "x": -10,
+      "y": 100
+    },
+    "seriesHiLo": [
+      {
+        "name": "hilo data",
+        "type": "hilo",
+        "dataHiLo": []
+      }
+    ]
+  }
+]

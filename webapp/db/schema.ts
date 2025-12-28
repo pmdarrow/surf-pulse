@@ -10,4 +10,3 @@ export const stations = sqliteTable("stations", {
 
 export type Station = typeof stations.$inferSelect;
 export type NewStation = typeof stations.$inferInsert;
-
