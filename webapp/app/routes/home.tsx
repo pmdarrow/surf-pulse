@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { stations, type Station } from "../../db/schema";
 import type { Route } from "./+types/home";
 
-export function meta({}: Route.MetaArgs) {
+export function meta() {
   return [
     { title: "Surf Pulse" },
     {

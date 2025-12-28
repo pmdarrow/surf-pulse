@@ -15,9 +15,9 @@
  * - Marine stations: https://api.weather.gc.ca/collections/swob-marine-stations/items?f=json
  *
  * Data Paths:
- * - Land stations (latest): https://dd.weather.gc.ca/today/observations/swob-ml/latest/{TC_ID}-AUTO-swob.xml
- * - Land stations (by date): https://dd.weather.gc.ca/today/observations/swob-ml/{YYYYMMDD}/{TC_ID}/
- * - Marine buoys (by date): https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/{YYYYMMDD}/{WMO_ID_7DIGIT}/
+ * - Land stations (latest): https://dd.weather.gc.ca/today/observations/swob-ml/latest/TC_ID-AUTO-swob.xml
+ * - Land stations (by date): https://dd.weather.gc.ca/today/observations/swob-ml/YYYYMMDD/TC_ID/
+ * - Marine buoys (by date): https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/YYYYMMDD/WMO_ID_7DIGIT/
  *
  * Reporting Intervals:
  * - Halifax Harbour buoy: hourly at :05
