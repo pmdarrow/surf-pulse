@@ -77,4 +77,3 @@ export async function loader({ context }: Route.LoaderArgs) {
     stations: results.map((r) => r.stationName),
   });
 }
-

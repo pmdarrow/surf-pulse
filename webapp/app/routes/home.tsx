@@ -23,8 +23,22 @@ function mToFeet(val: number | null): number | null {
 }
 
 const CARDINAL_DIRECTIONS = [
-  "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-  "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",
+  "N",
+  "NNE",
+  "NE",
+  "ENE",
+  "E",
+  "ESE",
+  "SE",
+  "SSE",
+  "S",
+  "SSW",
+  "SW",
+  "WSW",
+  "W",
+  "WNW",
+  "NW",
+  "NNW",
 ];
 
 function degToCardinal(degrees: number | null): string | null {
@@ -43,9 +57,7 @@ function formatTime(timestamp: string): string {
 }
 
 function toTitleCase(str: string): string {
-  return str
-    .toLowerCase()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+  return str.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function formatSource(source: string): string {

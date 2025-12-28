@@ -11,8 +11,22 @@ import { fetchStationData } from "./smart-atlantic";
 
 // Cardinal directions for 16-point compass
 const CARDINAL_DIRECTIONS = [
-  "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-  "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW",
+  "N",
+  "NNE",
+  "NE",
+  "ENE",
+  "E",
+  "ESE",
+  "SE",
+  "SSE",
+  "S",
+  "SSW",
+  "SW",
+  "WSW",
+  "W",
+  "WNW",
+  "NW",
+  "NNW",
 ];
 
 function kmhToKnots(val: number | undefined): number | undefined {
@@ -61,7 +75,11 @@ function printObservation(data: ObservationData): void {
   }
 
   // Wind
-  if (data.windSpeedKmh !== undefined || data.windGustKmh !== undefined || data.windDirDeg !== undefined) {
+  if (
+    data.windSpeedKmh !== undefined ||
+    data.windGustKmh !== undefined ||
+    data.windDirDeg !== undefined
+  ) {
     console.log();
     console.log("Wind:");
     console.log(`  Speed:      ${formatValue(kmhToKnots(data.windSpeedKmh), "kts")}`);
@@ -80,7 +98,11 @@ function printObservation(data: ObservationData): void {
   }
 
   // Waves
-  if (data.sigWaveHeightM !== undefined || data.peakWavePeriodS !== undefined || data.waveDirDeg !== undefined) {
+  if (
+    data.sigWaveHeightM !== undefined ||
+    data.peakWavePeriodS !== undefined ||
+    data.waveDirDeg !== undefined
+  ) {
     console.log();
     console.log("Waves:");
     console.log(`  Sig. Height:  ${formatValue(mToFeet(data.sigWaveHeightM), "ft")}`);
@@ -144,7 +166,11 @@ function printObservation(data: ObservationData): void {
   }
 
   // Precipitation (land stations)
-  if (data.precip1hrMm !== undefined || data.precip24hrMm !== undefined || data.snowDepthCm !== undefined) {
+  if (
+    data.precip1hrMm !== undefined ||
+    data.precip24hrMm !== undefined ||
+    data.snowDepthCm !== undefined
+  ) {
     console.log();
     console.log("Precipitation:");
     console.log(`  Last 1hr:   ${formatValue(data.precip1hrMm, "mm")}`);
@@ -210,4 +236,3 @@ async function main(): Promise<void> {
 }
 
 main().catch(console.error);
-
