@@ -5,8 +5,16 @@
  */
 
 import type { ObservationData, StationInfo } from "./base";
-import { fetchBuoyData, fetchLandStationData, listBuoys, listLandStations } from "./environment-canada";
-import { fetchBuoyData as fetchLunaOceanData, listStations as listLunaOceanStations } from "./luna-ocean";
+import {
+  fetchBuoyData,
+  fetchLandStationData,
+  listBuoys,
+  listLandStations,
+} from "./environment-canada";
+import {
+  fetchBuoyData as fetchLunaOceanData,
+  listStations as listLunaOceanStations,
+} from "./luna-ocean";
 import { fetchStationData, listStations as listSmartAtlanticStations } from "./smart-atlantic";
 
 // Cardinal directions for 16-point compass
@@ -209,7 +217,7 @@ function printObservation(data: ObservationData, station?: StationInfo): void {
 }
 
 async function demoStationListing(): Promise<void> {
-  console.log("=" .repeat(60));
+  console.log("=".repeat(60));
   console.log("STATION LISTING DEMO");
   console.log("=".repeat(60));
 

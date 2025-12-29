@@ -1,5 +1,12 @@
 import type { Observation } from "../../db/schema";
-import { kmhToKnots, mToFeet, formatTime, formatDir, formatSource } from "../../lib/formatting";
+import {
+  kmhToKnots,
+  mToFeet,
+  formatTime,
+  formatDir,
+  formatSource,
+  toTitleCase,
+} from "../../lib/formatting";
 
 type Column = {
   key: string;
@@ -104,26 +111,30 @@ function getVisibleColumns(observations: Observation[]): Column[] {
   return COLUMNS.filter((col) => observations.some((obs) => col.hasData(obs)));
 }
 
-type StationData = {
-  key: string;
+type Station = {
   stationId: string;
-  stationName: string;
+  stationName: string | null;
   source: string;
-  observations: Observation[];
+  stationType: "buoy" | "land";
+  latitude: number | null;
+  longitude: number | null;
 };
 
 type Props = {
-  station: StationData;
+  station: Station;
+  observations: Observation[];
 };
 
-export function ObservationsTable({ station }: Props) {
-  const visibleColumns = getVisibleColumns(station.observations);
+export function ObservationsTable({ station, observations }: Props) {
+  const visibleColumns = getVisibleColumns(observations);
+  const rawName = station.stationName ?? station.stationId;
+  const displayName = rawName === rawName.toUpperCase() ? toTitleCase(rawName) : rawName;
 
   return (
     <section className="overflow-hidden rounded-lg bg-slate-800">
       <header className="border-b border-slate-700 bg-slate-800/80 px-4 py-3">
         <h2 className="text-xl font-semibold text-slate-100">
-          {station.stationName}
+          {displayName}
           <span className="ml-2 text-sm font-normal text-slate-400">
             {station.stationId} · {formatSource(station.source)}
           </span>
@@ -142,7 +153,7 @@ export function ObservationsTable({ station }: Props) {
             </tr>
           </thead>
           <tbody>
-            {station.observations.map((obs, i) => (
+            {observations.map((obs, i) => (
               <tr
                 key={obs.timestamp}
                 className={`border-b border-slate-700/50 ${
@@ -167,4 +178,3 @@ export function ObservationsTable({ station }: Props) {
     </section>
   );
 }
-

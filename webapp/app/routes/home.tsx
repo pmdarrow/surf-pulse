@@ -1,7 +1,6 @@
 import { drizzle } from "drizzle-orm/d1";
-import { desc, gte } from "drizzle-orm";
-import { observations, type Observation } from "../../db/schema";
-import { toTitleCase } from "../../lib/formatting";
+import { desc, eq, gte } from "drizzle-orm";
+import { observations, stations, type Observation } from "../../db/schema";
 import { ObservationsTable } from "../components/ObservationsTable";
 import type { Route } from "./+types/home";
 
@@ -25,8 +24,13 @@ const STATION_ORDER = [
   "environment_canada:44139",
 ];
 
+const stationKey = (s: { source: string; stationId: string }) => `${s.source}:${s.stationId}`;
+
 export async function loader({ context }: Route.LoaderArgs) {
   const db = drizzle(context.cloudflare.env.DB);
+
+  // Get all active stations
+  const allStations = await db.select().from(stations).where(eq(stations.isActive, true));
 
   // Get observations from the last 8 hours
   const eightHoursAgo = new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString();
@@ -37,34 +41,28 @@ export async function loader({ context }: Route.LoaderArgs) {
     .where(gte(observations.timestamp, eightHoursAgo))
     .orderBy(desc(observations.timestamp));
 
-  // Group by station
-  const stationMap = new Map<string, Observation[]>();
+  // Group observations by station
+  const observationsByStation = new Map<string, Observation[]>();
   for (const obs of recentObservations) {
     const key = `${obs.source}:${obs.stationId}`;
-    if (!stationMap.has(key)) {
-      stationMap.set(key, []);
+    if (!observationsByStation.has(key)) {
+      observationsByStation.set(key, []);
     }
-    stationMap.get(key)!.push(obs);
+    observationsByStation.get(key)!.push(obs);
   }
 
-  // Convert to array for serialization
-  const stationData = Array.from(stationMap.entries()).map(([key, obs]) => {
-    const rawName = obs[0]?.stationName ?? obs[0]?.stationId ?? key;
-    // Convert ALL CAPS names to Title Case
-    const stationName = rawName === rawName.toUpperCase() ? toTitleCase(rawName) : rawName;
-    return {
-      key,
-      stationId: obs[0]?.stationId ?? "",
-      stationName,
-      source: obs[0]?.source ?? "",
-      observations: obs,
-    };
-  });
+  // Build station data, only including stations with recent observations
+  const stationData = allStations
+    .map((station) => ({
+      station,
+      observations: observationsByStation.get(stationKey(station)) ?? [],
+    }))
+    .filter((s) => s.observations.length > 0);
 
   // Sort in preferred order
   stationData.sort((a, b) => {
-    const aIndex = STATION_ORDER.indexOf(a.key);
-    const bIndex = STATION_ORDER.indexOf(b.key);
+    const aIndex = STATION_ORDER.indexOf(stationKey(a.station));
+    const bIndex = STATION_ORDER.indexOf(stationKey(b.station));
     return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
   });
 
@@ -96,8 +94,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       </h1>
 
       <div className="space-y-8">
-        {stationData.map((station) => (
-          <ObservationsTable key={station.key} station={station} />
+        {stationData.map(({ station, observations }) => (
+          <ObservationsTable
+            key={stationKey(station)}
+            station={station}
+            observations={observations}
+          />
         ))}
       </div>
     </main>

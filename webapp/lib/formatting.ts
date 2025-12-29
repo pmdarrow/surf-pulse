@@ -61,4 +61,3 @@ export function formatSource(source: string): string {
   };
   return sourceNames[source] ?? source.replace(/_/g, " ");
 }
-

@@ -223,11 +223,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "observations_station_id_source_timestamp_pk": {
-          "columns": [
-            "station_id",
-            "source",
-            "timestamp"
-          ],
+          "columns": ["station_id", "source", "timestamp"],
           "name": "observations_station_id_source_timestamp_pk"
         }
       },
@@ -307,10 +303,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "stations_station_id_source_pk": {
-          "columns": [
-            "station_id",
-            "source"
-          ],
+          "columns": ["station_id", "source"],
           "name": "stations_station_id_source_pk"
         }
       },

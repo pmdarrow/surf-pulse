@@ -296,9 +296,7 @@ describe("listBuoys", () => {
   });
 
   it("returns empty list on network error", async () => {
-    server.use(
-      http.get("*/collections/swob-marine-stations/items*", () => HttpResponse.error())
-    );
+    server.use(http.get("*/collections/swob-marine-stations/items*", () => HttpResponse.error()));
 
     const result = await listBuoys();
 
@@ -307,8 +305,9 @@ describe("listBuoys", () => {
 
   it("returns empty list on 404", async () => {
     server.use(
-      http.get("*/collections/swob-marine-stations/items*", () =>
-        new HttpResponse(null, { status: 404 })
+      http.get(
+        "*/collections/swob-marine-stations/items*",
+        () => new HttpResponse(null, { status: 404 })
       )
     );
 
@@ -370,9 +369,7 @@ describe("listLandStations", () => {
 
   it("returns empty list on 404", async () => {
     server.use(
-      http.get("*/collections/swob-stations/items*", () =>
-        new HttpResponse(null, { status: 404 })
-      )
+      http.get("*/collections/swob-stations/items*", () => new HttpResponse(null, { status: 404 }))
     );
 
     const result = await listLandStations();

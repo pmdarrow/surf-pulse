@@ -49,11 +49,11 @@ function parseSwobXml(xmlText: string, name: string): string | undefined {
  */
 interface GeoMetFeature {
   properties?: {
-    iata_id?: string;      // Land station ID (e.g., "CAOS")
-    wmo_id?: number;       // WMO station ID (numeric)
-    msc_id?: string;       // MSC internal ID
-    name?: string;         // Station name (land stations)
-    name_en?: string;      // English name (marine stations)
+    iata_id?: string; // Land station ID (e.g., "CAOS")
+    wmo_id?: number; // WMO station ID (numeric)
+    msc_id?: string; // MSC internal ID
+    name?: string; // Station name (land stations)
+    name_en?: string; // English name (marine stations)
   };
   geometry?: {
     coordinates?: [number, number] | [number, number, number];
@@ -91,8 +91,7 @@ async function fetchStationCollection(
       const coords = feature.geometry?.coordinates;
 
       // Use WMO ID for buoys, IATA ID for land stations
-      const stationId =
-        stationType === "buoy" ? props.wmo_id?.toString() : props.iata_id;
+      const stationId = stationType === "buoy" ? props.wmo_id?.toString() : props.iata_id;
       if (!stationId) continue;
 
       // Name field differs between collections

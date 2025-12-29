@@ -26,8 +26,12 @@ export const stations = sqliteTable(
     isActive: integer("is_active", { mode: "boolean" }),
 
     // Timestamps
-    createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
-    updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
   },
   (table) => [primaryKey({ columns: [table.stationId, table.source] })]
 );
@@ -88,7 +92,9 @@ export const observations = sqliteTable(
     tideHeightM: real("tide_height_m"),
 
     // Metadata
-    scrapedAt: text("scraped_at").notNull().default(sql`(datetime('now'))`),
+    scrapedAt: text("scraped_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
   },
   (table) => [primaryKey({ columns: [table.stationId, table.source, table.timestamp] })]
 );
