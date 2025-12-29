@@ -1,79 +1,89 @@
-# Welcome to React Router!
+# Surf Pulse 🌊
 
-A modern, production-ready template for building full-stack React applications using React Router.
+A surf conditions tracker that aggregates wave and wind data from multiple sources to help make informed surf decisions for Nova Scotia.
 
-## Features
+**Live:** https://surf-pulse.pmdarrow.workers.dev
 
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
+## Data Sources
 
-## Getting Started
+Surf Pulse scrapes and normalizes data from three sources:
 
-### Installation
+- **Environment Canada** — Buoys and land weather stations (NDBC/MEDS format)
+- **Smart Atlantic** — Halifax-area buoy data
+- **Luna Ocean** — Sofar Spotter buoys
 
-Install the dependencies:
+All data is normalized to consistent units (km/h, meters, Celsius, etc.) and stored in a unified schema.
+
+## Tech Stack
+
+- **Runtime:** Cloudflare Workers
+- **Database:** Cloudflare D1 (SQLite)
+- **Frontend:** React Router v7 + TailwindCSS
+- **ORM:** Drizzle
+- **Scraping:** Cron-triggered every 10 minutes
+
+## Development
+
+### Prerequisites
+
+- Node.js 22+
+
+### Setup
 
 ```bash
 npm install
+npm run db:applymigrations   # Set up local D1 database
+npm run db:pull              # Copy production data to local (optional)
 ```
 
-### Development
-
-Start the development server with HMR:
+### Run locally
 
 ```bash
 npm run dev
 ```
 
-Your application will be available at `http://localhost:5173`.
+App runs at `http://localhost:5173`
 
-## Previewing the Production Build
+### Commands
 
-Preview the production build locally:
+| Command             | Description                                    |
+| ------------------- | ---------------------------------------------- |
+| `npm run dev`       | Start dev server with HMR                      |
+| `npm run build`     | Build for production                           |
+| `npm run deploy`    | Build and deploy to Cloudflare                 |
+| `npm run test`      | Run tests                                      |
+| `npm run format`    | Format code with Prettier                      |
+| `npm run lint`      | Lint and auto-fix                              |
+| `npm run typecheck` | Type check                                     |
+| `npm run precommit` | Run all checks (format, lint, typecheck, test) |
 
-```bash
-npm run preview
+### Database Commands
+
+| Command                           | Description                             |
+| --------------------------------- | --------------------------------------- |
+| `npm run db:makemigrations`       | Generate migrations from schema changes |
+| `npm run db:applymigrations`      | Apply migrations locally                |
+| `npm run db:applymigrations:prod` | Apply migrations to production          |
+| `npm run db:pull`                 | Copy production data to local DB        |
+
+## Project Structure
+
+```
+webapp/
+├── app/                    # React Router app
+│   ├── components/         # React components
+│   └── routes/             # Page routes and API endpoints
+├── db/
+│   ├── schema.ts           # Drizzle schema
+│   └── migrations/         # D1 migrations
+├── lib/
+│   └── scrapers/           # Data source scrapers
+├── workers/
+│   └── app.ts              # Cloudflare Worker entry (handles cron)
+└── wrangler.jsonc          # Cloudflare config
 ```
 
-## Building for Production
+## API Endpoints
 
-Create a production build:
-
-```bash
-npm run build
-```
-
-## Deployment
-
-Deployment is done using the Wrangler CLI.
-
-To build and deploy directly to production:
-
-```sh
-npm run deploy
-```
-
-To deploy a preview URL:
-
-```sh
-npx wrangler versions upload
-```
-
-You can then promote a version to production after verification or roll it out progressively.
-
-```sh
-npx wrangler versions deploy
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+- `GET /api/scrape-stations` — Fetch and store station metadata from all sources
+- `GET /api/scrape-observations` — Fetch latest observations for configured stations

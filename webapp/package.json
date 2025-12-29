@@ -13,7 +13,6 @@
     "db:makemigrations": "drizzle-kit generate",
     "db:applymigrations": "wrangler d1 migrations apply surf-pulse-db --local",
     "db:applymigrations:prod": "wrangler d1 migrations apply surf-pulse-db --remote",
-    "db:seed": "wrangler d1 execute surf-pulse-db --local --file=db/seed.sql",
     "db:pull": "bash scripts/db-pull-prod.sh",
     "deploy": "npm run build && wrangler deploy",
     "dev": "react-router dev",
