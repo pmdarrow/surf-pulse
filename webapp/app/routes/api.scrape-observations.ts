@@ -4,7 +4,7 @@ import { fetchBuoyData, fetchLandStationData } from "../../lib/scrapers/environm
 import { fetchBuoyData as fetchLunaOceanData } from "../../lib/scrapers/luna-ocean";
 import { fetchStationData } from "../../lib/scrapers/smart-atlantic";
 import type { ObservationData } from "../../lib/scrapers/base";
-import type { Route } from "./+types/api.scrape";
+import type { Route } from "./+types/api.scrape-observations";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const db = drizzle(context.cloudflare.env.DB);
@@ -28,6 +28,8 @@ export async function loader({ context }: Route.LoaderArgs) {
   }
 
   // Store each observation
+  const now = new Date().toISOString();
+
   for (const data of results) {
     if (!data.timestamp) continue;
 
@@ -37,10 +39,6 @@ export async function loader({ context }: Route.LoaderArgs) {
         stationId: data.stationId,
         source: data.source,
         timestamp: data.timestamp.toISOString(),
-        stationName: data.stationName,
-        latitude: data.latitude,
-        longitude: data.longitude,
-        elevationM: data.elevationM,
         windSpeedKmh: data.windSpeedKmh,
         windGustKmh: data.windGustKmh,
         windDirDeg: data.windDirDeg,
@@ -67,6 +65,7 @@ export async function loader({ context }: Route.LoaderArgs) {
         currentSpeedMs: data.currentSpeedMs,
         currentDirDeg: data.currentDirDeg,
         tideHeightM: data.tideHeightM,
+        scrapedAt: now,
       })
       .onConflictDoNothing();
   }
@@ -74,6 +73,6 @@ export async function loader({ context }: Route.LoaderArgs) {
   return Response.json({
     success: true,
     scraped: results.length,
-    stations: results.map((r) => r.stationName),
+    stationIds: results.map((r) => `${r.source}:${r.stationId}`),
   });
 }

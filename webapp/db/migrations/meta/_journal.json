@@ -15,6 +15,13 @@
       "when": 1766898037194,
       "tag": "0001_messy_mentallo",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1767029376033,
+      "tag": "0002_wealthy_hulk",
+      "breakpoints": true
     }
   ]
 }

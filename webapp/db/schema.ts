@@ -1,32 +1,53 @@
+import { sql } from "drizzle-orm";
 import { sqliteTable, text, integer, real, primaryKey } from "drizzle-orm/sqlite-core";
 
-export const stations = sqliteTable("stations", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  name: text("name").notNull(),
-  type: text("type", { enum: ["buoy", "land"] }).notNull(),
-  location: text("location").notNull(),
-  createdAt: text("created_at").default("(datetime('now'))"),
-});
-
-export type Station = typeof stations.$inferSelect;
-export type NewStation = typeof stations.$inferInsert;
-
-export const observations = sqliteTable(
-  "observations",
+/**
+ * Stations table - stores station/buoy metadata.
+ * Matches the StationInfo interface from scrapers.
+ */
+export const stations = sqliteTable(
+  "stations",
   {
     // Identity (composite primary key)
     stationId: text("station_id").notNull(),
     source: text("source", {
       enum: ["environment_canada", "luna_ocean", "smart_atlantic"],
     }).notNull(),
-    timestamp: text("timestamp").notNull(),
 
+    // Metadata
     stationName: text("station_name"),
+    stationType: text("station_type", { enum: ["buoy", "land"] }).notNull(),
 
     // Location
     latitude: real("latitude"),
     longitude: real("longitude"),
-    elevationM: real("elevation_m"),
+
+    // Status
+    isActive: integer("is_active", { mode: "boolean" }),
+
+    // Timestamps
+    createdAt: text("created_at").notNull().default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
+  },
+  (table) => [primaryKey({ columns: [table.stationId, table.source] })]
+);
+
+export type Station = typeof stations.$inferSelect;
+export type NewStation = typeof stations.$inferInsert;
+
+/**
+ * Observations table - stores time-series observation data.
+ * Matches the ObservationData interface from scrapers.
+ */
+export const observations = sqliteTable(
+  "observations",
+  {
+    // Identity (composite primary key) - references stations(station_id, source)
+    stationId: text("station_id").notNull(),
+    source: text("source", {
+      enum: ["environment_canada", "luna_ocean", "smart_atlantic"],
+    }).notNull(),
+    timestamp: text("timestamp").notNull(),
 
     // Wind (km/h)
     windSpeedKmh: real("wind_speed_kmh"),
@@ -67,7 +88,7 @@ export const observations = sqliteTable(
     tideHeightM: real("tide_height_m"),
 
     // Metadata
-    scrapedAt: text("scraped_at").notNull().default("(datetime('now'))"),
+    scrapedAt: text("scraped_at").notNull().default(sql`(datetime('now'))`),
   },
   (table) => [primaryKey({ columns: [table.stationId, table.source, table.timestamp] })]
 );
