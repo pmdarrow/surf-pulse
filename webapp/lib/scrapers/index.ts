@@ -3,25 +3,26 @@
  */
 
 // Base types
-export type { ObservationData } from "./base";
+export type { DataSource, ObservationData, StationInfo, StationType } from "./base";
 
 // Environment Canada
 export {
   fetchBuoyData as fetchEnvironmentCanadaBuoyData,
   fetchLandStationData as fetchEnvironmentCanadaLandStationData,
+  listBuoys as listEnvironmentCanadaBuoys,
+  listLandStations as listEnvironmentCanadaLandStations,
 } from "./environment-canada";
 
 // Luna Ocean
 export {
   fetchBuoyData as fetchLunaOceanBuoyData,
-  listBuoys as listLunaOceanBuoys,
+  listStations as listLunaOceanStations,
 } from "./luna-ocean";
-export type { BuoyInfo as LunaOceanBuoyInfo } from "./luna-ocean";
 
 // Smart Atlantic
 export {
   fetchStationData as fetchSmartAtlanticStationData,
-  listDatasets as listSmartAtlanticDatasets,
+  listStations as listSmartAtlanticStations,
 } from "./smart-atlantic";
 
 // Parsing utilities (for consumers who need to do custom parsing)

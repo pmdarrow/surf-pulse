@@ -20,7 +20,7 @@
  */
 
 import { magvar } from "magvar";
-import type { ObservationData } from "./base";
+import type { ObservationData, StationInfo } from "./base";
 import { mmsToMs, msToKmh, parseFloat, parseInt, parseStr, parseTimestamp } from "./parsing";
 
 const SOURCE = "smart_atlantic" as const;
@@ -118,7 +118,6 @@ function buildErddapUrl(datasetId: string, fields: string[]): string {
  *
  * @param datasetId - The dataset ID for reference.
  * @param data - The parsed JSON response.
- * @param longName - Optional friendly station name from metadata.
  * @returns ObservationData with the latest observation, or null if no data.
  */
 function parseResponse(
@@ -128,8 +127,7 @@ function parseResponse(
       columnNames?: string[];
       rows?: Array<Array<string | number | null>>;
     };
-  },
-  longName?: string
+  }
 ): ObservationData | null {
   const table = data.table ?? {};
   const columnNames = table.columnNames ?? [];
@@ -155,16 +153,12 @@ function parseResponse(
   const longitude = parseFloat(values.longitude);
 
   // station_name in the data is actually the station ID (e.g., "smb_halifax")
-  // title from metadata is the friendly name (e.g., "Halifax Ocean Terminals: Pier 9C")
   const stationId = parseStr(values.station_name) ?? datasetId;
 
   return {
     stationId,
     source: SOURCE,
-    stationName: longName,
     timestamp: parseTimestamp(values.time),
-    latitude,
-    longitude,
     windSpeedKmh: msToKmh(windSpeedMs),
     windGustKmh: msToKmh(windGustMs),
     windDirDeg: magneticToTrue(parseInt(values.wind_dir_avg), latitude, longitude),
@@ -203,7 +197,7 @@ export async function fetchStationData(datasetId: string): Promise<ObservationDa
 
   try {
     // First, get available fields and metadata for this dataset
-    const [fields, longName] = await getDatasetInfo(datasetId);
+    const [fields] = await getDatasetInfo(datasetId);
 
     if (fields.length === 0) {
       return null;
@@ -223,19 +217,50 @@ export async function fetchStationData(datasetId: string): Promise<ObservationDa
         rows?: Array<Array<string | number | null>>;
       };
     };
-    return parseResponse(datasetId, data, longName);
+    return parseResponse(datasetId, data);
   } catch {
     return null;
   }
 }
 
 /**
- * List all available SmartAtlantic datasets.
+ * Determine station type from dataset ID.
  *
- * @returns A list of dataset IDs (e.g., ["SMA_halifax", "SMA_st_johns", ...]).
+ * SmartAtlantic uses naming conventions:
+ * - SMA_* typically indicates a buoy
+ * - Names with "wharf", "pier", "harbour" suggest land/dock stations
  */
-export async function listDatasets(): Promise<string[]> {
-  const url = "https://www.smartatlantic.ca/erddap/tabledap/allDatasets.json?datasetID";
+function inferStationType(datasetId: string, title?: string): "buoy" | "land" {
+  const lowerTitle = (title ?? "").toLowerCase();
+  const lowerId = datasetId.toLowerCase();
+
+  // Check for land-based indicators
+  if (
+    lowerTitle.includes("wharf") ||
+    lowerTitle.includes("pier") ||
+    lowerTitle.includes("terminal") ||
+    lowerTitle.includes("dock") ||
+    lowerId.includes("wharf") ||
+    lowerId.includes("pier")
+  ) {
+    return "land";
+  }
+
+  // Default to buoy for SMA_ datasets
+  return "buoy";
+}
+
+/**
+ * List all available SmartAtlantic stations with metadata.
+ *
+ * Uses the ERDDAP allDatasets endpoint to get dataset info including
+ * titles and bounding boxes for location.
+ *
+ * @returns A list of StationInfo objects for each SMA_ dataset.
+ */
+export async function listStations(): Promise<StationInfo[]> {
+  const url =
+    "https://www.smartatlantic.ca/erddap/tabledap/allDatasets.json?datasetID,title,minLongitude,maxLongitude,minLatitude,maxLatitude";
 
   try {
     const response = await fetch(url);
@@ -245,13 +270,59 @@ export async function listDatasets(): Promise<string[]> {
 
     const data = (await response.json()) as {
       table?: {
-        rows?: Array<[string]>;
+        columnNames?: string[];
+        rows?: Array<Array<string | number | null>>;
       };
     };
+    const columnNames = data.table?.columnNames ?? [];
     const rows = data.table?.rows ?? [];
 
-    // Filter to only SMA_ datasets
-    return rows.filter((row) => row[0].startsWith("SMA_")).map((row) => row[0]);
+    // Find column indices
+    const idIdx = columnNames.indexOf("datasetID");
+    const titleIdx = columnNames.indexOf("title");
+    const minLonIdx = columnNames.indexOf("minLongitude");
+    const maxLonIdx = columnNames.indexOf("maxLongitude");
+    const minLatIdx = columnNames.indexOf("minLatitude");
+    const maxLatIdx = columnNames.indexOf("maxLatitude");
+
+    const stations: StationInfo[] = [];
+
+    for (const row of rows) {
+      const datasetId = row[idIdx] as string;
+
+      // Only include SMA_ datasets
+      if (!datasetId?.startsWith("SMA_")) {
+        continue;
+      }
+
+      const title = row[titleIdx] as string | null;
+      const minLon = row[minLonIdx] as number | null;
+      const maxLon = row[maxLonIdx] as number | null;
+      const minLat = row[minLatIdx] as number | null;
+      const maxLat = row[maxLatIdx] as number | null;
+
+      // Calculate center point from bounding box
+      let latitude: number | undefined;
+      let longitude: number | undefined;
+      if (minLat != null && maxLat != null) {
+        latitude = (minLat + maxLat) / 2;
+      }
+      if (minLon != null && maxLon != null) {
+        longitude = (minLon + maxLon) / 2;
+      }
+
+      stations.push({
+        stationId: datasetId,
+        source: SOURCE,
+        stationName: title ?? undefined,
+        latitude,
+        longitude,
+        stationType: inferStationType(datasetId, title ?? undefined),
+        isActive: true, // ERDDAP only lists active datasets
+      });
+    }
+
+    return stations;
   } catch {
     return [];
   }

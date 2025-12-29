@@ -3,6 +3,29 @@
  */
 
 /**
+ * Data source identifier.
+ */
+export type DataSource = "environment_canada" | "luna_ocean" | "smart_atlantic";
+
+/**
+ * Station type classification.
+ */
+export type StationType = "buoy" | "land";
+
+/**
+ * Normalized station/buoy metadata from any data source.
+ */
+export interface StationInfo {
+  stationId: string;
+  source: DataSource;
+  stationName?: string;
+  latitude?: number;
+  longitude?: number;
+  stationType: StationType;
+  isActive?: boolean;
+}
+
+/**
  * Normalized observation data from any weather/ocean data source.
  *
  * All units are standardized:
@@ -16,13 +39,7 @@
 export interface ObservationData {
   // Identity
   stationId: string;
-  source: "environment_canada" | "luna_ocean" | "smart_atlantic";
-  stationName?: string;
-
-  // Location
-  latitude?: number;
-  longitude?: number;
-  elevationM?: number;
+  source: DataSource;
 
   // Time
   timestamp?: Date; // Always UTC

@@ -5,7 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./setup";
-import { fetchBuoyData, listBuoys } from "../luna-ocean";
+import { fetchBuoyData, listStations } from "../luna-ocean";
 
 // Import fixtures using Vite's ?raw suffix
 import poiJsonRaw from "./fixtures/luna_ocean_poi.json?raw";
@@ -28,9 +28,6 @@ describe("fetchBuoyData", () => {
     expect(result).not.toBeNull();
     expect(result!.stationId).toBe("SPOT-31011C");
     expect(result!.source).toBe("luna_ocean");
-    expect(result!.stationName).toBe("Wine Harbour Buoy");
-    expect(result!.latitude).toBe(44.9891983);
-    expect(result!.longitude).toBe(-61.7655133);
     // Timestamp: 1766540484000 ms -> 2025-12-24T01:41:24 UTC
     expect(result!.timestamp).toEqual(new Date("2025-12-24T01:41:24.000Z"));
     // Wave height converted from feet to meters (1.936 * 0.3048)
@@ -91,34 +88,37 @@ describe("fetchBuoyData", () => {
   });
 });
 
-describe("listBuoys", () => {
+describe("listStations", () => {
   it("lists spotter buoys", async () => {
     server.use(http.get("*/api/poi/*", () => HttpResponse.json(poiJson)));
 
-    const result = await listBuoys();
+    const result = await listStations();
 
     expect(result).toHaveLength(2);
 
     // Check Cross Island Buoy
-    const crossIsland = result.find((b) => b.buoyId === "SPOT-1285");
+    const crossIsland = result.find((s) => s.stationId === "SPOT-1285");
     expect(crossIsland).toBeDefined();
-    expect(crossIsland!.locationName).toBe("Cross Island Buoy");
+    expect(crossIsland!.source).toBe("luna_ocean");
+    expect(crossIsland!.stationName).toBe("Cross Island Buoy");
     expect(crossIsland!.latitude).toBe(44.2986);
     expect(crossIsland!.longitude).toBe(-64.1264);
+    expect(crossIsland!.stationType).toBe("buoy");
     expect(crossIsland!.isActive).toBe(true);
 
     // Check Wine Harbour Buoy
-    const wineHarbour = result.find((b) => b.buoyId === "SPOT-31011C");
+    const wineHarbour = result.find((s) => s.stationId === "SPOT-31011C");
     expect(wineHarbour).toBeDefined();
-    expect(wineHarbour!.locationName).toBe("Wine Harbour Buoy");
+    expect(wineHarbour!.stationName).toBe("Wine Harbour Buoy");
     expect(wineHarbour!.latitude).toBe(44.9891983);
     expect(wineHarbour!.longitude).toBe(-61.7655133);
+    expect(wineHarbour!.stationType).toBe("buoy");
   });
 
   it("returns empty list on network error", async () => {
     server.use(http.get("*/api/poi/*", () => HttpResponse.error()));
 
-    const result = await listBuoys();
+    const result = await listStations();
 
     expect(result).toEqual([]);
   });
@@ -126,7 +126,7 @@ describe("listBuoys", () => {
   it("returns empty list on 404", async () => {
     server.use(http.get("*/api/poi/*", () => new HttpResponse(null, { status: 404 })));
 
-    const result = await listBuoys();
+    const result = await listStations();
 
     expect(result).toEqual([]);
   });

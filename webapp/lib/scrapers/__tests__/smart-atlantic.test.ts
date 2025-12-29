@@ -5,18 +5,37 @@
 import { describe, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./setup";
-import { fetchStationData, listDatasets } from "../smart-atlantic";
+import { fetchStationData, listStations } from "../smart-atlantic";
 
 // Import fixtures using Vite's ?raw suffix
 import halifaxJsonRaw from "./fixtures/smart_atlantic_halifax.json?raw";
 import emptyJsonRaw from "./fixtures/smart_atlantic_empty.json?raw";
-import datasetsJsonRaw from "./fixtures/smart_atlantic_datasets.json?raw";
 import infoJsonRaw from "./fixtures/smart_atlantic_info.json?raw";
 
 const halifaxJson = JSON.parse(halifaxJsonRaw) as object;
 const emptyJson = JSON.parse(emptyJsonRaw) as object;
-const datasetsJson = JSON.parse(datasetsJsonRaw) as object;
 const infoJson = JSON.parse(infoJsonRaw) as object;
+
+// Fixture for allDatasets with extended metadata
+const datasetsWithMetadataJson = {
+  table: {
+    columnNames: [
+      "datasetID",
+      "title",
+      "minLongitude",
+      "maxLongitude",
+      "minLatitude",
+      "maxLatitude",
+    ],
+    rows: [
+      ["allDatasets", "All Datasets", null, null, null, null],
+      ["SMA_halifax", "Halifax Harbour Smart Buoy", -63.6, -63.5, 44.5, 44.6],
+      ["SMA_st_johns", "St. John's Harbour Buoy", -52.8, -52.7, 47.5, 47.6],
+      ["SMA_pier_wharf", "Halifax Pier 21 Wharf", -63.55, -63.55, 44.64, 44.64],
+      ["other_dataset", "Other Dataset", -70, -60, 40, 50],
+    ],
+  },
+};
 
 describe("fetchStationData", () => {
   it("fetches and parses data", async () => {
@@ -30,10 +49,7 @@ describe("fetchStationData", () => {
     expect(result).not.toBeNull();
     expect(result!.stationId).toBe("smb_halifax");
     expect(result!.source).toBe("smart_atlantic");
-    expect(result!.stationName).toBe("Halifax Harbour Smart Buoy");
     expect(result!.timestamp).toEqual(new Date("2025-12-23T23:53:01Z"));
-    expect(result!.latitude).toBe(44.556);
-    expect(result!.longitude).toBe(-63.544);
     // Wind speed converted from m/s to km/h (8.5 * 3.6 = 30.6)
     expect(result!.windSpeedKmh).toBe(30.6);
     // Wind gust converted from m/s to km/h (12.3 * 3.6 = 44.28)
@@ -118,23 +134,49 @@ describe("fetchStationData", () => {
   });
 });
 
-describe("listDatasets", () => {
-  it("lists SMA datasets", async () => {
+describe("listStations", () => {
+  it("lists SMA stations with metadata", async () => {
     server.use(
-      http.get("*/erddap/tabledap/allDatasets.json*", () => HttpResponse.json(datasetsJson))
+      http.get("*/erddap/tabledap/allDatasets.json*", () =>
+        HttpResponse.json(datasetsWithMetadataJson)
+      )
     );
 
-    const result = await listDatasets();
+    const result = await listStations();
 
-    expect(result).toEqual(["SMA_halifax", "SMA_st_johns", "SMA_saint_john"]);
-    expect(result).not.toContain("allDatasets");
-    expect(result).not.toContain("other_dataset");
+    expect(result).toHaveLength(3);
+
+    // Check Halifax buoy
+    const halifax = result.find((s) => s.stationId === "SMA_halifax");
+    expect(halifax).toBeDefined();
+    expect(halifax!.source).toBe("smart_atlantic");
+    expect(halifax!.stationName).toBe("Halifax Harbour Smart Buoy");
+    expect(halifax!.latitude).toBe(44.55);
+    expect(halifax!.longitude).toBe(-63.55);
+    expect(halifax!.stationType).toBe("buoy");
+    expect(halifax!.isActive).toBe(true);
+
+    // Check St. John's buoy
+    const stJohns = result.find((s) => s.stationId === "SMA_st_johns");
+    expect(stJohns).toBeDefined();
+    expect(stJohns!.stationName).toBe("St. John's Harbour Buoy");
+    expect(stJohns!.stationType).toBe("buoy");
+
+    // Check wharf station (should be "land" type)
+    const wharf = result.find((s) => s.stationId === "SMA_pier_wharf");
+    expect(wharf).toBeDefined();
+    expect(wharf!.stationName).toBe("Halifax Pier 21 Wharf");
+    expect(wharf!.stationType).toBe("land");
+
+    // Should not include non-SMA datasets
+    expect(result.find((s) => s.stationId === "other_dataset")).toBeUndefined();
+    expect(result.find((s) => s.stationId === "allDatasets")).toBeUndefined();
   });
 
   it("returns empty list on network error", async () => {
     server.use(http.get("*/erddap/tabledap/allDatasets.json*", () => HttpResponse.error()));
 
-    const result = await listDatasets();
+    const result = await listStations();
 
     expect(result).toEqual([]);
   });
@@ -144,7 +186,7 @@ describe("listDatasets", () => {
       http.get("*/erddap/tabledap/allDatasets.json*", () => new HttpResponse(null, { status: 404 }))
     );
 
-    const result = await listDatasets();
+    const result = await listStations();
 
     expect(result).toEqual([]);
   });

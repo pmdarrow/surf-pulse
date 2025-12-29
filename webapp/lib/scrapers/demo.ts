@@ -4,10 +4,10 @@
  * Run with: npx tsx lib/scrapers/demo.ts
  */
 
-import type { ObservationData } from "./base";
-import { fetchBuoyData, fetchLandStationData } from "./environment-canada";
-import { fetchBuoyData as fetchLunaOceanData } from "./luna-ocean";
-import { fetchStationData } from "./smart-atlantic";
+import type { ObservationData, StationInfo } from "./base";
+import { fetchBuoyData, fetchLandStationData, listBuoys, listLandStations } from "./environment-canada";
+import { fetchBuoyData as fetchLunaOceanData, listStations as listLunaOceanStations } from "./luna-ocean";
+import { fetchStationData, listStations as listSmartAtlanticStations } from "./smart-atlantic";
 
 // Cardinal directions for 16-point compass
 const CARDINAL_DIRECTIONS = [
@@ -63,15 +63,24 @@ function formatTimestamp(data: ObservationData): string {
   });
 }
 
-function printObservation(data: ObservationData): void {
+function printStation(station: StationInfo): void {
+  const location =
+    station.latitude !== undefined && station.longitude !== undefined
+      ? `${station.latitude.toFixed(3)}°N, ${station.longitude.toFixed(3)}°W`
+      : "N/A";
+  const active = station.isActive ? "✓" : "✗";
+  console.log(
+    `  [${active}] ${station.stationId.padEnd(20)} ${(station.stationName ?? "").padEnd(35)} ${location}`
+  );
+}
+
+function printObservation(data: ObservationData, station?: StationInfo): void {
   console.log(`\n${"=".repeat(60)}`);
-  console.log(`Station:   ${data.stationName} (${data.stationId})`);
+  console.log(`Station:   ${station?.stationName ?? "Unknown"} (${data.stationId})`);
   console.log(`Source:    ${data.source}`);
   console.log(`Time:      ${formatTimestamp(data)}`);
-  console.log(`Location:  ${data.latitude}°N, ${data.longitude}°W`);
-
-  if (data.elevationM !== undefined) {
-    console.log(`Elevation: ${formatValue(mToFeet(data.elevationM), "ft")}`);
+  if (station?.latitude !== undefined && station?.longitude !== undefined) {
+    console.log(`Location:  ${station.latitude}°N, ${station.longitude}°W`);
   }
 
   // Wind
@@ -199,40 +208,94 @@ function printObservation(data: ObservationData): void {
   }
 }
 
-async function main(): Promise<void> {
-  console.log("Fetching weather data from multiple sources...\n");
+async function demoStationListing(): Promise<void> {
+  console.log("=" .repeat(60));
+  console.log("STATION LISTING DEMO");
+  console.log("=".repeat(60));
+
+  // Environment Canada Buoys
+  console.log("\n📡 Environment Canada - Marine Buoys:");
+  const ecBuoys = await listBuoys();
+  console.log(`   Found ${ecBuoys.length} buoys`);
+  ecBuoys.slice(0, 5).forEach(printStation);
+  if (ecBuoys.length > 5) console.log(`   ... and ${ecBuoys.length - 5} more`);
+
+  // Environment Canada Land Stations
+  console.log("\n🏔️  Environment Canada - Land Stations:");
+  const ecLand = await listLandStations();
+  console.log(`   Found ${ecLand.length} stations`);
+  ecLand.slice(0, 5).forEach(printStation);
+  if (ecLand.length > 5) console.log(`   ... and ${ecLand.length - 5} more`);
+
+  // Smart Atlantic
+  console.log("\n🌊 Smart Atlantic - Stations:");
+  const saStations = await listSmartAtlanticStations();
+  console.log(`   Found ${saStations.length} stations`);
+  saStations.slice(0, 5).forEach(printStation);
+  if (saStations.length > 5) console.log(`   ... and ${saStations.length - 5} more`);
+
+  // Luna Ocean
+  console.log("\n🔵 Luna Ocean - Spotter Buoys:");
+  const loStations = await listLunaOceanStations();
+  console.log(`   Found ${loStations.length} buoys`);
+  loStations.forEach(printStation);
+}
+
+async function demoObservations(): Promise<void> {
+  console.log("\n" + "=".repeat(60));
+  console.log("OBSERVATION DEMO");
+  console.log("=".repeat(60));
+
+  // Get station lists first to have metadata
+  const [ecBuoys, ecLand, saStations, loStations] = await Promise.all([
+    listBuoys(),
+    listLandStations(),
+    listSmartAtlanticStations(),
+    listLunaOceanStations(),
+  ]);
 
   // Example 1: Marine buoy - Halifax Harbour (Environment Canada)
+  const halifaxBuoy = ecBuoys.find((s) => s.stationId === "44258");
   const buoy = await fetchBuoyData("44258");
   if (buoy) {
-    printObservation(buoy);
+    printObservation(buoy, halifaxBuoy);
   } else {
     console.log("\nFailed to fetch Halifax Harbour buoy data");
   }
 
   // Example 2: Land station - Osborne Head, Nova Scotia (Environment Canada)
+  const osborneHead = ecLand.find((s) => s.stationId === "CAOS");
   const land = await fetchLandStationData("AOS");
   if (land) {
-    printObservation(land);
+    printObservation(land, osborneHead);
   } else {
     console.log("\nFailed to fetch Osborne Head station data");
   }
 
   // Example 3: SmartAtlantic Halifax
+  const saHalifax = saStations.find((s) => s.stationId === "SMA_halifax");
   const smart = await fetchStationData("SMA_halifax");
   if (smart) {
-    printObservation(smart);
+    printObservation(smart, saHalifax);
   } else {
     console.log("\nFailed to fetch SmartAtlantic Halifax data");
   }
 
   // Example 4: LunaOcean Spotter Buoy - Wine Harbour
+  const wineHarbour = loStations.find((s) => s.stationId === "SPOT-31011C");
   const luna = await fetchLunaOceanData("SPOT-31011C");
   if (luna) {
-    printObservation(luna);
+    printObservation(luna, wineHarbour);
   } else {
     console.log("\nFailed to fetch Luna Ocean Wine Harbour data");
   }
+}
+
+async function main(): Promise<void> {
+  console.log("Surf Pulse - Scraper Demo\n");
+
+  await demoStationListing();
+  await demoObservations();
 }
 
 main().catch(console.error);

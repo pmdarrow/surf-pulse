@@ -14,7 +14,7 @@
  * - Wine Harbour buoy: every 30 minutes (at :11 and :41)
  */
 
-import type { ObservationData } from "./base";
+import type { ObservationData, StationInfo } from "./base";
 import { feetToM, knotsToKmh, parseFloat, parseInt, parseTimestamp } from "./parsing";
 
 // API endpoints
@@ -22,18 +22,6 @@ const POI_URL = "https://lunaocean.app/api/poi/1000100010";
 const TIMESERIES_URL = "https://lunaocean.app/api/timeseries/waveBuoy";
 
 const SOURCE = "luna_ocean" as const;
-
-/**
- * LunaOcean buoy metadata.
- */
-export interface BuoyInfo {
-  buoyId: string;
-  locationName: string;
-  latitude: number;
-  longitude: number;
-  credit?: string;
-  isActive: boolean;
-}
 
 interface SeriesData {
   name?: string;
@@ -43,6 +31,24 @@ interface SeriesData {
 interface ChartData {
   title?: string;
   series?: SeriesData[];
+}
+
+interface PoiFeature {
+  properties?: {
+    buoyId?: string;
+    buoyType?: string;
+    buoySubclass?: string;
+    credit?: string;
+    locationName?: string;
+    isActive?: boolean;
+  };
+  geometry?: {
+    coordinates?: number[];
+  };
+}
+
+interface PoiResponse {
+  features?: PoiFeature[];
 }
 
 /**
@@ -172,6 +178,48 @@ function parseTimeseriesResponse(buoyId: string, data: ChartData[]): Observation
 }
 
 /**
+ * Fetch buoy metadata from the POI endpoint.
+ *
+ * @param buoyId - The Spotter buoy ID to find.
+ * @returns Buoy metadata if found, or null.
+ */
+async function fetchBuoyMetadata(buoyId: string): Promise<{
+  buoyType: string;
+  buoyId: string;
+  buoySubclass: string;
+  credit: string;
+  locationName?: string;
+  latitude?: number;
+  longitude?: number;
+} | null> {
+  const response = await fetch(POI_URL);
+  if (!response.ok) {
+    return null;
+  }
+
+  const data = (await response.json()) as PoiResponse;
+  const features = data.features ?? [];
+
+  for (const feature of features) {
+    const props = feature.properties ?? {};
+    if (props.buoyId === buoyId && props.buoyType === "spotterBuoy") {
+      const coords = feature.geometry?.coordinates ?? [];
+      return {
+        buoyType: props.buoyType,
+        buoyId: props.buoyId,
+        buoySubclass: props.buoySubclass ?? "nan",
+        credit: props.credit ?? "",
+        locationName: props.locationName,
+        latitude: coords.length > 1 ? coords[1] : undefined,
+        longitude: coords.length > 0 ? coords[0] : undefined,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
  * Fetch the latest real-time data from a LunaOcean Spotter buoy.
  *
  * @param buoyId - The Spotter buoy ID (e.g., "SPOT-31011C", "SPOT-1285").
@@ -179,59 +227,8 @@ function parseTimeseriesResponse(buoyId: string, data: ChartData[]): Observation
  */
 export async function fetchBuoyData(buoyId: string): Promise<ObservationData | null> {
   try {
-    // First, get buoy info from POI endpoint to get metadata
-    const poiResponse = await fetch(POI_URL);
-    if (!poiResponse.ok) {
-      return null;
-    }
-
-    const poiData = (await poiResponse.json()) as {
-      features?: Array<{
-        properties?: {
-          buoyId?: string;
-          buoyType?: string;
-          buoySubclass?: string;
-          credit?: string;
-          locationName?: string;
-          isActive?: boolean;
-        };
-        geometry?: {
-          coordinates?: number[];
-        };
-      }>;
-    };
-    const features = poiData.features ?? [];
-
-    // Find the buoy in the POI data
-    let buoyInfo:
-      | {
-          buoyType: string;
-          buoyId: string;
-          buoySubclass: string;
-          credit: string;
-          locationName?: string;
-          latitude?: number;
-          longitude?: number;
-        }
-      | undefined;
-
-    for (const feature of features) {
-      const props = feature.properties ?? {};
-      if (props.buoyId === buoyId && props.buoyType === "spotterBuoy") {
-        const coords = feature.geometry?.coordinates ?? [];
-        buoyInfo = {
-          buoyType: props.buoyType,
-          buoyId: props.buoyId,
-          buoySubclass: props.buoySubclass ?? "nan",
-          credit: props.credit ?? "",
-          locationName: props.locationName,
-          latitude: coords.length > 1 ? coords[1] : undefined,
-          longitude: coords.length > 0 ? coords[0] : undefined,
-        };
-        break;
-      }
-    }
-
+    // First, get buoy info from POI endpoint to get metadata needed for timeseries request
+    const buoyInfo = await fetchBuoyMetadata(buoyId);
     if (!buoyInfo) {
       return null;
     }
@@ -255,15 +252,7 @@ export async function fetchBuoyData(buoyId: string): Promise<ObservationData | n
     }
 
     const data = (await response.json()) as ChartData[];
-    const result = parseTimeseriesResponse(buoyId, data);
-
-    if (result) {
-      result.stationName = buoyInfo.locationName;
-      result.latitude = buoyInfo.latitude;
-      result.longitude = buoyInfo.longitude;
-    }
-
-    return result;
+    return parseTimeseriesResponse(buoyId, data);
   } catch {
     return null;
   }
@@ -272,48 +261,36 @@ export async function fetchBuoyData(buoyId: string): Promise<ObservationData | n
 /**
  * List all available LunaOcean Spotter buoys.
  *
- * @returns A list of BuoyInfo objects for each active Spotter buoy.
+ * @returns A list of StationInfo objects for each Spotter buoy.
  */
-export async function listBuoys(): Promise<BuoyInfo[]> {
+export async function listStations(): Promise<StationInfo[]> {
   try {
     const response = await fetch(POI_URL);
     if (!response.ok) {
       return [];
     }
 
-    const data = (await response.json()) as {
-      features?: Array<{
-        properties?: {
-          buoyId?: string;
-          buoyType?: string;
-          locationName?: string;
-          credit?: string;
-          isActive?: boolean;
-        };
-        geometry?: {
-          coordinates?: number[];
-        };
-      }>;
-    };
+    const data = (await response.json()) as PoiResponse;
     const features = data.features ?? [];
 
-    const buoys: BuoyInfo[] = [];
+    const stations: StationInfo[] = [];
     for (const feature of features) {
       const props = feature.properties ?? {};
       if (props.buoyType === "spotterBuoy") {
         const coords = feature.geometry?.coordinates ?? [];
-        buoys.push({
-          buoyId: props.buoyId ?? "",
-          locationName: props.locationName ?? "",
-          latitude: coords.length > 1 ? coords[1] : 0,
-          longitude: coords.length > 0 ? coords[0] : 0,
-          credit: props.credit,
+        stations.push({
+          stationId: props.buoyId ?? "",
+          source: SOURCE,
+          stationName: props.locationName,
+          latitude: coords.length > 1 ? coords[1] : undefined,
+          longitude: coords.length > 0 ? coords[0] : undefined,
+          stationType: "buoy",
           isActive: props.isActive ?? true,
         });
       }
     }
 
-    return buoys;
+    return stations;
   } catch {
     return [];
   }

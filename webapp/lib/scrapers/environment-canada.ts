@@ -24,8 +24,8 @@
  * - Osborne Head station: every 30 minutes (at :00 and :30)
  */
 
-import type { ObservationData } from "./base";
-import { parseFloat, parseInt, parseStr, parseTimestamp } from "./parsing";
+import type { ObservationData, StationInfo } from "./base";
+import { parseFloat, parseInt, parseTimestamp } from "./parsing";
 
 const SOURCE = "environment_canada" as const;
 
@@ -42,6 +42,99 @@ function parseSwobXml(xmlText: string, name: string): string | undefined {
   );
   const match = xmlText.match(regex);
   return match?.[1] ?? match?.[2] ?? undefined;
+}
+
+/**
+ * GeoJSON Feature structure from GeoMet API.
+ */
+interface GeoMetFeature {
+  properties?: {
+    iata_id?: string;      // Land station ID (e.g., "CAOS")
+    wmo_id?: number;       // WMO station ID (numeric)
+    msc_id?: string;       // MSC internal ID
+    name?: string;         // Station name (land stations)
+    name_en?: string;      // English name (marine stations)
+  };
+  geometry?: {
+    coordinates?: [number, number] | [number, number, number];
+  };
+}
+
+/**
+ * GeoJSON FeatureCollection from GeoMet API.
+ */
+interface GeoMetFeatureCollection {
+  features?: GeoMetFeature[];
+}
+
+/**
+ * Fetch stations from a GeoMet API collection.
+ */
+async function fetchStationCollection(
+  collection: string,
+  stationType: "buoy" | "land",
+  limit: number
+): Promise<StationInfo[]> {
+  const url = `https://api.weather.gc.ca/collections/${collection}/items?f=json&limit=${limit}`;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return [];
+    }
+
+    const data = (await response.json()) as GeoMetFeatureCollection;
+    const stations: StationInfo[] = [];
+
+    for (const feature of data.features ?? []) {
+      const props = feature.properties ?? {};
+      const coords = feature.geometry?.coordinates;
+
+      // Use WMO ID for buoys, IATA ID for land stations
+      const stationId =
+        stationType === "buoy" ? props.wmo_id?.toString() : props.iata_id;
+      if (!stationId) continue;
+
+      // Name field differs between collections
+      const stationName = props.name_en ?? props.name;
+
+      stations.push({
+        stationId,
+        source: SOURCE,
+        stationName,
+        latitude: coords?.[1],
+        longitude: coords?.[0],
+        stationType,
+        isActive: true, // GeoMet only returns active stations
+      });
+    }
+
+    return stations;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * List all available marine buoy stations.
+ *
+ * Uses the Environment Canada GeoMet API (OGC API Features).
+ *
+ * @returns A list of StationInfo objects for each marine buoy.
+ */
+export async function listBuoys(): Promise<StationInfo[]> {
+  return fetchStationCollection("swob-marine-stations", "buoy", 1000);
+}
+
+/**
+ * List all available land-based weather stations.
+ *
+ * Uses the Environment Canada GeoMet API (OGC API Features).
+ *
+ * @returns A list of StationInfo objects for each land station.
+ */
+export async function listLandStations(): Promise<StationInfo[]> {
+  return fetchStationCollection("swob-stations", "land", 10000);
 }
 
 /**
@@ -65,10 +158,7 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
 
   // Get today's date in UTC
   const now = new Date();
-  const today =
-    now.getUTCFullYear().toString() +
-    (now.getUTCMonth() + 1).toString().padStart(2, "0") +
-    now.getUTCDate().toString().padStart(2, "0");
+  const today = now.toISOString().slice(0, 10).replace(/-/g, "");
 
   // Base URL for marine buoy observations
   const baseUrl = `https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/${today}/${stationId7digit}/`;
@@ -107,9 +197,6 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
     return {
       stationId,
       source: SOURCE,
-      stationName: parseStr(get("stn_nam")),
-      latitude: parseFloat(get("lat")),
-      longitude: parseFloat(get("long")),
       timestamp: parseTimestamp(get("date_tm")),
       windSpeedKmh: parseFloat(get("avg_wnd_spd_pst10mts")),
       windGustKmh: parseFloat(get("max_wnd_spd_pst10mts")),
@@ -160,10 +247,6 @@ export async function fetchLandStationData(stationId: string): Promise<Observati
     return {
       stationId: tcId,
       source: SOURCE,
-      stationName: parseStr(get("stn_nam")),
-      latitude: parseFloat(get("lat")),
-      longitude: parseFloat(get("long")),
-      elevationM: parseFloat(get("stn_elev")),
       timestamp: parseTimestamp(get("date_tm")),
       airTempC: parseFloat(get("air_temp")),
       maxTemp1hrC: parseFloat(get("max_air_temp_pst1hr")),
