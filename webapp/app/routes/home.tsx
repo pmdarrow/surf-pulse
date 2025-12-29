@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/d1";
-import { desc, eq, gte } from "drizzle-orm";
-import { observations, stations, type Observation } from "../../db/schema";
+import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { observations, stations, type Observation, type Station } from "../../db/schema";
 import { ObservationsTable } from "../components/ObservationsTable";
 import type { Route } from "./+types/home";
 
@@ -14,14 +14,16 @@ export function meta() {
   ];
 }
 
-const STATION_ORDER = [
-  "environment_canada:44258", // Halifax Harbour
-  "smart_atlantic:smb_halifax", // Herring Cove
-  "luna_ocean:SPOT-31011C", // Wine Harbour
-  "environment_canada:AOS", // Osborne Head
-  "environment_canada:44150",
-  "environment_canada:44137",
-  "environment_canada:44139",
+type Source = "environment_canada" | "smart_atlantic" | "luna_ocean";
+
+const STATION_ORDER: { source: Source; stationId: string }[] = [
+  { source: "environment_canada", stationId: "44258" }, // Halifax Harbour
+  { source: "smart_atlantic", stationId: "smb_halifax" }, // Herring Cove
+  { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
+  { source: "environment_canada", stationId: "AOS" }, // Osborne Head
+  { source: "environment_canada", stationId: "44150" },
+  { source: "environment_canada", stationId: "44137" },
+  { source: "environment_canada", stationId: "44139" },
 ];
 
 const stationKey = (s: { source: string; stationId: string }) => `${s.source}:${s.stationId}`;
@@ -29,42 +31,54 @@ const stationKey = (s: { source: string; stationId: string }) => `${s.source}:${
 export async function loader({ context }: Route.LoaderArgs) {
   const db = drizzle(context.cloudflare.env.DB);
 
-  // Get all active stations
-  const allStations = await db.select().from(stations).where(eq(stations.isActive, true));
+  // Fetch only the stations we want to display
+  const stationFilters = STATION_ORDER.map((s) =>
+    and(eq(stations.source, s.source), eq(stations.stationId, s.stationId))
+  );
+  const displayStations = await db
+    .select()
+    .from(stations)
+    .where(or(...stationFilters));
 
-  // Get observations from the last 8 hours
+  // Create a map for quick lookup
+  const stationMap = new Map<string, Station>();
+  for (const station of displayStations) {
+    stationMap.set(stationKey(station), station);
+  }
+
+  // Get observations from the last 8 hours for these stations only
   const eightHoursAgo = new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString();
+  const stationIds = STATION_ORDER.map((s) => s.stationId);
 
   const recentObservations = await db
     .select()
     .from(observations)
-    .where(gte(observations.timestamp, eightHoursAgo))
+    .where(
+      and(gte(observations.timestamp, eightHoursAgo), inArray(observations.stationId, stationIds))
+    )
     .orderBy(desc(observations.timestamp));
 
   // Group observations by station
   const observationsByStation = new Map<string, Observation[]>();
   for (const obs of recentObservations) {
-    const key = `${obs.source}:${obs.stationId}`;
+    const key = stationKey(obs);
     if (!observationsByStation.has(key)) {
       observationsByStation.set(key, []);
     }
     observationsByStation.get(key)!.push(obs);
   }
 
-  // Build station data, only including stations with recent observations
-  const stationData = allStations
-    .map((station) => ({
-      station,
-      observations: observationsByStation.get(stationKey(station)) ?? [],
-    }))
-    .filter((s) => s.observations.length > 0);
-
-  // Sort in preferred order
-  stationData.sort((a, b) => {
-    const aIndex = STATION_ORDER.indexOf(stationKey(a.station));
-    const bIndex = STATION_ORDER.indexOf(stationKey(b.station));
-    return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
-  });
+  // Build station data in the defined order
+  const stationData = STATION_ORDER.map((s) => {
+    const key = stationKey(s);
+    return {
+      station: stationMap.get(key),
+      observations: observationsByStation.get(key) ?? [],
+    };
+  }).filter((s) => s.station && s.observations.length > 0) as {
+    station: Station;
+    observations: Observation[];
+  }[];
 
   return { stationData };
 }
