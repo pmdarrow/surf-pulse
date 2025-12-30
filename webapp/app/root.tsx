@@ -6,8 +6,11 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { AlertCircle } from "lucide-react";
 
 import type { Route } from "./+types/root";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -62,14 +65,24 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
-          <code>{stack}</code>
-        </pre>
-      )}
+    <main className="min-h-screen bg-slate-900 p-8 flex items-center justify-center">
+      <Card className="max-w-2xl w-full border-slate-700 bg-slate-800">
+        <CardHeader>
+          <CardTitle className="text-slate-100">{message}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>{details}</AlertDescription>
+          </Alert>
+          {stack && (
+            <pre className="w-full p-4 overflow-x-auto rounded-lg bg-slate-900 text-slate-300 text-sm font-mono">
+              <code>{stack}</code>
+            </pre>
+          )}
+        </CardContent>
+      </Card>
     </main>
   );
 }

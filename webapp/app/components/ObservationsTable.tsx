@@ -14,6 +14,9 @@ import {
   TEMPERATURE_LABELS,
   type UserPreferences,
 } from "@/lib/preferences";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { Badge } from "./ui/badge";
 
 type Column = {
   key: string;
@@ -141,50 +144,53 @@ export function ObservationsTable({ station, observations, preferences }: Props)
   const displayName = rawName === rawName.toUpperCase() ? toTitleCase(rawName) : rawName;
 
   return (
-    <section className="overflow-hidden rounded-lg bg-slate-800">
-      <header className="border-b border-slate-700 bg-slate-800/80 px-4 py-3">
-        <h2 className="text-xl font-semibold text-slate-100">
-          {displayName}
-          <span className="ml-2 text-sm font-normal text-slate-400">
-            {station.stationId} · {formatSource(station.source)}
-          </span>
-        </h2>
-      </header>
+    <Card className="border-slate-700 bg-slate-800 py-0 gap-0">
+      <CardHeader className="border-b border-slate-700 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <CardTitle className="text-lg text-slate-100">{displayName}</CardTitle>
+          <Badge variant="outline" className="border-slate-600 text-slate-400">
+            {station.stationType === "buoy" ? "Buoy" : "Land"}
+          </Badge>
+        </div>
+        <CardDescription className="text-slate-400">
+          {station.stationId} · {formatSource(station.source)}
+        </CardDescription>
+      </CardHeader>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-700 bg-slate-800/50 text-left text-slate-400">
+      <CardContent className="p-0">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-slate-700 hover:bg-transparent">
               {visibleColumns.map((col) => (
-                <th key={col.key} className="px-4 py-2 font-medium">
+                <TableHead key={col.key} className="text-slate-400 px-4">
                   {col.label(preferences)}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {observations.map((obs, i) => (
-              <tr
+              <TableRow
                 key={obs.timestamp}
-                className={`border-b border-slate-700/50 ${
-                  i === 0 ? "bg-cyan-900/20" : "hover:bg-slate-700/30"
+                className={`border-slate-700/50 ${
+                  i === 0 ? "bg-cyan-900/20 hover:bg-cyan-900/30" : "hover:bg-slate-700/30"
                 }`}
               >
                 {visibleColumns.map((col) => (
-                  <td
+                  <TableCell
                     key={col.key}
-                    className={`px-4 py-2 ${
+                    className={`px-4 ${
                       col.key === "time" ? "font-mono text-slate-300" : "text-slate-200"
                     }`}
                   >
                     {col.getValue(obs, preferences) ?? "—"}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   );
 }
