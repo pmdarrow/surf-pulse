@@ -3,15 +3,15 @@
  */
 
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { sql } from "drizzle-orm";
 import { stations } from "@db/schema";
 import { listBuoys, listLandStations } from "@scrapers/environment-canada";
 import { listStations as listLunaOceanStations } from "@scrapers/luna-ocean";
 import { listStations as listSmartAtlanticStations } from "@scrapers/smart-atlantic";
+import type { StationInfo } from "@scrapers/base";
 
 export interface ScrapeStationsResult {
   total: number;
-  inserted: number;
-  updated: number;
   bySource: {
     environment_canada_buoys: number;
     environment_canada_land: number;
@@ -20,66 +20,98 @@ export interface ScrapeStationsResult {
   };
 }
 
+// D1 batch limit is 100 statements per batch
+const BATCH_SIZE = 100;
+
 /**
- * Fetch station metadata from all sources and upsert into the database.
+ * Upsert stations in batches using D1's batch API.
+ * This avoids hitting the 1000 subrequest limit per Worker invocation.
  */
-export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStationsResult> {
-  // Fetch all station lists in parallel
-  const [ecBuoys, ecLand, lunaOcean, smartAtlantic] = await Promise.all([
-    listBuoys().catch(() => []),
-    listLandStations().catch(() => []),
-    listLunaOceanStations().catch(() => []),
-    listSmartAtlanticStations().catch(() => []),
-  ]);
+async function upsertStationsBatched(
+  db: DrizzleD1Database,
+  stationList: StationInfo[],
+  now: string
+): Promise<void> {
+  // Process in batches
+  for (let i = 0; i < stationList.length; i += BATCH_SIZE) {
+    const batch = stationList.slice(i, i + BATCH_SIZE);
 
-  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic];
-
-  // Upsert each station
-  let inserted = 0;
-  let updated = 0;
-  const now = new Date().toISOString();
-
-  for (const station of allStations) {
-    const result = await db
-      .insert(stations)
-      .values({
-        stationId: station.stationId,
-        source: station.source,
-        stationName: station.stationName,
-        stationType: station.stationType,
-        latitude: station.latitude,
-        longitude: station.longitude,
-        isActive: station.isActive,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [stations.stationId, stations.source],
-        set: {
+    // Build batch of upsert queries
+    const queries = batch.map((station) =>
+      db
+        .insert(stations)
+        .values({
+          stationId: station.stationId,
+          source: station.source,
           stationName: station.stationName,
           stationType: station.stationType,
           latitude: station.latitude,
           longitude: station.longitude,
           isActive: station.isActive,
+          createdAt: now,
           updatedAt: now,
-        },
-      })
-      .returning();
+        })
+        .onConflictDoUpdate({
+          target: [stations.stationId, stations.source],
+          set: {
+            stationName: station.stationName,
+            stationType: station.stationType,
+            latitude: station.latitude,
+            longitude: station.longitude,
+            isActive: station.isActive,
+            updatedAt: sql`${now}`,
+          },
+        })
+    );
 
-    if (result.length > 0) {
-      const row = result[0];
-      if (row.createdAt === row.updatedAt) {
-        inserted++;
-      } else {
-        updated++;
-      }
-    }
+    // Execute batch (counts as single subrequest)
+    await db.batch(queries as [(typeof queries)[0], ...typeof queries]);
   }
+}
+
+/**
+ * Fetch station metadata from all sources and upsert into the database.
+ */
+export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStationsResult> {
+  // Fetch all station lists in parallel
+  console.log("[scrape-stations] Fetching station lists from all sources...");
+
+  const [ecBuoys, ecLand, lunaOcean, smartAtlantic] = await Promise.all([
+    listBuoys().catch((e) => {
+      console.error("[scrape-stations] Error fetching EC buoys:", e);
+      return [];
+    }),
+    listLandStations().catch((e) => {
+      console.error("[scrape-stations] Error fetching EC land stations:", e);
+      return [];
+    }),
+    listLunaOceanStations().catch((e) => {
+      console.error("[scrape-stations] Error fetching Luna Ocean stations:", e);
+      return [];
+    }),
+    listSmartAtlanticStations().catch((e) => {
+      console.error("[scrape-stations] Error fetching Smart Atlantic stations:", e);
+      return [];
+    }),
+  ]);
+
+  console.log(
+    `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}`
+  );
+
+  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic];
+  const now = new Date().toISOString();
+
+  console.log(
+    `[scrape-stations] Upserting ${allStations.length} stations in batches of ${BATCH_SIZE}...`
+  );
+
+  await upsertStationsBatched(db, allStations, now);
+
+  console.log(`[scrape-stations] Upsert complete`);
 
   return {
     total: allStations.length,
-    inserted,
-    updated,
     bySource: {
       environment_canada_buoys: ecBuoys.length,
       environment_canada_land: ecLand.length,
