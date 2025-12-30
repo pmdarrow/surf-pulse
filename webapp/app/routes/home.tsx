@@ -98,15 +98,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   if (stationData.length === 0) {
     return (
-      <main className="min-h-screen bg-slate-900 p-8 text-slate-100">
+      <main className="min-h-screen bg-background p-8 text-foreground">
         <header className="mb-8 flex items-center justify-between">
-          <h1 className="flex items-center gap-3 text-4xl font-bold text-cyan-400">
+          <h1 className="flex items-center gap-3 text-4xl font-bold text-primary">
             <img src="/favicon.svg" alt="" className="h-10 w-10" />
             Surf Pulse
           </h1>
           <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
         </header>
-        <p className="text-slate-400">
+        <p className="text-muted-foreground">
           No observations yet. Data will appear after the first scrape runs.
         </p>
       </main>
@@ -114,9 +114,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-900 p-8 text-slate-100">
+    <main className="min-h-screen bg-background p-8 text-foreground">
       <header className="mb-8 flex items-center justify-between">
-        <h1 className="flex items-center gap-3 text-4xl font-bold text-cyan-400">
+        <h1 className="flex items-center gap-3 text-4xl font-bold text-primary">
           <img src="/favicon.svg" alt="" className="h-10 w-10" />
           Surf Pulse
         </h1>

@@ -30,7 +30,7 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark bg-slate-900">
+    <html lang="en" className="dark bg-background">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -65,10 +65,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-900 p-8 flex items-center justify-center">
-      <Card className="max-w-2xl w-full border-slate-700 bg-slate-800">
+    <main className="min-h-screen bg-background p-8 flex items-center justify-center">
+      <Card className="max-w-2xl w-full">
         <CardHeader>
-          <CardTitle className="text-slate-100">{message}</CardTitle>
+          <CardTitle>{message}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <Alert variant="destructive">
@@ -77,7 +77,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             <AlertDescription>{details}</AlertDescription>
           </Alert>
           {stack && (
-            <pre className="w-full p-4 overflow-x-auto rounded-lg bg-slate-900 text-slate-300 text-sm font-mono">
+            <pre className="w-full p-4 overflow-x-auto rounded-lg bg-background text-muted-foreground text-sm font-mono">
               <code>{stack}</code>
             </pre>
           )}

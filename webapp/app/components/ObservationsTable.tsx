@@ -14,7 +14,7 @@ import {
   TEMPERATURE_LABELS,
   type UserPreferences,
 } from "@/lib/preferences";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { Badge } from "./ui/badge";
 
@@ -144,25 +144,25 @@ export function ObservationsTable({ station, observations, preferences }: Props)
   const displayName = rawName === rawName.toUpperCase() ? toTitleCase(rawName) : rawName;
 
   return (
-    <Card className="border-slate-700 bg-slate-800 py-0 gap-0">
-      <CardHeader className="border-b border-slate-700 px-4 py-3">
+    <Card className="py-0 gap-0">
+      <CardHeader className="border-b border-border px-4 py-3">
         <div className="flex items-center gap-3">
-          <CardTitle className="text-lg text-slate-100">{displayName}</CardTitle>
-          <Badge variant="outline" className="border-slate-600 text-slate-400">
-            {station.stationType === "buoy" ? "Buoy" : "Land"}
-          </Badge>
+          <CardTitle className="text-lg">
+            {displayName}
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {station.stationId} · {formatSource(station.source)}
+            </span>
+          </CardTitle>
+          <Badge variant="outline">{station.stationType === "buoy" ? "Buoy" : "Land"}</Badge>
         </div>
-        <CardDescription className="text-slate-400">
-          {station.stationId} · {formatSource(station.source)}
-        </CardDescription>
       </CardHeader>
 
       <CardContent className="p-0">
         <Table>
           <TableHeader>
-            <TableRow className="border-slate-700 hover:bg-transparent">
+            <TableRow className="hover:bg-transparent">
               {visibleColumns.map((col) => (
-                <TableHead key={col.key} className="text-slate-400 px-4">
+                <TableHead key={col.key} className="text-muted-foreground px-4">
                   {col.label(preferences)}
                 </TableHead>
               ))}
@@ -172,16 +172,12 @@ export function ObservationsTable({ station, observations, preferences }: Props)
             {observations.map((obs, i) => (
               <TableRow
                 key={obs.timestamp}
-                className={`border-slate-700/50 ${
-                  i === 0 ? "bg-cyan-900/20 hover:bg-cyan-900/30" : "hover:bg-slate-700/30"
-                }`}
+                className={i === 0 ? "bg-primary/10 hover:bg-primary/15" : ""}
               >
                 {visibleColumns.map((col) => (
                   <TableCell
                     key={col.key}
-                    className={`px-4 ${
-                      col.key === "time" ? "font-mono text-slate-300" : "text-slate-200"
-                    }`}
+                    className={`px-4 ${col.key === "time" ? "font-mono text-muted-foreground" : ""}`}
                   >
                     {col.getValue(obs, preferences) ?? "—"}
                   </TableCell>
