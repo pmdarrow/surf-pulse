@@ -25,11 +25,11 @@ const CARDINAL_DIRECTIONS = [
 
 // Wind speed conversions (from km/h)
 export function kmhToKnots(val: number | null): number | null {
-  return val !== null ? Math.round((val / 1.852) * 10) / 10 : null;
+  return val !== null ? Math.round(val * 0.539957 * 10) / 10 : null;
 }
 
 export function kmhToMph(val: number | null): number | null {
-  return val !== null ? Math.round((val / 1.60934) * 10) / 10 : null;
+  return val !== null ? Math.round(val * 0.621371 * 10) / 10 : null;
 }
 
 export function convertWindSpeed(val: number | null, unit: WindSpeedUnit): number | null {
@@ -46,7 +46,7 @@ export function convertWindSpeed(val: number | null, unit: WindSpeedUnit): numbe
 
 // Wave height conversions (from meters)
 export function mToFeet(val: number | null): number | null {
-  return val !== null ? Math.round((val / 0.3048) * 10) / 10 : null;
+  return val !== null ? Math.round(val * 3.28084 * 10) / 10 : null;
 }
 
 export function convertWaveHeight(val: number | null, unit: WaveHeightUnit): number | null {
@@ -61,7 +61,7 @@ export function convertWaveHeight(val: number | null, unit: WaveHeightUnit): num
 
 // Temperature conversions (from Celsius)
 export function celsiusToFahrenheit(val: number | null): number | null {
-  return val !== null ? Math.round(((val * 9) / 5 + 32) * 10) / 10 : null;
+  return val !== null ? Math.round((val * 1.8 + 32) * 10) / 10 : null;
 }
 
 export function convertTemperature(val: number | null, unit: TemperatureUnit): number | null {
