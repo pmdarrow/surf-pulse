@@ -26,7 +26,7 @@ type Source = "environment_canada" | "smart_atlantic" | "luna_ocean";
 
 const STATION_ORDER: { source: Source; stationId: string }[] = [
   { source: "environment_canada", stationId: "44258" }, // Halifax Harbour
-  { source: "smart_atlantic", stationId: "smb_halifax" }, // Herring Cove
+  { source: "smart_atlantic", stationId: "SMA_halifax" }, // Herring Cove
   { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
   { source: "environment_canada", stationId: "AOS" }, // Osborne Head
   { source: "environment_canada", stationId: "44150" },

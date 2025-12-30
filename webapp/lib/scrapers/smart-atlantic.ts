@@ -21,7 +21,7 @@
 
 import { magvar } from "magvar";
 import type { ObservationData, StationInfo } from "./base";
-import { mmsToMs, msToKmh, parseFloat, parseInt, parseStr, parseTimestamp } from "./parsing";
+import { mmsToMs, msToKmh, parseFloat, parseInt, parseTimestamp } from "./parsing";
 
 const SOURCE = "smart_atlantic" as const;
 
@@ -152,8 +152,9 @@ function parseResponse(
   const latitude = parseFloat(values.latitude);
   const longitude = parseFloat(values.longitude);
 
-  // station_name in the data is actually the station ID (e.g., "smb_halifax")
-  const stationId = parseStr(values.station_name) ?? datasetId;
+  // Use the dataset ID as the station ID for consistency with listStations()
+  // (The API returns an internal name like "smb_halifax" in station_name, but we use the ERDDAP dataset ID)
+  const stationId = datasetId;
 
   return {
     stationId,

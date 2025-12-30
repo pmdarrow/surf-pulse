@@ -29,7 +29,7 @@ const datasetsWithMetadataJson = {
     ],
     rows: [
       ["allDatasets", "All Datasets", null, null, null, null],
-      ["SMA_halifax", "Halifax Harbour Smart Buoy", -63.6, -63.5, 44.5, 44.6],
+      ["SMA_halifax", "Halifax (Herring Cove) Buoy", -63.6, -63.5, 44.5, 44.6],
       ["SMA_st_johns", "St. John's Harbour Buoy", -52.8, -52.7, 47.5, 47.6],
       ["SMA_pier_wharf", "Halifax Pier 21 Wharf", -63.55, -63.55, 44.64, 44.64],
       ["other_dataset", "Other Dataset", -70, -60, 40, 50],
@@ -47,7 +47,7 @@ describe("fetchStationData", () => {
     const result = await fetchStationData("SMA_halifax");
 
     expect(result).not.toBeNull();
-    expect(result!.stationId).toBe("smb_halifax");
+    expect(result!.stationId).toBe("SMA_halifax");
     expect(result!.source).toBe("smart_atlantic");
     expect(result!.timestamp).toEqual(new Date("2025-12-23T23:53:01Z"));
     // Wind speed converted from m/s to km/h (8.5 * 3.6 = 30.6)
@@ -85,7 +85,7 @@ describe("fetchStationData", () => {
     const result = await fetchStationData("halifax");
 
     expect(result).not.toBeNull();
-    expect(result!.stationId).toBe("smb_halifax");
+    expect(result!.stationId).toBe("SMA_halifax");
     expect(capturedUrl).toContain("SMA_halifax");
   });
 
@@ -98,7 +98,7 @@ describe("fetchStationData", () => {
     const result = await fetchStationData("SMA_halifax");
 
     expect(result).not.toBeNull();
-    expect(result!.stationId).toBe("smb_halifax");
+    expect(result!.stationId).toBe("SMA_halifax");
   });
 
   it("returns null when no data", async () => {
@@ -150,7 +150,7 @@ describe("listStations", () => {
     const halifax = result.find((s) => s.stationId === "SMA_halifax");
     expect(halifax).toBeDefined();
     expect(halifax!.source).toBe("smart_atlantic");
-    expect(halifax!.stationName).toBe("Halifax Harbour Smart Buoy");
+    expect(halifax!.stationName).toBe("Halifax (Herring Cove) Buoy");
     expect(halifax!.latitude).toBe(44.55);
     expect(halifax!.longitude).toBe(-63.55);
     expect(halifax!.stationType).toBe("buoy");
