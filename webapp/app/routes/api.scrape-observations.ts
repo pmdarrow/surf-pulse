@@ -1,9 +1,9 @@
 import { drizzle } from "drizzle-orm/d1";
-import { observations } from "../../db/schema";
-import { fetchBuoyData, fetchLandStationData } from "../../lib/scrapers/environment-canada";
-import { fetchBuoyData as fetchLunaOceanData } from "../../lib/scrapers/luna-ocean";
-import { fetchStationData } from "../../lib/scrapers/smart-atlantic";
-import type { ObservationData } from "../../lib/scrapers/base";
+import { observations } from "@db/schema";
+import { fetchBuoyData, fetchLandStationData } from "@scrapers/environment-canada";
+import { fetchBuoyData as fetchLunaOceanData } from "@scrapers/luna-ocean";
+import { fetchStationData } from "@scrapers/smart-atlantic";
+import type { ObservationData } from "@scrapers/base";
 import type { Route } from "./+types/api.scrape-observations";
 
 export async function loader({ context }: Route.LoaderArgs) {

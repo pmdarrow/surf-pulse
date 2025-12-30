@@ -1,0 +1,201 @@
+import { describe, it, expect } from "vitest";
+import {
+  kmhToKnots,
+  kmhToMph,
+  convertWindSpeed,
+  mToFeet,
+  convertWaveHeight,
+  celsiusToFahrenheit,
+  convertTemperature,
+  degToCardinal,
+  formatDir,
+  toTitleCase,
+  formatSource,
+} from "../formatting";
+
+describe("kmhToKnots", () => {
+  it("converts km/h to knots", () => {
+    expect(kmhToKnots(18.52)).toBe(10);
+    expect(kmhToKnots(37.04)).toBe(20);
+  });
+
+  it("returns null for null input", () => {
+    expect(kmhToKnots(null)).toBeNull();
+  });
+
+  it("rounds to one decimal place", () => {
+    expect(kmhToKnots(10)).toBe(5.4);
+  });
+});
+
+describe("kmhToMph", () => {
+  it("converts km/h to mph", () => {
+    expect(kmhToMph(16.0934)).toBe(10);
+    expect(kmhToMph(32.1868)).toBe(20);
+  });
+
+  it("returns null for null input", () => {
+    expect(kmhToMph(null)).toBeNull();
+  });
+
+  it("rounds to one decimal place", () => {
+    expect(kmhToMph(10)).toBe(6.2);
+  });
+});
+
+describe("convertWindSpeed", () => {
+  it("converts to knots", () => {
+    expect(convertWindSpeed(18.52, "knots")).toBe(10);
+  });
+
+  it("converts to mph", () => {
+    expect(convertWindSpeed(16.0934, "mph")).toBe(10);
+  });
+
+  it("keeps kmh with rounding", () => {
+    expect(convertWindSpeed(10.555, "kmh")).toBe(10.6);
+  });
+
+  it("returns null for null input", () => {
+    expect(convertWindSpeed(null, "knots")).toBeNull();
+    expect(convertWindSpeed(null, "mph")).toBeNull();
+    expect(convertWindSpeed(null, "kmh")).toBeNull();
+  });
+});
+
+describe("mToFeet", () => {
+  it("converts meters to feet", () => {
+    expect(mToFeet(0.3048)).toBe(1);
+    expect(mToFeet(1)).toBe(3.3);
+    expect(mToFeet(3.048)).toBe(10);
+  });
+
+  it("returns null for null input", () => {
+    expect(mToFeet(null)).toBeNull();
+  });
+});
+
+describe("convertWaveHeight", () => {
+  it("converts to feet", () => {
+    expect(convertWaveHeight(1, "feet")).toBe(3.3);
+  });
+
+  it("keeps meters with rounding", () => {
+    expect(convertWaveHeight(1.555, "meters")).toBe(1.6);
+  });
+
+  it("returns null for null input", () => {
+    expect(convertWaveHeight(null, "feet")).toBeNull();
+    expect(convertWaveHeight(null, "meters")).toBeNull();
+  });
+});
+
+describe("celsiusToFahrenheit", () => {
+  it("converts celsius to fahrenheit", () => {
+    expect(celsiusToFahrenheit(0)).toBe(32);
+    expect(celsiusToFahrenheit(100)).toBe(212);
+    expect(celsiusToFahrenheit(-40)).toBe(-40); // Same in both scales
+  });
+
+  it("returns null for null input", () => {
+    expect(celsiusToFahrenheit(null)).toBeNull();
+  });
+
+  it("rounds to one decimal place", () => {
+    expect(celsiusToFahrenheit(20)).toBe(68);
+    expect(celsiusToFahrenheit(21)).toBe(69.8);
+  });
+});
+
+describe("convertTemperature", () => {
+  it("converts to fahrenheit", () => {
+    expect(convertTemperature(0, "fahrenheit")).toBe(32);
+  });
+
+  it("keeps celsius with rounding", () => {
+    expect(convertTemperature(20.555, "celsius")).toBe(20.6);
+  });
+
+  it("returns null for null input", () => {
+    expect(convertTemperature(null, "celsius")).toBeNull();
+    expect(convertTemperature(null, "fahrenheit")).toBeNull();
+  });
+});
+
+describe("degToCardinal", () => {
+  it("returns null for null input", () => {
+    expect(degToCardinal(null)).toBeNull();
+  });
+
+  it("converts cardinal directions", () => {
+    expect(degToCardinal(0)).toBe("N");
+    expect(degToCardinal(90)).toBe("E");
+    expect(degToCardinal(180)).toBe("S");
+    expect(degToCardinal(270)).toBe("W");
+  });
+
+  it("converts intercardinal directions", () => {
+    expect(degToCardinal(45)).toBe("NE");
+    expect(degToCardinal(135)).toBe("SE");
+    expect(degToCardinal(225)).toBe("SW");
+    expect(degToCardinal(315)).toBe("NW");
+  });
+
+  it("handles values at boundaries", () => {
+    expect(degToCardinal(11)).toBe("N");
+    expect(degToCardinal(12)).toBe("NNE");
+    expect(degToCardinal(22)).toBe("NNE");
+    expect(degToCardinal(34)).toBe("NE");
+  });
+
+  it("handles values >= 360", () => {
+    expect(degToCardinal(360)).toBe("N");
+    expect(degToCardinal(450)).toBe("E");
+    expect(degToCardinal(720)).toBe("N");
+  });
+});
+
+describe("formatDir", () => {
+  it("returns em dash for null", () => {
+    expect(formatDir(null)).toBe("—");
+  });
+
+  it("formats direction with cardinal and degrees", () => {
+    expect(formatDir(0)).toBe("N (0°)");
+    expect(formatDir(90)).toBe("E (90°)");
+    expect(formatDir(45)).toBe("NE (45°)");
+  });
+
+  it("rounds degrees", () => {
+    expect(formatDir(45.7)).toBe("NE (46°)");
+  });
+});
+
+describe("toTitleCase", () => {
+  it("converts to title case", () => {
+    expect(toTitleCase("hello world")).toBe("Hello World");
+    expect(toTitleCase("HELLO WORLD")).toBe("Hello World");
+    expect(toTitleCase("hElLo WoRlD")).toBe("Hello World");
+  });
+
+  it("handles single words", () => {
+    expect(toTitleCase("hello")).toBe("Hello");
+    expect(toTitleCase("HELLO")).toBe("Hello");
+  });
+
+  it("handles empty string", () => {
+    expect(toTitleCase("")).toBe("");
+  });
+});
+
+describe("formatSource", () => {
+  it("formats known sources", () => {
+    expect(formatSource("environment_canada")).toBe("Environment Canada");
+    expect(formatSource("smart_atlantic")).toBe("Smart Atlantic");
+    expect(formatSource("luna_ocean")).toBe("Luna Ocean");
+  });
+
+  it("falls back to replacing underscores for unknown sources", () => {
+    expect(formatSource("some_other_source")).toBe("some other source");
+  });
+});

@@ -1,7 +1,9 @@
 import { drizzle } from "drizzle-orm/d1";
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
-import { observations, stations, type Observation, type Station } from "../../db/schema";
-import { ObservationsTable } from "../components/ObservationsTable";
+import { observations, stations, type Observation, type Station } from "@db/schema";
+import { ObservationsTable } from "@/components/ObservationsTable";
+import { PreferencesDropdown } from "@/components/PreferencesDropdown";
+import { parsePreferences } from "@/lib/preferences";
 import type { Route } from "./+types/home";
 
 export function meta() {
@@ -28,8 +30,9 @@ const STATION_ORDER: { source: Source; stationId: string }[] = [
 
 const stationKey = (s: { source: string; stationId: string }) => `${s.source}:${s.stationId}`;
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const db = drizzle(context.cloudflare.env.DB);
+  const preferences = parsePreferences(request.headers.get("Cookie"));
 
   // Fetch only the stations we want to display
   const stationFilters = STATION_ORDER.map((s) =>
@@ -80,19 +83,22 @@ export async function loader({ context }: Route.LoaderArgs) {
     observations: Observation[];
   }[];
 
-  return { stationData };
+  return { stationData, preferences };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stationData } = loaderData;
+  const { stationData, preferences } = loaderData;
 
   if (stationData.length === 0) {
     return (
       <main className="min-h-screen bg-slate-900 p-8 text-slate-100">
-        <h1 className="mb-8 flex items-center gap-3 text-4xl font-bold text-cyan-400">
-          <img src="/favicon.svg" alt="" className="h-10 w-10" />
-          Surf Pulse
-        </h1>
+        <header className="mb-8 flex items-center justify-between">
+          <h1 className="flex items-center gap-3 text-4xl font-bold text-cyan-400">
+            <img src="/favicon.svg" alt="" className="h-10 w-10" />
+            Surf Pulse
+          </h1>
+          <PreferencesDropdown preferences={preferences} />
+        </header>
         <p className="text-slate-400">
           No observations yet. Data will appear after the first scrape runs.
         </p>
@@ -102,10 +108,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="min-h-screen bg-slate-900 p-8 text-slate-100">
-      <h1 className="mb-8 flex items-center gap-3 text-4xl font-bold text-cyan-400">
-        <img src="/favicon.svg" alt="" className="h-10 w-10" />
-        Surf Pulse
-      </h1>
+      <header className="mb-8 flex items-center justify-between">
+        <h1 className="flex items-center gap-3 text-4xl font-bold text-cyan-400">
+          <img src="/favicon.svg" alt="" className="h-10 w-10" />
+          Surf Pulse
+        </h1>
+        <PreferencesDropdown preferences={preferences} />
+      </header>
 
       <div className="space-y-8">
         {stationData.map(({ station, observations }) => (
@@ -113,6 +122,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             key={stationKey(station)}
             station={station}
             observations={observations}
+            preferences={preferences}
           />
         ))}
       </div>

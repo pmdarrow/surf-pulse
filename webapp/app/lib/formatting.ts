@@ -2,6 +2,8 @@
  * Unit conversion and formatting utilities.
  */
 
+import type { WindSpeedUnit, WaveHeightUnit, TemperatureUnit } from "./preferences";
+
 const CARDINAL_DIRECTIONS = [
   "N",
   "NNE",
@@ -21,12 +23,55 @@ const CARDINAL_DIRECTIONS = [
   "NNW",
 ];
 
+// Wind speed conversions (from km/h)
 export function kmhToKnots(val: number | null): number | null {
   return val !== null ? Math.round((val / 1.852) * 10) / 10 : null;
 }
 
+export function kmhToMph(val: number | null): number | null {
+  return val !== null ? Math.round((val / 1.60934) * 10) / 10 : null;
+}
+
+export function convertWindSpeed(val: number | null, unit: WindSpeedUnit): number | null {
+  if (val === null) return null;
+  switch (unit) {
+    case "knots":
+      return kmhToKnots(val);
+    case "mph":
+      return kmhToMph(val);
+    case "kmh":
+      return Math.round(val * 10) / 10;
+  }
+}
+
+// Wave height conversions (from meters)
 export function mToFeet(val: number | null): number | null {
   return val !== null ? Math.round((val / 0.3048) * 10) / 10 : null;
+}
+
+export function convertWaveHeight(val: number | null, unit: WaveHeightUnit): number | null {
+  if (val === null) return null;
+  switch (unit) {
+    case "feet":
+      return mToFeet(val);
+    case "meters":
+      return Math.round(val * 10) / 10;
+  }
+}
+
+// Temperature conversions (from Celsius)
+export function celsiusToFahrenheit(val: number | null): number | null {
+  return val !== null ? Math.round(((val * 9) / 5 + 32) * 10) / 10 : null;
+}
+
+export function convertTemperature(val: number | null, unit: TemperatureUnit): number | null {
+  if (val === null) return null;
+  switch (unit) {
+    case "celsius":
+      return Math.round(val * 10) / 10;
+    case "fahrenheit":
+      return celsiusToFahrenheit(val);
+  }
 }
 
 export function degToCardinal(degrees: number | null): string | null {

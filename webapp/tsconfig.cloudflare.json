@@ -40,17 +40,8 @@
     // Use React 17+ JSX transform
     "jsx": "react-jsx",
 
-    // Base directory for resolving non-relative imports
-    "baseUrl": ".",
-
     // Virtual root directories for module resolution
     "rootDirs": [".", "./.react-router/types"],
-
-    // Path aliases for cleaner imports
-    "paths": {
-      "~/*": ["./app/*"],
-      "~/lib/*": ["./lib/*"]
-    },
 
     // Allow default imports from CommonJS modules
     "esModuleInterop": true,
