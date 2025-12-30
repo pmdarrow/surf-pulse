@@ -9,32 +9,29 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import {
-  type UserPreferences,
-  type WindSpeedUnit,
-  type WaveHeightUnit,
-  type TemperatureUnit,
-  setPreferences,
+import type {
+  UserPreferences,
+  WindSpeedUnit,
+  WaveHeightUnit,
+  TemperatureUnit,
 } from "@/lib/preferences";
 
 type Props = {
   preferences: UserPreferences;
+  onChange: (preferences: UserPreferences) => void;
 };
 
-export function PreferencesDropdown({ preferences }: Props) {
+export function PreferencesDropdown({ preferences, onChange }: Props) {
   const handleWindSpeedChange = (value: string) => {
-    setPreferences({ ...preferences, windSpeed: value as WindSpeedUnit });
-    window.location.reload();
+    onChange({ ...preferences, windSpeed: value as WindSpeedUnit });
   };
 
   const handleWaveHeightChange = (value: string) => {
-    setPreferences({ ...preferences, waveHeight: value as WaveHeightUnit });
-    window.location.reload();
+    onChange({ ...preferences, waveHeight: value as WaveHeightUnit });
   };
 
   const handleTemperatureChange = (value: string) => {
-    setPreferences({ ...preferences, temperature: value as TemperatureUnit });
-    window.location.reload();
+    onChange({ ...preferences, temperature: value as TemperatureUnit });
   };
 
   return (

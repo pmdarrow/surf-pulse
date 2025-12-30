@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { drizzle } from "drizzle-orm/d1";
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { observations, stations, type Observation, type Station } from "@db/schema";
 import { ObservationsTable } from "@/components/ObservationsTable";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
-import { parsePreferences } from "@/lib/preferences";
+import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
 import type { Route } from "./+types/home";
 
 export function meta() {
@@ -87,7 +88,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stationData, preferences } = loaderData;
+  const { stationData, preferences: initialPreferences } = loaderData;
+  const [preferences, setPrefs] = useState<UserPreferences>(initialPreferences);
+
+  const handlePreferencesChange = (newPreferences: UserPreferences) => {
+    setPrefs(newPreferences);
+    setPreferences(newPreferences); // Save to cookie
+  };
 
   if (stationData.length === 0) {
     return (
@@ -97,7 +104,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <img src="/favicon.svg" alt="" className="h-10 w-10" />
             Surf Pulse
           </h1>
-          <PreferencesDropdown preferences={preferences} />
+          <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
         </header>
         <p className="text-slate-400">
           No observations yet. Data will appear after the first scrape runs.
@@ -113,7 +120,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <img src="/favicon.svg" alt="" className="h-10 w-10" />
           Surf Pulse
         </h1>
-        <PreferencesDropdown preferences={preferences} />
+        <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
       </header>
 
       <div className="space-y-8">
