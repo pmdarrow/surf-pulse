@@ -81,11 +81,12 @@ export function degToCardinal(degrees: number | null): string | null {
   return CARDINAL_DIRECTIONS[index];
 }
 
-export function formatTime(timestamp: string): string {
+export function formatTime(timestamp: string, timeZone?: string): string {
   return new Date(timestamp).toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    timeZone,
   });
 }
 

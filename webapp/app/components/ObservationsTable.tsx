@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Observation } from "@db/schema";
 import {
   convertWindSpeed,
@@ -29,7 +30,7 @@ const COLUMNS: Column[] = [
   {
     key: "time",
     label: () => "Time",
-    getValue: (obs) => formatTime(obs.timestamp),
+    getValue: () => null, // Handled specially with LocalTime component
     hasData: () => true,
   },
   // Wind
@@ -123,6 +124,19 @@ function getVisibleColumns(observations: Observation[]): Column[] {
   return COLUMNS.filter((col) => observations.some((obs) => col.hasData(obs)));
 }
 
+/** Renders time in user's local timezone (client-only to avoid hydration mismatch) */
+function LocalTime({ timestamp }: { timestamp: string }) {
+  // useSyncExternalStore with different server/client values for hydration-safe detection
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+
+  // Show UTC on server, local time on client
+  return <span>{formatTime(timestamp, isClient ? undefined : "UTC")}</span>;
+}
+
 type Station = {
   stationId: string;
   stationName: string | null;
@@ -179,7 +193,11 @@ export function ObservationsTable({ station, observations, preferences }: Props)
                     key={col.key}
                     className={`px-4 ${col.key === "time" ? "font-mono text-muted-foreground" : ""}`}
                   >
-                    {col.getValue(obs, preferences) ?? "—"}
+                    {col.key === "time" ? (
+                      <LocalTime timestamp={obs.timestamp} />
+                    ) : (
+                      (col.getValue(obs, preferences) ?? "—")
+                    )}
                   </TableCell>
                 ))}
               </TableRow>
