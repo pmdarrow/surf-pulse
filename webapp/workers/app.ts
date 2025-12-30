@@ -10,6 +10,8 @@ declare module "react-router" {
       env: Env;
       // Execution context for waitUntil() and passThroughOnException()
       ctx: ExecutionContext;
+      // User's inferred timezone from Cloudflare (e.g., "America/New_York")
+      timezone: string;
     };
   }
 }
@@ -24,8 +26,10 @@ const requestHandler = createRequestHandler(
 export default {
   async fetch(request, env, ctx) {
     // Pass Cloudflare bindings to React Router loaders/actions via context
+    // request.cf.timezone is inferred from user's IP (undefined in local dev)
+    const timezone = (request.cf?.timezone as string) || "UTC";
     return requestHandler(request, {
-      cloudflare: { env, ctx },
+      cloudflare: { env, ctx, timezone },
     });
   },
 

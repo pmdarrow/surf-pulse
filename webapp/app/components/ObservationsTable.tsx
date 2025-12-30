@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react";
 import type { Observation } from "@db/schema";
 import {
   convertWindSpeed,
@@ -124,19 +123,6 @@ function getVisibleColumns(observations: Observation[]): Column[] {
   return COLUMNS.filter((col) => observations.some((obs) => col.hasData(obs)));
 }
 
-/** Renders time in user's local timezone (client-only to avoid hydration mismatch) */
-function LocalTime({ timestamp }: { timestamp: string }) {
-  // useSyncExternalStore with different server/client values for hydration-safe detection
-  const isClient = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
-
-  // Show UTC on server, local time on client
-  return <span>{formatTime(timestamp, isClient ? undefined : "UTC")}</span>;
-}
-
 type Station = {
   stationId: string;
   stationName: string | null;
@@ -150,9 +136,10 @@ type Props = {
   station: Station;
   observations: Observation[];
   preferences: UserPreferences;
+  timezone: string;
 };
 
-export function ObservationsTable({ station, observations, preferences }: Props) {
+export function ObservationsTable({ station, observations, preferences, timezone }: Props) {
   const visibleColumns = getVisibleColumns(observations);
   const rawName = station.stationName ?? station.stationId;
   const displayName = rawName === rawName.toUpperCase() ? toTitleCase(rawName) : rawName;
@@ -193,11 +180,9 @@ export function ObservationsTable({ station, observations, preferences }: Props)
                     key={col.key}
                     className={`px-4 ${col.key === "time" ? "font-mono text-muted-foreground" : ""}`}
                   >
-                    {col.key === "time" ? (
-                      <LocalTime timestamp={obs.timestamp} />
-                    ) : (
-                      (col.getValue(obs, preferences) ?? "—")
-                    )}
+                    {col.key === "time"
+                      ? formatTime(obs.timestamp, timezone)
+                      : (col.getValue(obs, preferences) ?? "—")}
                   </TableCell>
                 ))}
               </TableRow>

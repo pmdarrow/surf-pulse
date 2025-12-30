@@ -89,11 +89,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     observations: Observation[];
   }[];
 
-  return { stationData, preferences };
+  return { stationData, preferences, timezone: context.cloudflare.timezone };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stationData, preferences: initialPreferences } = loaderData;
+  const { stationData, preferences: initialPreferences, timezone } = loaderData;
   const [preferences, setPrefs] = useState<UserPreferences>(initialPreferences);
 
   const handlePreferencesChange = (newPreferences: UserPreferences) => {
@@ -136,6 +136,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             station={station}
             observations={observations}
             preferences={preferences}
+            timezone={timezone}
           />
         ))}
       </div>
