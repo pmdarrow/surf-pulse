@@ -57,38 +57,39 @@ html {
 }
 
 :root {
+  /* Slate-based light theme - matching the dark mode palette */
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #f8fafc; /* slate-50 */
+  --foreground: #0f172a; /* slate-900 */
+  --card: #ffffff; /* white */
+  --card-foreground: #0f172a; /* slate-900 */
+  --popover: #ffffff; /* white */
+  --popover-foreground: #0f172a; /* slate-900 */
+  --primary: #0891b2; /* cyan-600 - darker for light mode contrast */
+  --primary-foreground: #f8fafc; /* slate-50 */
+  --secondary: #e2e8f0; /* slate-200 */
+  --secondary-foreground: #0f172a; /* slate-900 */
+  --muted: #f1f5f9; /* slate-100 */
+  --muted-foreground: #475569; /* slate-600 */
+  --accent: #e0f2fe; /* sky-100 - subtle cyan tint */
+  --accent-foreground: #0c4a6e; /* sky-900 */
+  --destructive: #dc2626; /* red-600 */
+  --border: #cbd5e1; /* slate-300 */
+  --input: #cbd5e1; /* slate-300 */
+  --ring: #0891b2; /* cyan-600 */
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f1f5f9; /* slate-100 */
+  --sidebar-foreground: #0f172a; /* slate-900 */
+  --sidebar-primary: #0891b2; /* cyan-600 */
+  --sidebar-primary-foreground: #f8fafc; /* slate-50 */
+  --sidebar-accent: #e0f2fe; /* sky-100 */
+  --sidebar-accent-foreground: #0c4a6e; /* sky-900 */
+  --sidebar-border: #cbd5e1; /* slate-300 */
+  --sidebar-ring: #0891b2; /* cyan-600 */
 }
 
 .dark {
