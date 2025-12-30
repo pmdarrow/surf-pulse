@@ -12,13 +12,23 @@ import {
 } from "@/lib/preferences";
 import type { Route } from "./+types/home";
 
+const DESCRIPTION = "Surf conditions tracker - aggregates wave and wind data for surf decisions";
+const OG_IMAGE = "https://surf-pulse.pmdarrow.workers.dev/og-image.png";
+
 export function meta() {
   return [
     { title: "Surf Pulse" },
-    {
-      name: "description",
-      content: "Surf conditions tracker - aggregates wave and wind data for surf decisions",
-    },
+    { name: "description", content: DESCRIPTION },
+    // Open Graph (Facebook, iMessage, Slack, etc.)
+    { property: "og:title", content: "Surf Pulse" },
+    { property: "og:description", content: DESCRIPTION },
+    { property: "og:image", content: OG_IMAGE },
+    { property: "og:type", content: "website" },
+    // Twitter
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:title", content: "Surf Pulse" },
+    { name: "twitter:description", content: DESCRIPTION },
+    { name: "twitter:image", content: OG_IMAGE },
   ];
 }
 
