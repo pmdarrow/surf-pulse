@@ -14,6 +14,7 @@ import type {
   WindSpeedUnit,
   WaveHeightUnit,
   TemperatureUnit,
+  Theme,
 } from "@/lib/preferences";
 
 type Props = {
@@ -32,6 +33,10 @@ export function PreferencesDropdown({ preferences, onChange }: Props) {
 
   const handleTemperatureChange = (value: string) => {
     onChange({ ...preferences, temperature: value as TemperatureUnit });
+  };
+
+  const handleThemeChange = (value: string) => {
+    onChange({ ...preferences, theme: value as Theme });
   };
 
   return (
@@ -70,6 +75,14 @@ export function PreferencesDropdown({ preferences, onChange }: Props) {
         >
           <DropdownMenuRadioItem value="celsius">Celsius</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="fahrenheit">Fahrenheit</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={preferences.theme} onValueChange={handleThemeChange}>
+          <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

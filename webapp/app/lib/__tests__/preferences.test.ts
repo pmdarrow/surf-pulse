@@ -22,15 +22,20 @@ describe("parsePreferences", () => {
   });
 
   it("parses valid preferences", () => {
-    const prefs = { windSpeed: "mph", waveHeight: "meters", temperature: "fahrenheit" };
+    const prefs = {
+      windSpeed: "mph",
+      waveHeight: "meters",
+      temperature: "fahrenheit",
+      theme: "light",
+    };
     const cookie = `prefs=${encodeURIComponent(JSON.stringify(prefs))}`;
 
     expect(parsePreferences(cookie)).toEqual(prefs);
   });
 
   it("parses preferences with other cookies present", () => {
-    const prefs = { windSpeed: "kmh", waveHeight: "feet", temperature: "celsius" };
-    const cookie = `session=abc123; prefs=${encodeURIComponent(JSON.stringify(prefs))}; theme=dark`;
+    const prefs = { windSpeed: "kmh", waveHeight: "feet", temperature: "celsius", theme: "dark" };
+    const cookie = `session=abc123; prefs=${encodeURIComponent(JSON.stringify(prefs))}; other=value`;
 
     expect(parsePreferences(cookie)).toEqual(prefs);
   });
@@ -43,39 +48,58 @@ describe("parsePreferences", () => {
       windSpeed: "mph",
       waveHeight: DEFAULT_PREFERENCES.waveHeight,
       temperature: DEFAULT_PREFERENCES.temperature,
+      theme: DEFAULT_PREFERENCES.theme,
     });
   });
 
   it("uses defaults for invalid windSpeed value", () => {
-    const invalid = { windSpeed: "invalid", waveHeight: "meters", temperature: "celsius" };
+    const invalid = {
+      windSpeed: "invalid",
+      waveHeight: "meters",
+      temperature: "celsius",
+      theme: "dark",
+    };
     const cookie = `prefs=${encodeURIComponent(JSON.stringify(invalid))}`;
 
     expect(parsePreferences(cookie)).toEqual({
       windSpeed: DEFAULT_PREFERENCES.windSpeed,
       waveHeight: "meters",
       temperature: "celsius",
+      theme: "dark",
     });
   });
 
   it("uses defaults for invalid waveHeight value", () => {
-    const invalid = { windSpeed: "knots", waveHeight: "cubits", temperature: "celsius" };
+    const invalid = {
+      windSpeed: "knots",
+      waveHeight: "cubits",
+      temperature: "celsius",
+      theme: "light",
+    };
     const cookie = `prefs=${encodeURIComponent(JSON.stringify(invalid))}`;
 
     expect(parsePreferences(cookie)).toEqual({
       windSpeed: "knots",
       waveHeight: DEFAULT_PREFERENCES.waveHeight,
       temperature: "celsius",
+      theme: "light",
     });
   });
 
   it("uses defaults for invalid temperature value", () => {
-    const invalid = { windSpeed: "knots", waveHeight: "feet", temperature: "kelvin" };
+    const invalid = {
+      windSpeed: "knots",
+      waveHeight: "feet",
+      temperature: "kelvin",
+      theme: "dark",
+    };
     const cookie = `prefs=${encodeURIComponent(JSON.stringify(invalid))}`;
 
     expect(parsePreferences(cookie)).toEqual({
       windSpeed: "knots",
       waveHeight: "feet",
       temperature: DEFAULT_PREFERENCES.temperature,
+      theme: "dark",
     });
   });
 
@@ -96,6 +120,7 @@ describe("serializePreferences", () => {
       windSpeed: "mph" as const,
       waveHeight: "meters" as const,
       temperature: "fahrenheit" as const,
+      theme: "dark" as const,
     };
     const result = serializePreferences(prefs);
 
@@ -110,6 +135,7 @@ describe("serializePreferences", () => {
       windSpeed: "knots" as const,
       waveHeight: "feet" as const,
       temperature: "celsius" as const,
+      theme: "dark" as const,
     };
     const result = serializePreferences(prefs);
 
@@ -126,6 +152,7 @@ describe("serializePreferences", () => {
       windSpeed: "kmh" as const,
       waveHeight: "meters" as const,
       temperature: "fahrenheit" as const,
+      theme: "light" as const,
     };
     const serialized = serializePreferences(prefs);
 
@@ -141,6 +168,7 @@ describe("DEFAULT_PREFERENCES", () => {
       windSpeed: "knots",
       waveHeight: "feet",
       temperature: "celsius",
+      theme: "dark",
     });
   });
 });

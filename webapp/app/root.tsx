@@ -11,6 +11,7 @@ import { AlertCircle } from "lucide-react";
 import type { Route } from "./+types/root";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTheme } from "./theme-context";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -19,8 +20,9 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const theme = useTheme();
   return (
-    <html lang="en" className="dark bg-background">
+    <html lang="en" className={`${theme} bg-background`}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

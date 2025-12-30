@@ -5,17 +5,20 @@
 export type WindSpeedUnit = "knots" | "mph" | "kmh";
 export type WaveHeightUnit = "feet" | "meters";
 export type TemperatureUnit = "celsius" | "fahrenheit";
+export type Theme = "light" | "dark";
 
 export interface UserPreferences {
   windSpeed: WindSpeedUnit;
   waveHeight: WaveHeightUnit;
   temperature: TemperatureUnit;
+  theme: Theme;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   windSpeed: "knots",
   waveHeight: "feet",
   temperature: "celsius",
+  theme: "dark",
 };
 
 const COOKIE_NAME = "prefs";
@@ -45,6 +48,7 @@ export function parsePreferences(cookieHeader: string | null): UserPreferences {
       temperature: isValidTemperature(parsed.temperature)
         ? parsed.temperature
         : DEFAULT_PREFERENCES.temperature,
+      theme: isValidTheme(parsed.theme) ? parsed.theme : DEFAULT_PREFERENCES.theme,
     };
   } catch {
     return DEFAULT_PREFERENCES;
@@ -90,6 +94,19 @@ function isValidWaveHeight(value: unknown): value is WaveHeightUnit {
 
 function isValidTemperature(value: unknown): value is TemperatureUnit {
   return value === "celsius" || value === "fahrenheit";
+}
+
+function isValidTheme(value: unknown): value is Theme {
+  return value === "light" || value === "dark";
+}
+
+/**
+ * Apply theme to document (client-side).
+ */
+export function applyTheme(theme: Theme): void {
+  const root = document.documentElement;
+  root.classList.remove("light", "dark");
+  root.classList.add(theme);
 }
 
 // Unit labels for display
