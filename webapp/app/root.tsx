@@ -5,14 +5,21 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
 } from "react-router";
 import { AlertCircle } from "lucide-react";
 
 import type { Route } from "./+types/root";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useTheme } from "./theme-context";
+import { parsePreferences } from "@/lib/preferences";
 import "./app.css";
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const cookie = request.headers.get("Cookie");
+  const preferences = parsePreferences(cookie);
+  return { theme: preferences.theme };
+}
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -20,7 +27,8 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const theme = useTheme();
+  const data = useLoaderData<typeof loader>();
+  const theme = data?.theme || "dark";
   return (
     <html lang="en" className={`${theme} bg-background`}>
       <head>

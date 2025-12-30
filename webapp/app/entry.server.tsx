@@ -2,15 +2,6 @@ import type { EntryContext } from "react-router";
 import { ServerRouter } from "react-router";
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
-import { ThemeProvider } from "./theme-context";
-import { parsePreferences, type Theme } from "@/lib/preferences";
-
-/** Extracts the theme preference from the request cookie (defaults to "dark"). */
-function getThemeFromCookie(request: Request): Theme {
-  const cookie = request.headers.get("Cookie") || "";
-  const preferences = parsePreferences(cookie);
-  return preferences.theme;
-}
 
 export default async function handleRequest(
   request: Request,
@@ -20,12 +11,9 @@ export default async function handleRequest(
 ) {
   let shellRendered = false;
   const userAgent = request.headers.get("user-agent");
-  const theme = getThemeFromCookie(request);
 
   const body = await renderToReadableStream(
-    <ThemeProvider theme={theme}>
-      <ServerRouter context={routerContext} url={request.url} />
-    </ThemeProvider>,
+    <ServerRouter context={routerContext} url={request.url} />,
     {
       onError(error: unknown) {
         responseStatusCode = 500;
