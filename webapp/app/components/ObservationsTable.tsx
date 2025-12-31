@@ -127,19 +127,19 @@ const COLUMN_GROUPS: ColumnGroup[] = [
         isNumeric: true,
       },
       {
-        key: "peakWavePeriod",
-        subLabel: "Peak",
-        unit: "s",
-        getValue: (obs) => obs.peakWavePeriodS?.toFixed(1) ?? null,
-        hasData: (obs) => obs.peakWavePeriodS !== null,
-        isNumeric: true,
-      },
-      {
         key: "meanWavePeriod",
         subLabel: "Mean",
         unit: "s",
         getValue: (obs) => obs.meanWavePeriodS?.toFixed(1) ?? null,
         hasData: (obs) => obs.meanWavePeriodS !== null,
+        isNumeric: true,
+      },
+      {
+        key: "peakWavePeriod",
+        subLabel: "Peak",
+        unit: "s",
+        getValue: (obs) => obs.peakWavePeriodS?.toFixed(1) ?? null,
+        hasData: (obs) => obs.peakWavePeriodS !== null,
         isNumeric: true,
       },
       {
