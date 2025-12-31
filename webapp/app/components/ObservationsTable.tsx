@@ -20,119 +20,175 @@ import { Badge } from "./ui/badge";
 
 type Column = {
   key: string;
-  label: (prefs: UserPreferences) => string;
+  subLabel: string;
+  unit?: string | ((prefs: UserPreferences) => string);
   getValue: (obs: Observation, prefs: UserPreferences) => string | number | null;
   hasData: (obs: Observation) => boolean;
   isNumeric?: boolean;
 };
 
-const COLUMNS: Column[] = [
+type ColumnGroup = {
+  key: string;
+  label: (prefs: UserPreferences) => string;
+  columns: Column[];
+};
+
+const COLUMN_GROUPS: ColumnGroup[] = [
   {
     key: "time",
     label: () => "Time",
-    getValue: () => null, // Handled specially with LocalTime component
-    hasData: () => true,
-  },
-  // Wind
-  {
-    key: "windSpeed",
-    label: (prefs) => `Wind (${WIND_SPEED_LABELS[prefs.windSpeed]})`,
-    getValue: (obs, prefs) => convertWindSpeed(obs.windSpeedKmh, prefs.windSpeed),
-    hasData: (obs) => obs.windSpeedKmh !== null,
-    isNumeric: true,
+    columns: [
+      {
+        key: "time",
+        subLabel: "",
+        getValue: () => null, // Handled specially
+        hasData: () => true,
+      },
+    ],
   },
   {
-    key: "windGust",
-    label: (prefs) => `Gust (${WIND_SPEED_LABELS[prefs.windSpeed]})`,
-    getValue: (obs, prefs) => convertWindSpeed(obs.windGustKmh, prefs.windSpeed),
-    hasData: (obs) => obs.windGustKmh !== null,
-    isNumeric: true,
+    key: "wind",
+    label: () => "Wind",
+    columns: [
+      {
+        key: "windSpeed",
+        subLabel: "Spd",
+        unit: (prefs) => WIND_SPEED_LABELS[prefs.windSpeed],
+        getValue: (obs, prefs) =>
+          convertWindSpeed(obs.windSpeedKmh, prefs.windSpeed)?.toFixed(1) ?? null,
+        hasData: (obs) => obs.windSpeedKmh !== null,
+        isNumeric: true,
+      },
+      {
+        key: "windGust",
+        subLabel: "Gust",
+        unit: (prefs) => WIND_SPEED_LABELS[prefs.windSpeed],
+        getValue: (obs, prefs) =>
+          convertWindSpeed(obs.windGustKmh, prefs.windSpeed)?.toFixed(1) ?? null,
+        hasData: (obs) => obs.windGustKmh !== null,
+        isNumeric: true,
+      },
+      {
+        key: "windDir",
+        subLabel: "Dir",
+        getValue: (obs) => formatDir(obs.windDirDeg),
+        hasData: (obs) => obs.windDirDeg !== null,
+      },
+    ],
   },
   {
-    key: "windDir",
-    label: () => "Wind Dir",
-    getValue: (obs) => formatDir(obs.windDirDeg),
-    hasData: (obs) => obs.windDirDeg !== null,
-  },
-  // Waves - Height
-  {
-    key: "sigWaveHeight",
-    label: (prefs) => `Sig Wave Ht (${WAVE_HEIGHT_LABELS[prefs.waveHeight]})`,
-    getValue: (obs, prefs) => convertWaveHeight(obs.sigWaveHeightM, prefs.waveHeight),
-    hasData: (obs) => obs.sigWaveHeightM !== null,
-    isNumeric: true,
-  },
-  {
-    key: "maxWaveHeight",
-    label: (prefs) => `Max Wave Ht (${WAVE_HEIGHT_LABELS[prefs.waveHeight]})`,
-    getValue: (obs, prefs) => convertWaveHeight(obs.maxWaveHeightM, prefs.waveHeight),
-    hasData: (obs) => obs.maxWaveHeightM !== null,
-    isNumeric: true,
-  },
-  // Waves - Period
-  {
-    key: "sigWavePeriod",
-    label: () => "Sig Period (s)",
-    getValue: (obs) => obs.sigWavePeriodS?.toFixed(1) ?? null,
-    hasData: (obs) => obs.sigWavePeriodS !== null,
-    isNumeric: true,
-  },
-  {
-    key: "peakWavePeriod",
-    label: () => "Peak Period (s)",
-    getValue: (obs) => obs.peakWavePeriodS?.toFixed(1) ?? null,
-    hasData: (obs) => obs.peakWavePeriodS !== null,
-    isNumeric: true,
-  },
-  {
-    key: "meanWavePeriod",
-    label: () => "Mean Period (s)",
-    getValue: (obs) => obs.meanWavePeriodS?.toFixed(1) ?? null,
-    hasData: (obs) => obs.meanWavePeriodS !== null,
-    isNumeric: true,
+    key: "waves",
+    label: () => "Waves",
+    columns: [
+      {
+        key: "sigWaveHeight",
+        subLabel: "Sig",
+        unit: (prefs) => WAVE_HEIGHT_LABELS[prefs.waveHeight],
+        getValue: (obs, prefs) =>
+          convertWaveHeight(obs.sigWaveHeightM, prefs.waveHeight)?.toFixed(1) ?? null,
+        hasData: (obs) => obs.sigWaveHeightM !== null,
+        isNumeric: true,
+      },
+      {
+        key: "maxWaveHeight",
+        subLabel: "Max",
+        unit: (prefs) => WAVE_HEIGHT_LABELS[prefs.waveHeight],
+        getValue: (obs, prefs) =>
+          convertWaveHeight(obs.maxWaveHeightM, prefs.waveHeight)?.toFixed(1) ?? null,
+        hasData: (obs) => obs.maxWaveHeightM !== null,
+        isNumeric: true,
+      },
+      {
+        key: "waveDir",
+        subLabel: "Dir",
+        getValue: (obs) => formatDir(obs.waveDirDeg),
+        hasData: (obs) => obs.waveDirDeg !== null,
+      },
+      {
+        key: "waveSpread",
+        subLabel: "Spread",
+        unit: "°",
+        getValue: (obs) => obs.waveSpreadDeg?.toFixed(1) ?? null,
+        hasData: (obs) => obs.waveSpreadDeg !== null,
+        isNumeric: true,
+      },
+    ],
   },
   {
-    key: "maxWavePeriod",
-    label: () => "Max Period (s)",
-    getValue: (obs) => obs.maxWavePeriodS?.toFixed(1) ?? null,
-    hasData: (obs) => obs.maxWavePeriodS !== null,
-    isNumeric: true,
+    key: "period",
+    label: () => "Period",
+    columns: [
+      {
+        key: "sigWavePeriod",
+        subLabel: "Sig",
+        unit: "s",
+        getValue: (obs) => obs.sigWavePeriodS?.toFixed(1) ?? null,
+        hasData: (obs) => obs.sigWavePeriodS !== null,
+        isNumeric: true,
+      },
+      {
+        key: "peakWavePeriod",
+        subLabel: "Peak",
+        unit: "s",
+        getValue: (obs) => obs.peakWavePeriodS?.toFixed(1) ?? null,
+        hasData: (obs) => obs.peakWavePeriodS !== null,
+        isNumeric: true,
+      },
+      {
+        key: "meanWavePeriod",
+        subLabel: "Mean",
+        unit: "s",
+        getValue: (obs) => obs.meanWavePeriodS?.toFixed(1) ?? null,
+        hasData: (obs) => obs.meanWavePeriodS !== null,
+        isNumeric: true,
+      },
+      {
+        key: "maxWavePeriod",
+        subLabel: "Max",
+        unit: "s",
+        getValue: (obs) => obs.maxWavePeriodS?.toFixed(1) ?? null,
+        hasData: (obs) => obs.maxWavePeriodS !== null,
+        isNumeric: true,
+      },
+    ],
   },
-  // Waves - Direction
   {
-    key: "waveDir",
-    label: () => "Wave Dir",
-    getValue: (obs) => formatDir(obs.waveDirDeg),
-    hasData: (obs) => obs.waveDirDeg !== null,
-  },
-  {
-    key: "waveSpread",
-    label: () => "Wave Spread (°)",
-    getValue: (obs) => obs.waveSpreadDeg?.toFixed(0) ?? null,
-    hasData: (obs) => obs.waveSpreadDeg !== null,
-    isNumeric: true,
-  },
-  // Temperature
-  {
-    key: "airTemp",
-    label: (prefs) => `Air (${TEMPERATURE_LABELS[prefs.temperature]})`,
-    getValue: (obs, prefs) =>
-      convertTemperature(obs.airTempC, prefs.temperature)?.toFixed(1) ?? null,
-    hasData: (obs) => obs.airTempC !== null,
-    isNumeric: true,
-  },
-  {
-    key: "seaTemp",
-    label: (prefs) => `Sea (${TEMPERATURE_LABELS[prefs.temperature]})`,
-    getValue: (obs, prefs) =>
-      convertTemperature(obs.seaTempC, prefs.temperature)?.toFixed(1) ?? null,
-    hasData: (obs) => obs.seaTempC !== null,
-    isNumeric: true,
+    key: "temperature",
+    label: () => "Temp",
+    columns: [
+      {
+        key: "airTemp",
+        subLabel: "Air",
+        unit: (prefs) => TEMPERATURE_LABELS[prefs.temperature],
+        getValue: (obs, prefs) =>
+          convertTemperature(obs.airTempC, prefs.temperature)?.toFixed(1) ?? null,
+        hasData: (obs) => obs.airTempC !== null,
+        isNumeric: true,
+      },
+      {
+        key: "seaTemp",
+        subLabel: "Sea",
+        unit: (prefs) => TEMPERATURE_LABELS[prefs.temperature],
+        getValue: (obs, prefs) =>
+          convertTemperature(obs.seaTempC, prefs.temperature)?.toFixed(1) ?? null,
+        hasData: (obs) => obs.seaTempC !== null,
+        isNumeric: true,
+      },
+    ],
   },
 ];
 
-function getVisibleColumns(observations: Observation[]): Column[] {
-  return COLUMNS.filter((col) => observations.some((obs) => col.hasData(obs)));
+type VisibleGroup = {
+  key: string;
+  label: (prefs: UserPreferences) => string;
+  columns: Column[];
+};
+
+function getVisibleGroups(observations: Observation[]): VisibleGroup[] {
+  return COLUMN_GROUPS.map((group) => ({
+    ...group,
+    columns: group.columns.filter((col) => observations.some((obs) => col.hasData(obs))),
+  })).filter((group) => group.columns.length > 0);
 }
 
 type Station = {
@@ -152,12 +208,16 @@ type Props = {
 };
 
 export function ObservationsTable({ station, observations, preferences, timezone }: Props) {
-  const visibleColumns = getVisibleColumns(observations);
+  const visibleGroups = getVisibleGroups(observations);
   const rawName = station.stationName ?? station.stationId;
   const displayName = rawName === rawName.toUpperCase() ? toTitleCase(rawName) : rawName;
 
+  // Flatten columns for rendering rows, tracking group boundaries
+  const allColumns = visibleGroups.flatMap((g) => g.columns);
+  const groupStartKeys = new Set(visibleGroups.slice(1).map((g) => g.columns[0]?.key));
+
   return (
-    <Card className="py-0 gap-0">
+    <Card className="py-0 gap-0 w-fit max-w-full">
       <CardHeader className="border-b border-border px-4 py-3">
         <div className="flex items-center gap-3">
           <CardTitle className="text-lg">
@@ -170,18 +230,51 @@ export function ObservationsTable({ station, observations, preferences, timezone
         </div>
       </CardHeader>
 
-      <CardContent className="p-0">
+      <CardContent className="p-0 overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {visibleColumns.map((col) => (
+            {/* Super headers row */}
+            <TableRow className="hover:bg-transparent border-b-0">
+              {visibleGroups.map((group, groupIdx) => (
                 <TableHead
-                  key={col.key}
-                  className={`text-muted-foreground px-4 ${col.isNumeric ? "text-right" : ""}`}
+                  key={group.key}
+                  colSpan={group.columns.length}
+                  className={`text-muted-foreground px-4 text-center font-medium border-b-0 pb-0 ${
+                    groupIdx > 0 ? "border-l border-border" : ""
+                  }`}
                 >
-                  {col.label(preferences)}
+                  {group.label(preferences)}
                 </TableHead>
               ))}
+            </TableRow>
+            {/* Sub headers row */}
+            <TableRow className="hover:bg-transparent">
+              {visibleGroups.map((group, groupIdx) =>
+                group.columns.map((col, colIdx) => {
+                  const unit = typeof col.unit === "function" ? col.unit(preferences) : col.unit;
+                  const alignClass =
+                    col.key === "time"
+                      ? "items-start"
+                      : col.isNumeric
+                        ? "items-end"
+                        : "items-center";
+                  return (
+                    <TableHead
+                      key={col.key}
+                      className={`text-muted-foreground/70 text-xs px-4 pt-0 ${
+                        groupIdx > 0 && colIdx === 0 ? "border-l border-border" : ""
+                      }`}
+                    >
+                      <div className={`flex flex-col ${alignClass}`}>
+                        <span>{col.subLabel}</span>
+                        {unit && (
+                          <span className="text-[10px] text-muted-foreground/50">({unit})</span>
+                        )}
+                      </div>
+                    </TableHead>
+                  );
+                })
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -190,10 +283,16 @@ export function ObservationsTable({ station, observations, preferences, timezone
                 key={obs.timestamp}
                 className={i === 0 ? "bg-primary/10 hover:bg-primary/15" : ""}
               >
-                {visibleColumns.map((col) => (
+                {allColumns.map((col) => (
                   <TableCell
                     key={col.key}
-                    className={`px-4 ${col.key === "time" ? "font-mono text-muted-foreground" : ""} ${col.isNumeric ? "text-right tabular-nums" : ""}`}
+                    className={`px-4 ${
+                      col.key === "time"
+                        ? "text-left font-mono text-muted-foreground"
+                        : col.isNumeric
+                          ? "text-right tabular-nums"
+                          : "text-center"
+                    } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
                   >
                     {col.key === "time"
                       ? formatTime(obs.timestamp, timezone)

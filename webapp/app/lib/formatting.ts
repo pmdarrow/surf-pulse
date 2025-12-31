@@ -92,7 +92,12 @@ export function formatTime(timestamp: string, timeZone?: string): string {
 
 export function formatDir(degrees: number | null): string {
   if (degrees === null) return "—";
-  return `${degToCardinal(degrees)} (${Math.round(degrees)}°)`;
+  return degToCardinal(degrees) ?? "—";
+}
+
+export function formatDegrees(degrees: number | null): string {
+  if (degrees === null) return "—";
+  return `${Math.round(degrees)}°`;
 }
 
 export function toTitleCase(str: string): string {

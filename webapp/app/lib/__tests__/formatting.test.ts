@@ -9,6 +9,7 @@ import {
   convertTemperature,
   degToCardinal,
   formatDir,
+  formatDegrees,
   toTitleCase,
   formatSource,
 } from "../formatting";
@@ -160,14 +161,26 @@ describe("formatDir", () => {
     expect(formatDir(null)).toBe("—");
   });
 
-  it("formats direction with cardinal and degrees", () => {
-    expect(formatDir(0)).toBe("N (0°)");
-    expect(formatDir(90)).toBe("E (90°)");
-    expect(formatDir(45)).toBe("NE (45°)");
+  it("formats direction as cardinal only", () => {
+    expect(formatDir(0)).toBe("N");
+    expect(formatDir(90)).toBe("E");
+    expect(formatDir(45)).toBe("NE");
+  });
+});
+
+describe("formatDegrees", () => {
+  it("returns em dash for null", () => {
+    expect(formatDegrees(null)).toBe("—");
+  });
+
+  it("formats degrees with degree symbol", () => {
+    expect(formatDegrees(0)).toBe("0°");
+    expect(formatDegrees(90)).toBe("90°");
+    expect(formatDegrees(45)).toBe("45°");
   });
 
   it("rounds degrees", () => {
-    expect(formatDir(45.7)).toBe("NE (46°)");
+    expect(formatDegrees(45.7)).toBe("46°");
   });
 });
 
