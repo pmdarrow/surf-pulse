@@ -224,15 +224,13 @@ export function ObservationsTable({ station, observations, preferences, timezone
   return (
     <Card className="py-0 gap-0 w-fit max-w-full">
       <CardHeader className="border-b border-border px-4 py-3">
-        <div className="flex items-center gap-3">
-          <CardTitle className="text-lg">
-            {displayName}
-            <span className="ml-2 text-sm font-normal text-muted-foreground">
-              {station.stationId} · {formatSource(station.source)}
-            </span>
-          </CardTitle>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <CardTitle className="text-lg">{displayName}</CardTitle>
           <Badge variant="outline">{station.stationType === "buoy" ? "Buoy" : "Land"}</Badge>
         </div>
+        <p className="text-sm text-muted-foreground">
+          {station.stationId} · {formatSource(station.source)}
+        </p>
       </CardHeader>
 
       <CardContent className="p-0 overflow-x-auto">
