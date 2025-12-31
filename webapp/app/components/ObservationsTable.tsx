@@ -210,7 +210,12 @@ type Props = {
 export function ObservationsTable({ station, observations, preferences, timezone }: Props) {
   const visibleGroups = getVisibleGroups(observations);
   const rawName = station.stationName ?? station.stationId;
-  const displayName = rawName === rawName.toUpperCase() ? toTitleCase(rawName) : rawName;
+  const withoutBuoy = rawName
+    .replace(/\bbuoy\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const displayName =
+    withoutBuoy === withoutBuoy.toUpperCase() ? toTitleCase(withoutBuoy) : withoutBuoy;
 
   // Flatten columns for rendering rows, tracking group boundaries
   const allColumns = visibleGroups.flatMap((g) => g.columns);
