@@ -257,7 +257,7 @@ export function ObservationsTable({ station, observations, preferences, timezone
                       ? "items-start"
                       : col.isNumeric
                         ? "items-end"
-                        : "items-center";
+                        : "items-start";
                   return (
                     <TableHead
                       key={col.key}
@@ -291,7 +291,7 @@ export function ObservationsTable({ station, observations, preferences, timezone
                         ? "text-left font-mono text-muted-foreground"
                         : col.isNumeric
                           ? "text-right tabular-nums"
-                          : "text-center"
+                          : "text-left"
                     } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
                   >
                     {col.key === "time"
