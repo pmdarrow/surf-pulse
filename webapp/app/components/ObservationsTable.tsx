@@ -222,7 +222,7 @@ export function ObservationsTable({ station, observations, preferences, timezone
   const groupStartKeys = new Set(visibleGroups.slice(1).map((g) => g.columns[0]?.key));
 
   return (
-    <Card className="py-0 gap-0 w-fit max-w-full">
+    <Card className="py-0 gap-0 w-full sm:w-fit sm:max-w-full rounded-none sm:rounded-xl border-x-0 sm:border-x">
       <CardHeader className="border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CardTitle className="text-lg">{displayName}</CardTitle>

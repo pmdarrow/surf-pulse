@@ -114,10 +114,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   if (stationData.length === 0) {
     return (
-      <main className="min-h-screen bg-background p-8 text-foreground">
-        <header className="mb-8 flex items-center justify-between">
-          <h1 className="flex items-center gap-3 text-4xl font-bold text-primary">
-            <img src="/favicon.svg" alt="" className="h-10 w-10" />
+      <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground">
+        <header className="mb-6 sm:mb-8 flex items-center justify-between">
+          <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-primary">
+            <img src="/favicon.svg" alt="" className="h-8 w-8 sm:h-10 sm:w-10" />
             Surf Pulse
           </h1>
           <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
@@ -130,16 +130,16 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <main className="min-h-screen bg-background p-8 text-foreground">
-      <header className="mb-8 flex items-center justify-between">
-        <h1 className="flex items-center gap-3 text-4xl font-bold text-primary">
-          <img src="/favicon.svg" alt="" className="h-10 w-10" />
+    <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground">
+      <header className="mb-6 sm:mb-8 flex items-center justify-between">
+        <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-primary">
+          <img src="/favicon.svg" alt="" className="h-8 w-8 sm:h-10 sm:w-10" />
           Surf Pulse
         </h1>
         <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
       </header>
 
-      <div className="space-y-8">
+      <div className="-mx-4 sm:mx-0 space-y-6 sm:space-y-8">
         {stationData.map(({ station, observations }) => (
           <ObservationsTable
             key={stationKey(station)}
