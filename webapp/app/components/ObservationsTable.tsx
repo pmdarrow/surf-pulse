@@ -23,6 +23,7 @@ type Column = {
   label: (prefs: UserPreferences) => string;
   getValue: (obs: Observation, prefs: UserPreferences) => string | number | null;
   hasData: (obs: Observation) => boolean;
+  isNumeric?: boolean;
 };
 
 const COLUMNS: Column[] = [
@@ -38,12 +39,14 @@ const COLUMNS: Column[] = [
     label: (prefs) => `Wind (${WIND_SPEED_LABELS[prefs.windSpeed]})`,
     getValue: (obs, prefs) => convertWindSpeed(obs.windSpeedKmh, prefs.windSpeed),
     hasData: (obs) => obs.windSpeedKmh !== null,
+    isNumeric: true,
   },
   {
     key: "windGust",
     label: (prefs) => `Gust (${WIND_SPEED_LABELS[prefs.windSpeed]})`,
     getValue: (obs, prefs) => convertWindSpeed(obs.windGustKmh, prefs.windSpeed),
     hasData: (obs) => obs.windGustKmh !== null,
+    isNumeric: true,
   },
   {
     key: "windDir",
@@ -57,12 +60,14 @@ const COLUMNS: Column[] = [
     label: (prefs) => `Sig Wave Ht (${WAVE_HEIGHT_LABELS[prefs.waveHeight]})`,
     getValue: (obs, prefs) => convertWaveHeight(obs.sigWaveHeightM, prefs.waveHeight),
     hasData: (obs) => obs.sigWaveHeightM !== null,
+    isNumeric: true,
   },
   {
     key: "maxWaveHeight",
     label: (prefs) => `Max Wave Ht (${WAVE_HEIGHT_LABELS[prefs.waveHeight]})`,
     getValue: (obs, prefs) => convertWaveHeight(obs.maxWaveHeightM, prefs.waveHeight),
     hasData: (obs) => obs.maxWaveHeightM !== null,
+    isNumeric: true,
   },
   // Waves - Period
   {
@@ -70,24 +75,28 @@ const COLUMNS: Column[] = [
     label: () => "Sig Period (s)",
     getValue: (obs) => obs.sigWavePeriodS?.toFixed(1) ?? null,
     hasData: (obs) => obs.sigWavePeriodS !== null,
+    isNumeric: true,
   },
   {
     key: "peakWavePeriod",
     label: () => "Peak Period (s)",
     getValue: (obs) => obs.peakWavePeriodS?.toFixed(1) ?? null,
     hasData: (obs) => obs.peakWavePeriodS !== null,
+    isNumeric: true,
   },
   {
     key: "meanWavePeriod",
     label: () => "Mean Period (s)",
     getValue: (obs) => obs.meanWavePeriodS?.toFixed(1) ?? null,
     hasData: (obs) => obs.meanWavePeriodS !== null,
+    isNumeric: true,
   },
   {
     key: "maxWavePeriod",
     label: () => "Max Period (s)",
     getValue: (obs) => obs.maxWavePeriodS?.toFixed(1) ?? null,
     hasData: (obs) => obs.maxWavePeriodS !== null,
+    isNumeric: true,
   },
   // Waves - Direction
   {
@@ -101,6 +110,7 @@ const COLUMNS: Column[] = [
     label: () => "Wave Spread (°)",
     getValue: (obs) => obs.waveSpreadDeg?.toFixed(0) ?? null,
     hasData: (obs) => obs.waveSpreadDeg !== null,
+    isNumeric: true,
   },
   // Temperature
   {
@@ -109,6 +119,7 @@ const COLUMNS: Column[] = [
     getValue: (obs, prefs) =>
       convertTemperature(obs.airTempC, prefs.temperature)?.toFixed(1) ?? null,
     hasData: (obs) => obs.airTempC !== null,
+    isNumeric: true,
   },
   {
     key: "seaTemp",
@@ -116,6 +127,7 @@ const COLUMNS: Column[] = [
     getValue: (obs, prefs) =>
       convertTemperature(obs.seaTempC, prefs.temperature)?.toFixed(1) ?? null,
     hasData: (obs) => obs.seaTempC !== null,
+    isNumeric: true,
   },
 ];
 
@@ -163,7 +175,10 @@ export function ObservationsTable({ station, observations, preferences, timezone
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {visibleColumns.map((col) => (
-                <TableHead key={col.key} className="text-muted-foreground px-4">
+                <TableHead
+                  key={col.key}
+                  className={`text-muted-foreground px-4 ${col.isNumeric ? "text-right" : ""}`}
+                >
                   {col.label(preferences)}
                 </TableHead>
               ))}
@@ -178,7 +193,7 @@ export function ObservationsTable({ station, observations, preferences, timezone
                 {visibleColumns.map((col) => (
                   <TableCell
                     key={col.key}
-                    className={`px-4 ${col.key === "time" ? "font-mono text-muted-foreground" : ""}`}
+                    className={`px-4 ${col.key === "time" ? "font-mono text-muted-foreground" : ""} ${col.isNumeric ? "text-right tabular-nums" : ""}`}
                   >
                     {col.key === "time"
                       ? formatTime(obs.timestamp, timezone)
