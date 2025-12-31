@@ -31,14 +31,11 @@ export const links: Route.LinksFunction = () => [
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useLoaderData<typeof loader>();
   const theme = data?.theme || "dark";
-  // Must match --background in app.css for each theme
-  const themeColor = theme === "dark" ? "#0f172a" : "#f8fafc";
   return (
     <html lang="en" className={`${theme} bg-background`}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content={themeColor} />
         <Meta />
         <Links />
       </head>
