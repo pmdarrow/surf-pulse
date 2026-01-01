@@ -293,7 +293,7 @@ export function ObservationsTable({ station, observations, preferences, timezone
                 key={obs.timestamp}
                 className={
                   i % 2 === 0
-                    ? "bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/50 dark:hover:bg-cyan-900/40"
+                    ? "bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-800/40 dark:hover:bg-cyan-800/60"
                     : ""
                 }
               >
