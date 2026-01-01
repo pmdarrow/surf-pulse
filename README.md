@@ -16,11 +16,11 @@ All data is normalized to consistent units (km/h, meters, Celsius, etc.) and sto
 
 ## Tech Stack
 
-- **Runtime:** Cloudflare Workers
+- **Runtime:** Cloudflare Workers (2 workers: app + jobs)
 - **Database:** Cloudflare D1 (SQLite)
 - **Frontend:** React Router v7 + TailwindCSS
 - **ORM:** Drizzle
-- **Scraping:** Cron-triggered every 10 minutes
+- **Scraping:** Cron-triggered every 10 minutes via jobs worker
 
 ## Development
 
@@ -49,8 +49,9 @@ App runs at `http://localhost:5173`
 | Command             | Description                                    |
 | ------------------- | ---------------------------------------------- |
 | `npm run dev`       | Start dev server with HMR                      |
+| `npm run dev:jobs`  | Start jobs worker locally                      |
 | `npm run build`     | Build for production                           |
-| `npm run deploy`    | Build and deploy to Cloudflare                 |
+| `npm run deploy`    | Build and deploy all workers to Cloudflare     |
 | `npm run test`      | Run tests                                      |
 | `npm run format`    | Format code with Prettier                      |
 | `npm run lint`      | Lint and auto-fix                              |
@@ -69,21 +70,53 @@ App runs at `http://localhost:5173`
 ## Project Structure
 
 ```
-webapp/
+surf-pulse/
 ├── app/                    # React Router app
 │   ├── components/         # React components
-│   └── routes/             # Page routes and API endpoints
+│   ├── jobs/               # Scraper job definitions
+│   └── routes/             # Page routes
 ├── db/
 │   ├── schema.ts           # Drizzle schema
 │   └── migrations/         # D1 migrations
 ├── lib/
 │   └── scrapers/           # Data source scrapers
 ├── workers/
-│   └── app.ts              # Cloudflare Worker entry (handles cron)
-└── wrangler.jsonc          # Cloudflare config
+│   ├── app.ts              # Main app worker (serves frontend)
+│   └── jobs.ts             # Jobs worker (cron + scraper endpoints)
+├── wrangler.jsonc          # Main app Cloudflare config
+└── wrangler.jobs.jsonc     # Jobs worker Cloudflare config
 ```
 
-## API Endpoints
+## Workers
 
-- `GET /api/scrape-stations` — Fetch and store station metadata from all sources
-- `GET /api/scrape-observations` — Fetch latest observations for configured stations
+The app is split into two Cloudflare Workers for separate analytics tracking:
+
+- **surf-pulse** — Main app serving the frontend
+- **surf-pulse-jobs** — Handles cron triggers and scraper API endpoints
+
+## Scraper Endpoints
+
+The scraper endpoints are served by the jobs worker at `https://surf-pulse-jobs.pmdarrow.workers.dev`.
+
+| Endpoint                       | Description                                       |
+| ------------------------------ | ------------------------------------------------- |
+| `GET /api/scrape-stations`     | Fetch and store station metadata from all sources |
+| `GET /api/scrape-observations` | Fetch latest observations for configured stations |
+
+### Triggering locally
+
+```bash
+# Start the jobs worker
+npm run dev:jobs
+
+# In another terminal, trigger scrapers
+curl http://localhost:8787/api/scrape-observations
+curl http://localhost:8787/api/scrape-stations
+```
+
+### Triggering in production
+
+```bash
+curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-observations
+curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-stations
+```

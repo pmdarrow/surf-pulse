@@ -7,7 +7,7 @@
   "name": "surf-pulse",
   "compatibility_date": "2025-04-04",
   "main": "./workers/app.ts",
-  // D1 Database binding
+
   "d1_databases": [
     {
       "binding": "DB",
@@ -16,12 +16,9 @@
       "migrations_dir": "./db/migrations",
     },
   ],
+
   "observability": {
     "enabled": true,
-  },
-  // Cron trigger: scrape every 10 minutes
-  "triggers": {
-    "crons": ["*/10 * * * *"],
   },
   /**
    * Smart Placement

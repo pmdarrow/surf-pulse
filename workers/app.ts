@@ -1,6 +1,4 @@
 import { createRequestHandler } from "react-router";
-import { drizzle } from "drizzle-orm/d1";
-import { scrapeObservations } from "../app/jobs/scrape-observations";
 
 // Extend React Router's AppLoadContext to include Cloudflare-specific bindings
 declare module "react-router" {
@@ -31,11 +29,5 @@ export default {
     return requestHandler(request, {
       cloudflare: { env, ctx, timezone },
     });
-  },
-
-  async scheduled(_event, env) {
-    const db = drizzle(env.DB);
-    const result = await scrapeObservations(db);
-    console.log(`Scraped and stored ${result.scraped} observations`);
   },
 } satisfies ExportedHandler<Env>;

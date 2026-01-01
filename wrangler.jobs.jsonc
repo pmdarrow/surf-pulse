@@ -1,0 +1,33 @@
+/**
+ * Wrangler configuration for the Surf-Pulse Jobs Worker.
+ *
+ * This worker handles scheduled cron jobs and scraper tasks.
+ * Deploy with: npx wrangler deploy -c wrangler.jobs.jsonc
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "surf-pulse-jobs",
+  "compatibility_date": "2025-04-04",
+  "main": "./workers/jobs.ts",
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "surf-pulse-db",
+      "database_id": "d2ea7f3a-a801-4d49-8544-ef651e10d0e2",
+      "migrations_dir": "./db/migrations",
+    },
+  ],
+
+  "observability": {
+    "enabled": true,
+  },
+
+  // Cron triggers for scheduled jobs
+  "triggers": {
+    "crons": [
+      // Scrape observations every 10 minutes
+      "*/10 * * * *",
+    ],
+  },
+}
