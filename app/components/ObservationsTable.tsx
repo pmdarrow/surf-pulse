@@ -31,6 +31,7 @@ type ColumnGroup = {
   key: string;
   label: (prefs: UserPreferences) => string;
   columns: Column[];
+  boldFirstColumn?: boolean;
 };
 
 const COLUMN_GROUPS: ColumnGroup[] = [
@@ -79,6 +80,7 @@ const COLUMN_GROUPS: ColumnGroup[] = [
   {
     key: "waves",
     label: () => "Waves",
+    boldFirstColumn: true,
     columns: [
       {
         key: "sigWaveHeight",
@@ -117,6 +119,7 @@ const COLUMN_GROUPS: ColumnGroup[] = [
   {
     key: "period",
     label: () => "Period",
+    boldFirstColumn: true,
     columns: [
       {
         key: "sigWavePeriod",
@@ -182,6 +185,7 @@ type VisibleGroup = {
   key: string;
   label: (prefs: UserPreferences) => string;
   columns: Column[];
+  boldFirstColumn?: boolean;
 };
 
 function getVisibleGroups(observations: Observation[]): VisibleGroup[] {
@@ -220,6 +224,9 @@ export function ObservationsTable({ station, observations, preferences, timezone
   // Flatten columns for rendering rows, tracking group boundaries
   const allColumns = visibleGroups.flatMap((g) => g.columns);
   const groupStartKeys = new Set(visibleGroups.slice(1).map((g) => g.columns[0]?.key));
+  const boldColumnKeys = new Set(
+    visibleGroups.filter((g) => g.boldFirstColumn).map((g) => g.columns[0]?.key)
+  );
 
   return (
     <Card className="py-0 gap-0 w-full sm:w-fit sm:max-w-full rounded-none sm:rounded-xl border-x-0 sm:border-x">
@@ -284,7 +291,11 @@ export function ObservationsTable({ station, observations, preferences, timezone
             {observations.map((obs, i) => (
               <TableRow
                 key={obs.timestamp}
-                className={i === 0 ? "bg-primary/10 hover:bg-primary/15" : ""}
+                className={
+                  i % 2 === 0
+                    ? "bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/50 dark:hover:bg-cyan-900/40"
+                    : ""
+                }
               >
                 {allColumns.map((col) => (
                   <TableCell
@@ -295,7 +306,7 @@ export function ObservationsTable({ station, observations, preferences, timezone
                         : col.isNumeric
                           ? "text-right tabular-nums"
                           : "text-left"
-                    } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                    } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
                   >
                     {col.key === "time"
                       ? formatTime(obs.timestamp, timezone)

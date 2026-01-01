@@ -33,4 +33,3 @@ make test       # Run tests
 make check      # Lint, format check, typecheck, and test
 make fix        # Auto-fix linting and formatting
 ```
-

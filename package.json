@@ -21,7 +21,7 @@
     "postinstall": "npm run cloudflare-typegen",
     "preview": "npm run build && vite preview",
     "typecheck": "npm run cloudflare-typegen && react-router typegen && tsc -b",
-    "prepare": "cd .. && husky"
+    "prepare": "husky"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "^2.1.16",

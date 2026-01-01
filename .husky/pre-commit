@@ -1,3 +1,2 @@
-cd webapp
 npm run precommit
 git add -u

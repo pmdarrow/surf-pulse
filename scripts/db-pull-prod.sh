@@ -4,6 +4,9 @@ set -e
 echo "📥 Exporting data from production..."
 npx wrangler d1 export surf-pulse-db --remote --no-schema --output=.wrangler/prod-data.sql
 
+echo "🔧 Applying migrations to local database..."
+npx wrangler d1 migrations apply surf-pulse-db --local
+
 echo "🗑️  Clearing local tables..."
 npx wrangler d1 execute surf-pulse-db --local --command="DELETE FROM observations; DELETE FROM stations; DELETE FROM d1_migrations;"
 

@@ -6,10 +6,7 @@
       "type": "Feature",
       "geometry": {
         "type": "Point",
-        "coordinates": [
-          -64.1264,
-          44.2986
-        ]
+        "coordinates": [-64.1264, 44.2986]
       },
       "properties": {
         "ID": "Spotter1",
@@ -31,10 +28,7 @@
       "type": "Feature",
       "geometry": {
         "type": "Point",
-        "coordinates": [
-          -61.7655133,
-          44.9891983
-        ]
+        "coordinates": [-61.7655133, 44.9891983]
       },
       "properties": {
         "ID": "Spotter3",
