@@ -20,6 +20,12 @@
   "observability": {
     "enabled": true,
   },
+
+  // Empty triggers to clear any stale cron jobs from Cloudflare
+  // Can be removed after deploying once
+  "triggers": {
+    "crons": [],
+  },
   /**
    * Smart Placement
    * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
