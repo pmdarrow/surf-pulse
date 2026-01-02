@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { drizzle } from "drizzle-orm/d1";
-import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { and, desc, eq, gte, or } from "drizzle-orm";
 import { observations, stations, type Observation, type Station } from "@db/schema";
 import { ObservationsTable } from "@/components/ObservationsTable";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
@@ -50,32 +50,35 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = drizzle(context.cloudflare.env.DB);
   const preferences = parsePreferences(request.headers.get("Cookie"));
 
-  // Fetch only the stations we want to display
+  // Build filters for both queries
   const stationFilters = STATION_ORDER.map((s) =>
     and(eq(stations.source, s.source), eq(stations.stationId, s.stationId))
   );
-  const displayStations = await db
-    .select()
-    .from(stations)
-    .where(or(...stationFilters));
+  const observationFilters = STATION_ORDER.map((s) =>
+    and(eq(observations.source, s.source), eq(observations.stationId, s.stationId))
+  );
+
+  // Get observations from the last 8 hours
+  const eightHoursAgo = new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString();
+
+  // Run both queries in parallel to reduce wall time
+  const [displayStations, recentObservations] = await Promise.all([
+    db
+      .select()
+      .from(stations)
+      .where(or(...stationFilters)),
+    db
+      .select()
+      .from(observations)
+      .where(and(gte(observations.timestamp, eightHoursAgo), or(...observationFilters)))
+      .orderBy(desc(observations.timestamp)),
+  ]);
 
   // Create a map for quick lookup
   const stationMap = new Map<string, Station>();
   for (const station of displayStations) {
     stationMap.set(stationKey(station), station);
   }
-
-  // Get observations from the last 8 hours for these stations only
-  const eightHoursAgo = new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString();
-  const stationIds = STATION_ORDER.map((s) => s.stationId);
-
-  const recentObservations = await db
-    .select()
-    .from(observations)
-    .where(
-      and(gte(observations.timestamp, eightHoursAgo), inArray(observations.stationId, stationIds))
-    )
-    .orderBy(desc(observations.timestamp));
 
   // Group observations by station
   const observationsByStation = new Map<string, Observation[]>();

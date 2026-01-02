@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, real, primaryKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, primaryKey, index } from "drizzle-orm/sqlite-core";
 
 /**
  * Stations table - stores station/buoy metadata.
@@ -96,7 +96,11 @@ export const observations = sqliteTable(
       .notNull()
       .default(sql`(datetime('now'))`),
   },
-  (table) => [primaryKey({ columns: [table.stationId, table.source, table.timestamp] })]
+  (table) => [
+    primaryKey({ columns: [table.stationId, table.source, table.timestamp] }),
+    // Index for time-range queries (e.g., "observations from the last 8 hours")
+    index("idx_observations_timestamp").on(table.timestamp),
+  ]
 );
 
 export type Observation = typeof observations.$inferSelect;
