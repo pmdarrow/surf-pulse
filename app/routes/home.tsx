@@ -4,6 +4,7 @@ import { and, desc, eq, or } from "drizzle-orm";
 import { observations, stations, type Observation, type Station } from "@db/schema";
 import { ObservationsTable } from "@/components/ObservationsTable";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
+import { StationNav } from "@/components/StationNav";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
 import { mergeWithExpectedSlots, type ObservationSlot } from "@/lib/time-slots";
 import type { Route } from "./+types/home";
@@ -146,16 +147,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { stationData, preferences: initialPreferences, timezone } = loaderData;
   const [preferences, setPrefs] = useState<UserPreferences>(initialPreferences);
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
   const handlePreferencesChange = (newPreferences: UserPreferences) => {
     setPrefs(newPreferences);
     setPreferences(newPreferences); // Save to cookie
   };
 
+  const selectedStation = stationData[selectedIndex];
+
   if (stationData.length === 0) {
     return (
       <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground overflow-x-hidden">
-        <div className="w-fit max-w-full mx-auto">
+        <div className="max-w-4xl mx-auto">
           <header className="mb-6 sm:mb-8">
             <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-cyan-500">
               <img src="/favicon.svg" alt="" className="h-8 w-8 sm:h-10 sm:w-10" />
@@ -173,7 +177,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground overflow-x-hidden">
-      <div className="w-fit max-w-full mx-auto">
+      <div className="max-w-4xl mx-auto">
         <header className="mb-6 sm:mb-8">
           <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-cyan-500">
             <img src="/favicon.svg" alt="" className="h-8 w-8 sm:h-10 sm:w-10" />
@@ -182,16 +186,21 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </h1>
         </header>
 
-        <div className="-mx-4 sm:mx-0 space-y-6 sm:space-y-8">
-          {stationData.map(({ station, slots }) => (
-            <ObservationsTable
-              key={stationKey(station)}
-              station={station}
-              slots={slots}
-              preferences={preferences}
-              timezone={timezone}
-            />
-          ))}
+        <div className="mb-4">
+          <StationNav
+            stations={stationData.map((d) => d.station)}
+            selectedIndex={selectedIndex}
+            onSelectIndex={setSelectedIndex}
+          />
+        </div>
+
+        <div className="-mx-4 sm:mx-0">
+          <ObservationsTable
+            station={selectedStation.station}
+            slots={selectedStation.slots}
+            preferences={preferences}
+            timezone={timezone}
+          />
         </div>
       </div>
     </main>

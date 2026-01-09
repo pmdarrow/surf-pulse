@@ -16,9 +16,9 @@ import {
   TEMPERATURE_LABELS,
   type UserPreferences,
 } from "@/lib/preferences";
+import { Badge } from "./ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-import { Badge } from "./ui/badge";
 
 type Column = {
   key: string;
@@ -308,7 +308,7 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
   );
 
   return (
-    <Card className="py-0 gap-0 w-full sm:w-fit sm:max-w-full rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
+    <Card className="py-0 gap-0 w-full rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
       <CardHeader className="border-b border-border px-4 py-3">
         <div className="flex items-center gap-x-3 min-w-0">
           <CardTitle className="text-lg truncate">{displayName}</CardTitle>
