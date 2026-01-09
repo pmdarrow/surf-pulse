@@ -292,7 +292,7 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
   );
 
   return (
-    <Card className="py-0 gap-0 w-full rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
+    <Card className="py-0 gap-0 w-full sm:w-fit rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
       <CardContent className="p-0 overflow-x-auto">
         <Table>
           <TableHeader>

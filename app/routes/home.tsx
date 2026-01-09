@@ -56,7 +56,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     and(eq(stations.source, s.source), eq(stations.stationId, s.stationId))
   );
 
-  // Fetch stations first, then observations per station in parallel
   const displayStations = await db
     .select()
     .from(stations)
