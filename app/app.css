@@ -129,4 +129,7 @@
   a {
     @apply rounded-sm outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px];
   }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
 }

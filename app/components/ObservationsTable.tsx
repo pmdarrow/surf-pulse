@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Observation } from "@db/schema";
 import type { ObservationSlot } from "@/lib/time-slots";
 import {
@@ -6,6 +7,8 @@ import {
   convertTemperature,
   formatTime,
   degToCardinal,
+  formatDate,
+  getDateKey,
 } from "@/lib/formatting";
 import {
   WIND_SPEED_LABELS,
@@ -341,67 +344,90 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
             </TableRow>
           </TableHeader>
           <TableBody>
-            {slots.map((slot, i) => {
-              const isMissing = slot.type === "missing";
-              const timestamp =
-                slot.type === "observation" ? slot.observation.timestamp : slot.expectedTimestamp;
+            {(() => {
+              let rowIndex = 0;
+              let prevDateKey: string | null = null;
+              return slots.map((slot) => {
+                const isMissing = slot.type === "missing";
+                const timestamp =
+                  slot.type === "observation" ? slot.observation.timestamp : slot.expectedTimestamp;
+                const currentDateKey = getDateKey(timestamp, timezone);
+                const showDivider = currentDateKey !== prevDateKey;
+                prevDateKey = currentDateKey;
+                const currentRowIndex = rowIndex++;
 
-              return (
-                <TableRow
-                  key={timestamp}
-                  className={`h-10 ${
-                    isMissing ? "bg-amber-50/50 dark:bg-amber-950/20" : i % 2 === 0 ? "bg-accent/50 hover:bg-accent/70" : ""
-                  }`}
-                >
-                  {allColumns.map((col) => {
-                    if (isMissing) {
-                      return (
+                return (
+                  <Fragment key={timestamp}>
+                    {showDivider && (
+                      <TableRow className="hover:bg-transparent">
                         <TableCell
-                          key={col.key}
-                          className={`px-4 ${
-                            col.key === "time"
-                              ? "text-left font-mono text-muted-foreground/50"
-                              : "text-center text-muted-foreground/30"
-                          } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                          colSpan={allColumns.length}
+                          className="px-4 py-2.5 text-center text-sm font-semibold text-muted-foreground bg-muted border-y border-border"
                         >
-                          {col.key === "time" ? formatTime(timestamp, timezone) : "—"}
+                          {formatDate(timestamp, timezone)}
                         </TableCell>
-                      );
-                    }
+                      </TableRow>
+                    )}
+                    <TableRow
+                      className={`h-10 ${
+                        isMissing
+                          ? "bg-amber-50/50 dark:bg-amber-950/20"
+                          : currentRowIndex % 2 === 0
+                            ? "bg-accent/50 hover:bg-accent/70"
+                            : ""
+                      }`}
+                    >
+                      {allColumns.map((col) => {
+                        if (isMissing) {
+                          return (
+                            <TableCell
+                              key={col.key}
+                              className={`px-4 ${
+                                col.key === "time"
+                                  ? "text-left font-mono text-muted-foreground/50"
+                                  : "text-center text-muted-foreground/30"
+                              } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                            >
+                              {col.key === "time" ? formatTime(timestamp, timezone) : "—"}
+                            </TableCell>
+                          );
+                        }
 
-                    const obs = slot.observation;
-                    const value = col.getValue(obs, preferences);
-                    return (
-                      <TableCell
-                        key={col.key}
-                        className={`px-4 ${
-                          col.key === "time"
-                            ? "text-left font-mono text-muted-foreground"
-                            : col.isNumeric
-                              ? "text-right tabular-nums"
-                              : col.isDirection
-                                ? "text-center"
-                                : "text-left"
-                        } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
-                      >
-                        {col.key === "time" ? (
-                          formatTime(obs.timestamp, timezone)
-                        ) : col.isDirection && typeof value === "number" ? (
-                          <div className="flex flex-col items-start leading-tight">
-                            <span className="text-xs">{degToCardinal(value)}</span>
-                            <span className="text-[10px] text-muted-foreground">
-                              {Math.round(value)}°
-                            </span>
-                          </div>
-                        ) : (
-                          (value ?? "—")
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              );
-            })}
+                        const obs = slot.observation;
+                        const value = col.getValue(obs, preferences);
+                        return (
+                          <TableCell
+                            key={col.key}
+                            className={`px-4 ${
+                              col.key === "time"
+                                ? "text-left font-mono text-muted-foreground"
+                                : col.isNumeric
+                                  ? "text-right tabular-nums"
+                                  : col.isDirection
+                                    ? "text-center"
+                                    : "text-left"
+                            } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                          >
+                            {col.key === "time" ? (
+                              formatTime(obs.timestamp, timezone)
+                            ) : col.isDirection && typeof value === "number" ? (
+                              <div className="flex flex-col items-start leading-tight">
+                                <span className="text-xs">{degToCardinal(value)}</span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  {Math.round(value)}°
+                                </span>
+                              </div>
+                            ) : (
+                              (value ?? "—")
+                            )}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  </Fragment>
+                );
+              });
+            })()}
           </TableBody>
         </Table>
       </CardContent>

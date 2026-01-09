@@ -90,6 +90,19 @@ export function formatTime(timestamp: string, timeZone?: string): string {
   });
 }
 
+export function formatDate(timestamp: string, timeZone?: string): string {
+  return new Date(timestamp).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone,
+  });
+}
+
+export function getDateKey(timestamp: string, timeZone?: string): string {
+  return new Date(timestamp).toLocaleDateString("en-CA", { timeZone });
+}
+
 export function formatDir(degrees: number | null): string {
   if (degrees === null) return "—";
   return degToCardinal(degrees) ?? "—";
