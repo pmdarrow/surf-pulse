@@ -6,9 +6,6 @@ import {
   convertTemperature,
   formatTime,
   degToCardinal,
-  formatSource,
-  toTitleCase,
-  getStationUrl,
 } from "@/lib/formatting";
 import {
   WIND_SPEED_LABELS,
@@ -16,8 +13,7 @@ import {
   TEMPERATURE_LABELS,
   type UserPreferences,
 } from "@/lib/preferences";
-import { Badge } from "./ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 type Column = {
@@ -243,24 +239,20 @@ type Props = {
   slots: ObservationSlot[];
   preferences: UserPreferences;
   timezone: string;
+  header?: React.ReactNode;
 };
 
-export function ObservationsTable({ station, slots, preferences, timezone }: Props) {
-  // Extract observations from slots for column visibility calculation
+export function ObservationsTable({ station, slots, preferences, timezone, header }: Props) {
   const observations = slots
     .filter((s): s is { type: "observation"; observation: Observation } => s.type === "observation")
     .map((s) => s.observation);
 
-  // Get visible groups based on observations
   let visibleGroups = getVisibleGroups(observations);
 
-  // If no observations (all missing slots), use availableFields from station metadata
   if (visibleGroups.length === 0 && slots.length > 0) {
     if (station.availableFields) {
-      // Use the station's known available fields
       visibleGroups = getVisibleGroupsFromAvailableFields(station.availableFields);
     } else {
-      // Fallback to defaults based on station type (if availableFields not yet detected)
       if (station.stationType === "buoy") {
         visibleGroups = COLUMN_GROUPS.map((group) => ({
           ...group,
@@ -292,13 +284,6 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
       }
     }
   }
-  const rawName = station.stationName ?? station.stationId;
-  const withoutBuoy = rawName
-    .replace(/\bbuoy\b/gi, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const displayName =
-    withoutBuoy === withoutBuoy.toUpperCase() ? toTitleCase(withoutBuoy) : withoutBuoy;
 
   // Flatten columns for rendering rows, tracking group boundaries
   const allColumns = visibleGroups.flatMap((g) => g.columns);
@@ -309,28 +294,7 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
 
   return (
     <Card className="py-0 gap-0 w-full rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
-      <CardHeader className="border-b border-border px-4 py-3">
-        <div className="flex items-center gap-x-3 min-w-0">
-          <CardTitle className="text-lg truncate">{displayName}</CardTitle>
-          <Badge variant="outline" className="shrink-0">
-            {station.stationType === "buoy" ? "Buoy" : "Land"}
-          </Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {(() => {
-            const url = getStationUrl(station.source, station.stationId);
-            return url ? (
-              <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                {station.stationId}
-              </a>
-            ) : (
-              station.stationId
-            );
-          })()}{" "}
-          · {formatSource(station.source)}
-        </p>
-      </CardHeader>
-
+      {header}
       <CardContent className="p-0 overflow-x-auto">
         <Table>
           <TableHeader>

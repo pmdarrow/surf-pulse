@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Station } from "@db/schema";
-import { toTitleCase } from "@/lib/formatting";
+import { toTitleCase, formatSource } from "@/lib/formatting";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -26,8 +26,8 @@ export function StationNav({ stations, selectedIndex, onSelectIndex }: Props) {
   const selectedStation = stations[selectedIndex];
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+    <div className="border-b border-border px-4 py-3">
+      <div className="flex items-center justify-center gap-2">
         <Button
           variant="outline"
           size="icon"
@@ -37,29 +37,47 @@ export function StationNav({ stations, selectedIndex, onSelectIndex }: Props) {
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
+
         <Select
           value={String(selectedIndex)}
           onValueChange={(value) => onSelectIndex(Number(value))}
         >
-          <SelectTrigger className="flex-1">
-            <SelectValue>
-              <span className="font-medium">{formatStationName(selectedStation)}</span>
-              <Badge variant="outline" className="ml-2 hidden sm:inline-flex">
-                {selectedStation.stationType === "buoy" ? "Buoy" : "Land"}
-              </Badge>
+          <SelectTrigger className="w-auto min-w-80">
+            <SelectValue asChild>
+              <div className="flex items-baseline gap-2">
+                <span className="font-semibold">{formatStationName(selectedStation)}</span>
+                <span className="text-sm text-muted-foreground">
+                  {selectedStation.stationId} · {formatSource(selectedStation.source)}
+                </span>
+                <Badge variant="outline" className="text-xs">
+                  {selectedStation.stationType === "buoy" ? "Buoy" : "Land"}
+                </Badge>
+              </div>
             </SelectValue>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent position="popper" align="start">
             {stations.map((station, index) => (
-              <SelectItem key={`${station.source}:${station.stationId}`} value={String(index)}>
-                <span className="font-medium">{formatStationName(station)}</span>
-                <span className="text-muted-foreground ml-2">
-                  · {station.stationType === "buoy" ? "Buoy" : "Land"}
-                </span>
+              <SelectItem
+                key={`${station.source}:${station.stationId}`}
+                value={String(index)}
+                className="py-2"
+              >
+                <div className="flex items-center justify-between gap-4 w-full">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-semibold">{formatStationName(station)}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {station.stationId} · {formatSource(station.source)}
+                    </span>
+                  </div>
+                  <Badge variant="outline" className="text-xs shrink-0">
+                    {station.stationType === "buoy" ? "Buoy" : "Land"}
+                  </Badge>
+                </div>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+
         <Button
           variant="outline"
           size="icon"
@@ -70,8 +88,9 @@ export function StationNav({ stations, selectedIndex, onSelectIndex }: Props) {
           <ChevronRight className="h-4 w-4" />
         </Button>
       </div>
+
       {/* Pagination dots */}
-      <div className="flex justify-center gap-1.5">
+      <div className="flex justify-center gap-1.5 mt-2">
         {stations.map((_, index) => (
           <button
             key={index}

@@ -186,20 +186,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </h1>
         </header>
 
-        <div className="mb-4">
-          <StationNav
-            stations={stationData.map((d) => d.station)}
-            selectedIndex={selectedIndex}
-            onSelectIndex={setSelectedIndex}
-          />
-        </div>
-
         <div className="-mx-4 sm:mx-0">
           <ObservationsTable
             station={selectedStation.station}
             slots={selectedStation.slots}
             preferences={preferences}
             timezone={timezone}
+            header={
+              <StationNav
+                stations={stationData.map((d) => d.station)}
+                selectedIndex={selectedIndex}
+                onSelectIndex={setSelectedIndex}
+              />
+            }
           />
         </div>
       </div>
