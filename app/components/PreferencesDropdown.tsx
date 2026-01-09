@@ -47,9 +47,9 @@ export function PreferencesDropdown({ preferences, onChange }: Props) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground text-xs gap-1.5"
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50"
         >
           <Settings className="size-4" />
           {unitSummary}

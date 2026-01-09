@@ -12,11 +12,13 @@ function formatStationName(station: Station): string {
   return withoutBuoy === withoutBuoy.toUpperCase() ? toTitleCase(withoutBuoy) : withoutBuoy;
 }
 
-function StationLabel({ station }: { station: Station }) {
+function StationLabel({ station, large }: { station: Station; large?: boolean }) {
   return (
     <div className="flex flex-col items-start gap-0.5">
       <div className="flex items-center gap-2">
-        <span className="font-semibold">{formatStationName(station)}</span>
+        <span className={large ? "font-semibold text-lg" : "font-semibold"}>
+          {formatStationName(station)}
+        </span>
         <Badge variant="outline" className="text-xs">
           {station.stationType === "buoy" ? "Buoy" : "Land"}
         </Badge>
@@ -38,7 +40,7 @@ export function StationNav({ stations, selectedIndex, onSelectIndex }: Props) {
   return (
     <div className="px-4 sm:px-0 pb-4">
       <Select value={String(selectedIndex)} onValueChange={(value) => onSelectIndex(Number(value))}>
-        <SelectTrigger className="w-auto h-auto! py-2">
+        <SelectTrigger className="w-auto h-auto! py-2 bg-card">
           {/* Grid stacks all items in the same cell - container sizes to widest */}
           <span className="grid *:col-start-1 *:row-start-1">
             {stations.map((station, index) => (
@@ -46,7 +48,7 @@ export function StationNav({ stations, selectedIndex, onSelectIndex }: Props) {
                 key={`${station.source}:${station.stationId}`}
                 className={index === selectedIndex ? "visible" : "invisible"}
               >
-                <StationLabel station={station} />
+                <StationLabel station={station} large />
               </span>
             ))}
           </span>

@@ -292,8 +292,8 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
   );
 
   return (
-    <Card className="py-0 gap-0 w-full sm:w-fit rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
-      <CardContent className="p-0 overflow-x-auto">
+    <Card className="py-0 gap-0 w-fit rounded-none sm:rounded-xl border-x-0 sm:border-x">
+      <CardContent className="p-0">
         <Table>
           <TableHeader>
             {/* Super headers row */}
@@ -350,11 +350,10 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
                 <TableRow
                   key={timestamp}
                   className={`h-10 ${
-                    isMissing ? "bg-amber-50/50" : i % 2 === 0 ? "bg-cyan-50 hover:bg-cyan-100" : ""
+                    isMissing ? "bg-amber-50/50 dark:bg-amber-950/20" : i % 2 === 0 ? "bg-accent/50 hover:bg-accent/70" : ""
                   }`}
                 >
                   {allColumns.map((col) => {
-                    // For missing slots, only show the time
                     if (isMissing) {
                       return (
                         <TableCell
@@ -370,7 +369,6 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
                       );
                     }
 
-                    // Normal observation
                     const obs = slot.observation;
                     const value = col.getValue(obs, preferences);
                     return (

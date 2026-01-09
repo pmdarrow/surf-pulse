@@ -157,10 +157,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   if (stationData.length === 0) {
     return (
-      <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground overflow-x-hidden">
+      <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground">
         <div className="max-w-4xl mx-auto">
           <header className="mb-6 sm:mb-8">
-            <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-cyan-500">
+            <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-primary w-max">
               <img src="/favicon.svg" alt="" className="h-8 w-8 sm:h-10 sm:w-10" />
               Surf Pulse
               <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
@@ -175,10 +175,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground overflow-x-hidden">
+    <main className="min-h-screen bg-background px-4 py-6 sm:p-8 text-foreground">
       <div className="max-w-4xl mx-auto">
         <header className="mb-6 sm:mb-8">
-          <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-cyan-500">
+          <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold text-primary w-max">
             <img src="/favicon.svg" alt="" className="h-8 w-8 sm:h-10 sm:w-10" />
             Surf Pulse
             <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
