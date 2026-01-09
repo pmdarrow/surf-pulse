@@ -239,10 +239,9 @@ type Props = {
   slots: ObservationSlot[];
   preferences: UserPreferences;
   timezone: string;
-  header?: React.ReactNode;
 };
 
-export function ObservationsTable({ station, slots, preferences, timezone, header }: Props) {
+export function ObservationsTable({ station, slots, preferences, timezone }: Props) {
   const observations = slots
     .filter((s): s is { type: "observation"; observation: Observation } => s.type === "observation")
     .map((s) => s.observation);
@@ -294,7 +293,6 @@ export function ObservationsTable({ station, slots, preferences, timezone, heade
 
   return (
     <Card className="py-0 gap-0 w-full rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
-      {header}
       <CardContent className="p-0 overflow-x-auto">
         <Table>
           <TableHeader>

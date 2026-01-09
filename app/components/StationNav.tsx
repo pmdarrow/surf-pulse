@@ -26,7 +26,7 @@ export function StationNav({ stations, selectedIndex, onSelectIndex }: Props) {
   const selectedStation = stations[selectedIndex];
 
   return (
-    <div className="border-b border-border px-4 py-3">
+    <div className="bg-card px-4 py-4 mb-4 rounded-none sm:rounded-xl border-y sm:border border-border">
       <div className="flex items-center justify-center gap-2">
         <Button
           variant="outline"
