@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { stations } from "@db/schema";
 import { listBuoys, listLandStations } from "@scrapers/environment-canada";
 import { listStations as listLunaOceanStations } from "@scrapers/luna-ocean";
+import { listStations as listNdbcStations } from "@scrapers/ndbc";
 import { listStations as listSmartAtlanticStations } from "@scrapers/smart-atlantic";
 import type { StationInfo } from "@scrapers/base";
 
@@ -20,22 +21,6 @@ export interface ScrapeStationsResult {
     ndbc: number;
   };
 }
-
-/**
- * Hardcoded NDBC stations we want to track.
- * NDBC has hundreds of buoys - we only include specific ones we care about.
- */
-const NDBC_STATIONS: StationInfo[] = [
-  {
-    stationId: "44011",
-    source: "ndbc",
-    stationName: "Georges Bank - 170 NM East of Hyannis, MA",
-    stationType: "buoy",
-    latitude: 41.111,
-    longitude: -66.618,
-    isActive: true,
-  },
-];
 
 // D1 batch limit is 100 statements per batch
 const BATCH_SIZE = 100;
@@ -93,7 +78,7 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
   // Fetch all station lists in parallel
   console.log("[scrape-stations] Fetching station lists from all sources...");
 
-  const [ecBuoys, ecLand, lunaOcean, smartAtlantic] = await Promise.all([
+  const [ecBuoys, ecLand, lunaOcean, smartAtlantic, ndbc] = await Promise.all([
     listBuoys().catch((e) => {
       console.error("[scrape-stations] Error fetching EC buoys:", e);
       return [];
@@ -110,13 +95,17 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
       console.error("[scrape-stations] Error fetching Smart Atlantic stations:", e);
       return [];
     }),
+    listNdbcStations({ buoysOnly: true, withMetData: true }).catch((e) => {
+      console.error("[scrape-stations] Error fetching NDBC stations:", e);
+      return [];
+    }),
   ]);
 
   console.log(
-    `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}, NDBC=${NDBC_STATIONS.length}`
+    `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}, NDBC=${ndbc.length}`
   );
 
-  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic, ...NDBC_STATIONS];
+  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic, ...ndbc];
   const now = new Date().toISOString();
 
   console.log(
@@ -134,7 +123,7 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
       environment_canada_land: ecLand.length,
       luna_ocean: lunaOcean.length,
       smart_atlantic: smartAtlantic.length,
-      ndbc: NDBC_STATIONS.length,
+      ndbc: ndbc.length,
     },
   };
 }
