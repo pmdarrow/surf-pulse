@@ -5,7 +5,7 @@
 /**
  * Data source identifier.
  */
-export type DataSource = "environment_canada" | "luna_ocean" | "smart_atlantic";
+export type DataSource = "environment_canada" | "luna_ocean" | "ndbc" | "smart_atlantic";
 
 /**
  * Station type classification.

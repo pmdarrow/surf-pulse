@@ -32,13 +32,14 @@ export function meta() {
   ];
 }
 
-type Source = "environment_canada" | "smart_atlantic" | "luna_ocean";
+type Source = "environment_canada" | "smart_atlantic" | "luna_ocean" | "ndbc";
 
 const STATION_ORDER: { source: Source; stationId: string }[] = [
   { source: "environment_canada", stationId: "44258" }, // Halifax Harbour
   { source: "smart_atlantic", stationId: "SMA_halifax" }, // Herring Cove
   { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
   { source: "environment_canada", stationId: "CAOS" }, // Osborne Head
+  { source: "ndbc", stationId: "44011" }, // Georges Bank
   { source: "environment_canada", stationId: "44150" },
   { source: "environment_canada", stationId: "44137" },
   { source: "environment_canada", stationId: "44139" },

@@ -6,6 +6,7 @@ using the SWOB-ML (Surface Weather Observation Markup Language) format.
 Documentation:
 - SWOB-ML Datamart Guide: https://eccc-msc.github.io/open-data/msc-data/obs_station/readme_obs_insitu_swobdatamart_en/
 - Observations Overview: https://eccc-msc.github.io/open-data/msc-data/obs_station/readme_obs_insitu_en/
+- Field definitions: https://collaboration.cmc.ec.gc.ca/cmc/cmos/public_doc/msc-data/obs_station/SWOB-ML_Product_User_Guide_e.pdf
 - MSC Datamart: https://dd.weather.gc.ca/
 - MSC GeoMet API: https://api.weather.gc.ca/
 

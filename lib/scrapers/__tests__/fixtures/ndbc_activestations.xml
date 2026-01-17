@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<stations created="2026-01-17T03:20:01UTC" count="5">
+  <station id="44011" lat="41.111" lon="-66.618" elev="0" name="GEORGES BANK - 170 NM East of Hyannis, MA" owner="NDBC" pgm="NDBC Meteorological/Ocean" type="buoy" met="y" currents="n" waterquality="n" dart="n"/>
+  <station id="44013" lat="42.346" lon="-70.651" elev="0" name="BOSTON 16 NM East of Boston, MA" owner="NDBC" pgm="NDBC Meteorological/Ocean" type="buoy" met="y" currents="n" waterquality="n" dart="n"/>
+  <station id="BZBM3" lat="41.524" lon="-70.671" elev="3" name="Buzzards Bay, MA" owner="NOS" pgm="IOOS Partners" type="fixed" met="y" currents="n" waterquality="n" dart="n"/>
+  <station id="46001" lat="56.299" lon="-147.864" elev="0" name="GULF OF ALASKA - 180 NM South of Kodiak, AK" owner="NDBC" pgm="NDBC Meteorological/Ocean" type="buoy" met="y" currents="n" waterquality="n" dart="n"/>
+  <station id="21413" lat="30.487" lon="152.124" elev="0" name="SOUTHEAST TOKYO - 700NM ESE of Tokyo, JP" owner="NDBC" pgm="Tsunami" type="dart" met="n" currents="n" waterquality="n" dart="y"/>
+</stations>

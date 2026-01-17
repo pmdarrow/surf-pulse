@@ -109,6 +109,7 @@ export function formatSource(source: string): string {
     environment_canada: "Environment Canada",
     smart_atlantic: "Smart Atlantic",
     luna_ocean: "Luna Ocean",
+    ndbc: "NDBC",
   };
   return sourceNames[source] ?? source.replace(/_/g, " ");
 }

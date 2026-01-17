@@ -19,6 +19,9 @@ export {
   listStations as listLunaOceanStations,
 } from "./luna-ocean";
 
+// NDBC (National Data Buoy Center)
+export { fetchBuoyData as fetchNdbcBuoyData, listStations as listNdbcStations } from "./ndbc";
+
 // Smart Atlantic
 export {
   fetchStationData as fetchSmartAtlanticStationData,

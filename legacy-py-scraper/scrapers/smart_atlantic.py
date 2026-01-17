@@ -3,7 +3,8 @@
 Fetches real-time weather and ocean observations from SmartAtlantic's ERDDAP server.
 
 Documentation:
-- ERDDAP tabledap: https://www.smartatlantic.ca/erddap/tabledap/documentation.html
+- ERDDAP docs : https://www.smartatlantic.ca/erddap/tabledap/documentation.html
+- Field definitions: https://www.smartatlantic.ca/erddap/tabledap/SMA_halifax.html
 - Dataset list: https://www.smartatlantic.ca/erddap/tabledap/allDatasets.html
 
 Available Datasets (buoys and stations):

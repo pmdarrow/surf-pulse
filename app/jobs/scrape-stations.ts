@@ -17,8 +17,25 @@ export interface ScrapeStationsResult {
     environment_canada_land: number;
     luna_ocean: number;
     smart_atlantic: number;
+    ndbc: number;
   };
 }
+
+/**
+ * Hardcoded NDBC stations we want to track.
+ * NDBC has hundreds of buoys - we only include specific ones we care about.
+ */
+const NDBC_STATIONS: StationInfo[] = [
+  {
+    stationId: "44011",
+    source: "ndbc",
+    stationName: "Georges Bank - 170 NM East of Hyannis, MA",
+    stationType: "buoy",
+    latitude: 41.111,
+    longitude: -66.618,
+    isActive: true,
+  },
+];
 
 // D1 batch limit is 100 statements per batch
 const BATCH_SIZE = 100;
@@ -96,10 +113,10 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
   ]);
 
   console.log(
-    `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}`
+    `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}, NDBC=${NDBC_STATIONS.length}`
   );
 
-  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic];
+  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic, ...NDBC_STATIONS];
   const now = new Date().toISOString();
 
   console.log(
@@ -117,6 +134,7 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
       environment_canada_land: ecLand.length,
       luna_ocean: lunaOcean.length,
       smart_atlantic: smartAtlantic.length,
+      ndbc: NDBC_STATIONS.length,
     },
   };
 }

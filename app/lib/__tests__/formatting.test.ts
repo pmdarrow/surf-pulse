@@ -206,6 +206,7 @@ describe("formatSource", () => {
     expect(formatSource("environment_canada")).toBe("Environment Canada");
     expect(formatSource("smart_atlantic")).toBe("Smart Atlantic");
     expect(formatSource("luna_ocean")).toBe("Luna Ocean");
+    expect(formatSource("ndbc")).toBe("NDBC");
   });
 
   it("falls back to replacing underscores for unknown sources", () => {

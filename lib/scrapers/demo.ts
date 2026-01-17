@@ -15,6 +15,7 @@ import {
   fetchBuoyData as fetchLunaOceanData,
   listStations as listLunaOceanStations,
 } from "./luna-ocean";
+import { fetchBuoyData as fetchNdbcBuoyData } from "./ndbc";
 import { fetchStationData, listStations as listSmartAtlanticStations } from "./smart-atlantic";
 
 // Cardinal directions for 16-point compass
@@ -296,6 +297,23 @@ async function demoObservations(): Promise<void> {
     printObservation(luna, wineHarbour);
   } else {
     console.log("\nFailed to fetch Luna Ocean Wine Harbour data");
+  }
+
+  // Example 5: NDBC Buoy - Georges Bank
+  const georgesBank: StationInfo = {
+    stationId: "44011",
+    source: "ndbc",
+    stationName: "Georges Bank - 170 NM East of Hyannis, MA",
+    stationType: "buoy",
+    latitude: 41.111,
+    longitude: -66.618,
+    isActive: true,
+  };
+  const ndbc = await fetchNdbcBuoyData("44011");
+  if (ndbc) {
+    printObservation(ndbc, georgesBank);
+  } else {
+    console.log("\nFailed to fetch NDBC Georges Bank data");
   }
 }
 

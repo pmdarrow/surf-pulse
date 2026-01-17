@@ -6,6 +6,7 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { observations } from "@db/schema";
 import { fetchBuoyData, fetchLandStationData } from "@scrapers/environment-canada";
 import { fetchBuoyData as fetchLunaOceanData } from "@scrapers/luna-ocean";
+import { fetchBuoyData as fetchNdbcBuoyData } from "@scrapers/ndbc";
 import { fetchStationData } from "@scrapers/smart-atlantic";
 import type { ObservationData } from "@scrapers/base";
 
@@ -29,6 +30,7 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
     fetchBuoyData("44150"),
     fetchBuoyData("44137"),
     fetchBuoyData("44139"),
+    fetchNdbcBuoyData("44011"),
   ]);
 
   for (const result of fetches) {
