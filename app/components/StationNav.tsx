@@ -39,7 +39,10 @@ type Props = {
 export function StationNav({ stations, selectedIndex, onSelectIndex }: Props) {
   return (
     <div className="px-4 sm:px-0 pb-4">
-      <Select value={String(selectedIndex)} onValueChange={(value) => onSelectIndex(Number(value))}>
+      <Select
+        value={String(selectedIndex)}
+        onValueChange={(value: string) => onSelectIndex(Number(value))}
+      >
         <SelectTrigger className="w-auto h-auto! py-2 bg-card">
           {/* Grid stacks all items in the same cell - container sizes to widest */}
           <span className="grid *:col-start-1 *:row-start-1">
