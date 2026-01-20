@@ -4,7 +4,7 @@ import {
   convertWaveHeight,
   convertTemperature,
   formatTime,
-  formatDir,
+  degToCardinal,
   formatSource,
   toTitleCase,
 } from "@/lib/formatting";
@@ -25,6 +25,7 @@ type Column = {
   getValue: (obs: Observation, prefs: UserPreferences) => string | number | null;
   hasData: (obs: Observation) => boolean;
   isNumeric?: boolean;
+  isDirection?: boolean;
 };
 
 type ColumnGroup = {
@@ -72,8 +73,9 @@ const COLUMN_GROUPS: ColumnGroup[] = [
       {
         key: "windDir",
         subLabel: "Dir",
-        getValue: (obs) => formatDir(obs.windDirDeg),
+        getValue: (obs) => obs.windDirDeg,
         hasData: (obs) => obs.windDirDeg !== null,
+        isDirection: true,
       },
     ],
   },
@@ -103,8 +105,9 @@ const COLUMN_GROUPS: ColumnGroup[] = [
       {
         key: "waveDir",
         subLabel: "Dir",
-        getValue: (obs) => formatDir(obs.waveDirDeg),
+        getValue: (obs) => obs.waveDirDeg,
         hasData: (obs) => obs.waveDirDeg !== null,
+        isDirection: true,
       },
       {
         key: "waveSpread",
@@ -297,22 +300,36 @@ export function ObservationsTable({ station, observations, preferences, timezone
                     : ""
                 }
               >
-                {allColumns.map((col) => (
-                  <TableCell
-                    key={col.key}
-                    className={`px-4 ${
-                      col.key === "time"
-                        ? "text-left font-mono text-muted-foreground"
-                        : col.isNumeric
-                          ? "text-right tabular-nums"
-                          : "text-left"
-                    } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
-                  >
-                    {col.key === "time"
-                      ? formatTime(obs.timestamp, timezone)
-                      : (col.getValue(obs, preferences) ?? "—")}
-                  </TableCell>
-                ))}
+                {allColumns.map((col) => {
+                  const value = col.getValue(obs, preferences);
+                  return (
+                    <TableCell
+                      key={col.key}
+                      className={`px-4 ${
+                        col.key === "time"
+                          ? "text-left font-mono text-muted-foreground"
+                          : col.isNumeric
+                            ? "text-right tabular-nums"
+                            : col.isDirection
+                              ? "text-center"
+                              : "text-left"
+                      } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                    >
+                      {col.key === "time" ? (
+                        formatTime(obs.timestamp, timezone)
+                      ) : col.isDirection && typeof value === "number" ? (
+                        <div className="flex flex-col items-start leading-tight">
+                          <span className="text-xs">{degToCardinal(value)}</span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {Math.round(value)}°
+                          </span>
+                        </div>
+                      ) : (
+                        (value ?? "—")
+                      )}
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             ))}
           </TableBody>
