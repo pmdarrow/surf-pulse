@@ -19,6 +19,9 @@
 
   "observability": {
     "enabled": true,
+    "traces": {
+      "enabled": true,
+    },
   },
 
   // Empty triggers to clear any stale cron jobs from Cloudflare
