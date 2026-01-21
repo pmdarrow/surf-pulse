@@ -109,14 +109,6 @@ const COLUMN_GROUPS: ColumnGroup[] = [
         hasData: (obs) => obs.waveDirDeg !== null,
         isDirection: true,
       },
-      {
-        key: "waveSpread",
-        subLabel: "Spread",
-        unit: "°",
-        getValue: (obs) => obs.waveSpreadDeg?.toFixed(1) ?? null,
-        hasData: (obs) => obs.waveSpreadDeg !== null,
-        isNumeric: true,
-      },
     ],
   },
   {
