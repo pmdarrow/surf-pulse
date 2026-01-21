@@ -12,7 +12,17 @@ import type { ObservationData } from "@scrapers/base";
 
 export interface ScrapeObservationsResult {
   scraped: number;
+  stored: number;
+  duplicates: number;
   stationIds: string[];
+  failed: string[];
+  skippedNoTimestamp: string[];
+}
+
+/** Station fetch configuration for logging purposes */
+interface StationFetch {
+  name: string;
+  fetch: () => Promise<ObservationData | null>;
 }
 
 /**
@@ -20,37 +30,76 @@ export interface ScrapeObservationsResult {
  */
 export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeObservationsResult> {
   const results: ObservationData[] = [];
+  const failed: string[] = [];
+  const skippedNoTimestamp: string[] = [];
+  const scrapeStartTime = new Date();
+
+  console.log(`[scrape] Starting observation scrape at ${scrapeStartTime.toISOString()}`);
+
+  // Define stations with names for better logging
+  const stationFetches: StationFetch[] = [
+    { name: "environment_canada:44258", fetch: () => fetchBuoyData("44258") },
+    { name: "environment_canada:AOS", fetch: () => fetchLandStationData("AOS") },
+    { name: "smart_atlantic:SMA_halifax", fetch: () => fetchStationData("SMA_halifax") },
+    { name: "luna_ocean:SPOT-31011C", fetch: () => fetchLunaOceanData("SPOT-31011C") },
+    { name: "environment_canada:44150", fetch: () => fetchBuoyData("44150") },
+    { name: "environment_canada:44137", fetch: () => fetchBuoyData("44137") },
+    { name: "environment_canada:44139", fetch: () => fetchBuoyData("44139") },
+    { name: "ndbc:44011", fetch: () => fetchNdbcBuoyData("44011") },
+  ];
 
   // Fetch all stations in parallel
-  const fetches = await Promise.allSettled([
-    fetchBuoyData("44258"),
-    fetchLandStationData("AOS"),
-    fetchStationData("SMA_halifax"),
-    fetchLunaOceanData("SPOT-31011C"),
-    fetchBuoyData("44150"),
-    fetchBuoyData("44137"),
-    fetchBuoyData("44139"),
-    fetchNdbcBuoyData("44011"),
-  ]);
+  const fetches = await Promise.allSettled(stationFetches.map((s) => s.fetch()));
 
-  for (const result of fetches) {
-    if (result.status === "fulfilled" && result.value) {
-      results.push(result.value);
+  // Process results with detailed logging
+  for (let i = 0; i < fetches.length; i++) {
+    const stationName = stationFetches[i].name;
+    const result = fetches[i];
+
+    if (result.status === "rejected") {
+      console.error(`[scrape] ${stationName} - REJECTED: ${result.reason}`);
+      failed.push(stationName);
+    } else if (result.value === null) {
+      console.warn(`[scrape] ${stationName} - returned null (fetch failed or no data)`);
+      failed.push(stationName);
+    } else {
+      const obs = result.value;
+      const ageMinutes = obs.timestamp
+        ? Math.round((scrapeStartTime.getTime() - obs.timestamp.getTime()) / 1000 / 60)
+        : null;
+
+      console.log(
+        `[scrape] ${stationName} - OK, timestamp: ${obs.timestamp?.toISOString() ?? "null"}, ` +
+          `age: ${ageMinutes !== null ? `${ageMinutes}m` : "unknown"}`
+      );
+
+      results.push(obs);
     }
   }
 
   // Store each observation
   const now = new Date().toISOString();
+  let storedCount = 0;
+  let duplicateCount = 0;
 
   for (const data of results) {
-    if (!data.timestamp) continue;
+    const stationKey = `${data.source}:${data.stationId}`;
 
-    await db
+    if (!data.timestamp) {
+      console.warn(`[scrape] Skipping ${stationKey} - no timestamp`);
+      skippedNoTimestamp.push(stationKey);
+      continue;
+    }
+
+    const timestampIso = data.timestamp.toISOString();
+
+    // Use RETURNING to detect if insert actually happened or was a duplicate
+    const insertResult = await db
       .insert(observations)
       .values({
         stationId: data.stationId,
         source: data.source,
-        timestamp: data.timestamp.toISOString(),
+        timestamp: timestampIso,
         windSpeedKmh: data.windSpeedKmh,
         windGustKmh: data.windGustKmh,
         windDirDeg: data.windDirDeg,
@@ -79,11 +128,39 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
         tideHeightM: data.tideHeightM,
         scrapedAt: now,
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ stationId: observations.stationId });
+
+    if (insertResult.length > 0) {
+      console.log(`[scrape] Stored ${stationKey} observation: ${timestampIso}`);
+      storedCount++;
+    } else {
+      // Duplicate - this observation timestamp already exists
+      console.log(`[scrape] Duplicate ${stationKey} observation (already in DB): ${timestampIso}`);
+      duplicateCount++;
+    }
+  }
+
+  const duration = Date.now() - scrapeStartTime.getTime();
+  console.log(
+    `[scrape] Completed in ${duration}ms: ${results.length} fetched, ${storedCount} stored, ` +
+      `${duplicateCount} duplicates, ${failed.length} failed, ${skippedNoTimestamp.length} skipped (no timestamp)`
+  );
+
+  // Warn if we're getting a lot of duplicates - suggests source data isn't updating
+  if (duplicateCount > 0 && storedCount === 0) {
+    console.warn(
+      `[scrape] WARNING: All ${duplicateCount} observations were duplicates! ` +
+        `Source data may not be updating.`
+    );
   }
 
   return {
     scraped: results.length,
+    stored: storedCount,
+    duplicates: duplicateCount,
     stationIds: results.map((r) => `${r.source}:${r.stationId}`),
+    failed,
+    skippedNoTimestamp,
   };
 }

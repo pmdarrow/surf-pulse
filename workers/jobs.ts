@@ -6,6 +6,8 @@
  */
 
 import { drizzle } from "drizzle-orm/d1";
+import { and, desc, eq } from "drizzle-orm";
+import { observations } from "@db/schema";
 import { scrapeObservations } from "@/jobs/scrape-observations";
 import { scrapeStations } from "@/jobs/scrape-stations";
 
@@ -36,6 +38,78 @@ export default {
         return Response.json({ success: true, ...result });
       }
 
+      // Debug endpoint: /api/debug/station?source=environment_canada&id=44258&limit=10
+      // Shows recent observations for a station to help investigate stale data issues
+      if (path === "/api/debug/station") {
+        const source = url.searchParams.get("source");
+        const stationId = url.searchParams.get("id");
+        const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "10"), 50);
+
+        if (!source || !stationId) {
+          return Response.json({ error: "Missing required params: source, id" }, { status: 400 });
+        }
+
+        const now = new Date();
+        const recentObs = await db
+          .select({
+            timestamp: observations.timestamp,
+            scrapedAt: observations.scrapedAt,
+            sigWaveHeightM: observations.sigWaveHeightM,
+            windSpeedKmh: observations.windSpeedKmh,
+          })
+          .from(observations)
+          .where(
+            and(
+              eq(observations.source, source as "environment_canada"),
+              eq(observations.stationId, stationId)
+            )
+          )
+          .orderBy(desc(observations.timestamp))
+          .limit(limit);
+
+        // Calculate ages and gaps
+        const withMetadata = recentObs.map((obs, i) => {
+          const obsTime = new Date(obs.timestamp);
+          const scrapedTime = new Date(obs.scrapedAt);
+          const ageMinutes = Math.round((now.getTime() - obsTime.getTime()) / 1000 / 60);
+          const scrapeDelayMinutes = Math.round(
+            (scrapedTime.getTime() - obsTime.getTime()) / 1000 / 60
+          );
+
+          // Gap to previous observation (if any)
+          let gapMinutes: number | null = null;
+          if (i < recentObs.length - 1) {
+            const prevTime = new Date(recentObs[i + 1].timestamp);
+            gapMinutes = Math.round((obsTime.getTime() - prevTime.getTime()) / 1000 / 60);
+          }
+
+          return {
+            ...obs,
+            ageMinutes,
+            scrapeDelayMinutes,
+            gapMinutes,
+          };
+        });
+
+        return Response.json({
+          station: { source, stationId },
+          queriedAt: now.toISOString(),
+          observations: withMetadata,
+          summary: {
+            count: recentObs.length,
+            latestTimestamp: recentObs[0]?.timestamp ?? null,
+            latestAgeMinutes: withMetadata[0]?.ageMinutes ?? null,
+            avgGapMinutes:
+              withMetadata.length > 1
+                ? Math.round(
+                    withMetadata.slice(0, -1).reduce((sum, o) => sum + (o.gapMinutes ?? 0), 0) /
+                      (withMetadata.length - 1)
+                  )
+                : null,
+          },
+        });
+      }
+
       return Response.json({ error: "Not found" }, { status: 404 });
     } catch (error) {
       console.error("[jobs] Error:", error);
@@ -51,12 +125,25 @@ export default {
   async scheduled(controller: ScheduledController, env: JobsEnv): Promise<void> {
     const db = drizzle(env.DB);
 
-    console.log(`[jobs] Cron triggered: ${controller.cron}`);
+    console.log(`[jobs] Cron triggered: ${controller.cron} at ${new Date().toISOString()}`);
 
     // Currently only observations scrape runs on cron
     const result = await scrapeObservations(db);
+
     console.log(
-      `[jobs] Scraped ${result.scraped} observations from: ${result.stationIds.join(", ")}`
+      `[jobs] Scrape complete: ${result.scraped} fetched, ${result.stored} stored, ${result.duplicates} duplicates`
     );
+
+    if (result.stationIds.length > 0) {
+      console.log(`[jobs] Successful stations: ${result.stationIds.join(", ")}`);
+    }
+
+    if (result.failed.length > 0) {
+      console.warn(`[jobs] Failed stations: ${result.failed.join(", ")}`);
+    }
+
+    if (result.skippedNoTimestamp.length > 0) {
+      console.warn(`[jobs] Skipped (no timestamp): ${result.skippedNoTimestamp.join(", ")}`);
+    }
   },
 } satisfies ExportedHandler<JobsEnv>;

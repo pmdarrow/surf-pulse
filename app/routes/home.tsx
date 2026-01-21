@@ -50,6 +50,7 @@ const stationKey = (s: { source: string; stationId: string }) => `${s.source}:${
 export async function loader({ request, context }: Route.LoaderArgs) {
   const db = drizzle(context.cloudflare.env.DB);
   const preferences = parsePreferences(request.headers.get("Cookie"));
+  const now = new Date();
 
   // Build filters for both queries
   const stationFilters = STATION_ORDER.map((s) =>
@@ -102,6 +103,32 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     station: Station;
     observations: Observation[];
   }[];
+
+  // Log what we're serving - helps debug "why wasn't X showing at time Y"
+  const latestByStation = stationData.map(({ station, observations: obs }) => {
+    const latest = obs[0]; // Already sorted desc by timestamp
+    const ageMinutes = latest
+      ? Math.round((now.getTime() - new Date(latest.timestamp).getTime()) / 1000 / 60)
+      : null;
+    return {
+      station: stationKey(station),
+      latest: latest?.timestamp ?? null,
+      ageMinutes,
+      count: obs.length,
+    };
+  });
+
+  // Log summary for all stations
+  console.log(
+    `[loader] Serving at ${now.toISOString()}, latest observations: ${JSON.stringify(latestByStation)}`
+  );
+
+  // Warn if any station has stale data (>90 min for buoys)
+  for (const { station, ageMinutes } of latestByStation) {
+    if (ageMinutes !== null && ageMinutes > 90) {
+      console.warn(`[loader] STALE: ${station} latest observation is ${ageMinutes} minutes old`);
+    }
+  }
 
   return { stationData, preferences, timezone: context.cloudflare.timezone };
 }

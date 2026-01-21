@@ -162,10 +162,17 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
   // Base URL for marine buoy observations
   const baseUrl = `https://dd.weather.gc.ca/today/observations/swob-ml/marine/moored-buoys/${today}/${stationId7digit}/`;
 
+  console.log(
+    `[EC:${stationId}] Fetching buoy data, UTC date: ${today}, now: ${now.toISOString()}`
+  );
+
   try {
     // First, list the directory to find the latest observation file
     const response = await fetch(baseUrl);
     if (!response.ok) {
+      console.warn(
+        `[EC:${stationId}] Directory listing failed: ${response.status} ${response.statusText}, url: ${baseUrl}`
+      );
       return null;
     }
 
@@ -175,16 +182,23 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
     const xmlFiles = [...html.matchAll(/href="([^"]+swob\.xml)"/g)].map((m) => m[1]);
 
     if (xmlFiles.length === 0) {
+      console.warn(`[EC:${stationId}] No XML files found in directory listing`);
       return null;
     }
 
     // Get the latest file (last in the sorted list)
-    const latestFile = xmlFiles.sort().at(-1)!;
+    const sortedFiles = xmlFiles.sort();
+    const latestFile = sortedFiles.at(-1)!;
     const xmlUrl = baseUrl + latestFile;
+
+    console.log(`[EC:${stationId}] Found ${xmlFiles.length} files, latest: ${latestFile}`);
 
     // Fetch the XML data
     const xmlResponse = await fetch(xmlUrl);
     if (!xmlResponse.ok) {
+      console.warn(
+        `[EC:${stationId}] XML fetch failed: ${xmlResponse.status} ${xmlResponse.statusText}, url: ${xmlUrl}`
+      );
       return null;
     }
 
@@ -193,10 +207,28 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
     // Helper to get values from XML
     const get = (name: string) => parseSwobXml(xmlText, name);
 
+    const observationTimestamp = parseTimestamp(get("date_tm"));
+    const observationAge = observationTimestamp
+      ? Math.round((now.getTime() - observationTimestamp.getTime()) / 1000 / 60)
+      : null;
+
+    console.log(
+      `[EC:${stationId}] Observation timestamp: ${observationTimestamp?.toISOString() ?? "null"}, ` +
+        `age: ${observationAge !== null ? `${observationAge} minutes` : "unknown"}`
+    );
+
+    // Warn if observation is stale (> 90 minutes old, since buoys report hourly)
+    if (observationAge !== null && observationAge > 90) {
+      console.warn(
+        `[EC:${stationId}] STALE OBSERVATION: ${observationAge} minutes old. ` +
+          `File: ${latestFile}, all files: [${sortedFiles.join(", ")}]`
+      );
+    }
+
     return {
       stationId,
       source: SOURCE,
-      timestamp: parseTimestamp(get("date_tm")),
+      timestamp: observationTimestamp,
       windSpeedKmh: parseFloat(get("avg_wnd_spd_pst10mts")),
       windGustKmh: parseFloat(get("max_wnd_spd_pst10mts")),
       windDirDeg: parseInt(get("avg_wnd_dir_pst10mts")),
@@ -209,7 +241,8 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
       seaTempC: parseFloat(get("avg_sea_sfc_temp_pst10mts")),
       pressureHpa: parseFloat(get("avg_mslp_pst10mts")),
     };
-  } catch {
+  } catch (error) {
+    console.error(`[EC:${stationId}] Fetch error:`, error);
     return null;
   }
 }
