@@ -123,7 +123,7 @@ function parseTimeseriesResponse(buoyId: string, data: ChartData[]): Observation
       for (const series of seriesList) {
         if (series.name === "Significant Wave Height") {
           const [ts, val] = extractLatestValue(series.data);
-          if (ts) timestampMs = ts;
+          if (ts && (!timestampMs || ts > timestampMs)) timestampMs = ts;
           sigWaveHeightFt = val;
         }
       }
@@ -132,7 +132,7 @@ function parseTimeseriesResponse(buoyId: string, data: ChartData[]): Observation
         const name = series.name ?? "";
         if (name.includes("Peak Period")) {
           const [ts, val, dir] = extractLatestWithDirection(series.data);
-          if (ts) timestampMs = ts;
+          if (ts && (!timestampMs || ts > timestampMs)) timestampMs = ts;
           peakWavePeriodS = val;
           waveDirDeg = dir;
         } else if (name.includes("Mean Period") && !name.includes("Peak")) {
@@ -145,7 +145,7 @@ function parseTimeseriesResponse(buoyId: string, data: ChartData[]): Observation
         const name = series.name ?? "";
         if (name === "Wind Speed") {
           const [ts, val] = extractLatestValue(series.data);
-          if (ts) timestampMs = ts;
+          if (ts && (!timestampMs || ts > timestampMs)) timestampMs = ts;
           windSpeedKts = val;
         } else if (name === "Wind Direction") {
           const [, , dir] = extractLatestWithDirection(series.data);
@@ -155,8 +155,9 @@ function parseTimeseriesResponse(buoyId: string, data: ChartData[]): Observation
     } else if (title === "Sea Surface Temperature") {
       for (const series of seriesList) {
         if (series.name === "Sea Surface Temperature") {
-          const [ts, val] = extractLatestValue(series.data);
-          if (ts) timestampMs = ts;
+          const [, val] = extractLatestValue(series.data);
+          // Don't update timestamp from SST - it only reports hourly at :24
+          // while other series report every 30 min at :24 and :54
           seaTempC = val;
         }
       }

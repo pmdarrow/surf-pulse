@@ -86,6 +86,69 @@ describe("fetchBuoyData", () => {
 
     expect(result).toBeNull();
   });
+
+  it("uses most recent timestamp when SST reports less frequently", async () => {
+    // SST only reports hourly at :24, while waves report at :24 and :54
+    // This simulates a :54 reading where SST still has older :24 data
+    const timeseriesWithOlderSST = [
+      {
+        title: "Wave Height",
+        series: [
+          {
+            name: "Significant Wave Height",
+            data: [
+              [1766538684000, 2.0], // :24 reading
+              [1766540484000, 1.9], // :54 reading (30 min later)
+            ],
+          },
+        ],
+      },
+      {
+        title: "Wave Period and Direction",
+        series: [
+          {
+            name: "Peak Period",
+            data: [
+              [1766538684000, 10.24, 187],
+              [1766540484000, 9.3, 219], // :54 reading
+            ],
+          },
+        ],
+      },
+      {
+        title: "Wind Speed and Direction",
+        series: [
+          { name: "Wind Speed", data: [[1766540484000, 7.76]] },
+          { name: "Wind Direction", data: [[1766540484000, 7.76, 302]] },
+        ],
+      },
+      {
+        title: "Sea Surface Temperature",
+        series: [
+          {
+            name: "Sea Surface Temperature",
+            data: [
+              [1766536884000, 4.46], // older :24 reading (1 hour behind)
+              [1766538684000, 4.48], // :24 reading (30 min behind wave data)
+            ],
+          },
+        ],
+      },
+    ];
+
+    server.use(
+      http.get("*/api/poi/*", () => HttpResponse.json(poiJson)),
+      http.post("*/api/timeseries/waveBuoy", () => HttpResponse.json(timeseriesWithOlderSST))
+    );
+
+    const result = await fetchBuoyData("SPOT-31011C");
+
+    expect(result).not.toBeNull();
+    // Should use :54 timestamp from wave data (1766540484000), not :24 from SST
+    expect(result!.timestamp).toEqual(new Date("2025-12-24T01:41:24.000Z"));
+    // SST value should still be captured (from its latest reading)
+    expect(result!.seaTempC).toBe(4.48);
+  });
 });
 
 describe("listStations", () => {
