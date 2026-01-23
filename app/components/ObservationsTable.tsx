@@ -386,11 +386,7 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
                 <TableRow
                   key={timestamp}
                   className={`h-10 ${
-                    isMissing
-                      ? "bg-amber-50/50 dark:bg-amber-900/20"
-                      : i % 2 === 0
-                        ? "bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-800/40 dark:hover:bg-cyan-800/60"
-                        : ""
+                    isMissing ? "bg-amber-50/50" : i % 2 === 0 ? "bg-cyan-50 hover:bg-cyan-100" : ""
                   }`}
                 >
                   {allColumns.map((col) => {

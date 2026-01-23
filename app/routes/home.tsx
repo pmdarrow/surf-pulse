@@ -4,12 +4,7 @@ import { and, desc, eq, or } from "drizzle-orm";
 import { observations, stations, type Observation, type Station } from "@db/schema";
 import { ObservationsTable } from "@/components/ObservationsTable";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
-import {
-  parsePreferences,
-  setPreferences,
-  applyTheme,
-  type UserPreferences,
-} from "@/lib/preferences";
+import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
 import { mergeWithExpectedSlots, type ObservationSlot } from "@/lib/time-slots";
 import type { Route } from "./+types/home";
 
@@ -155,7 +150,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const handlePreferencesChange = (newPreferences: UserPreferences) => {
     setPrefs(newPreferences);
     setPreferences(newPreferences); // Save to cookie
-    applyTheme(newPreferences.theme); // Apply theme immediately
   };
 
   if (stationData.length === 0) {

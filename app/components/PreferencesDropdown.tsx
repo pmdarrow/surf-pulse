@@ -14,7 +14,6 @@ import type {
   WindSpeedUnit,
   WaveHeightUnit,
   TemperatureUnit,
-  Theme,
 } from "@/lib/preferences";
 
 type Props = {
@@ -35,23 +34,19 @@ export function PreferencesDropdown({ preferences, onChange }: Props) {
     onChange({ ...preferences, temperature: value as TemperatureUnit });
   };
 
-  const handleThemeChange = (value: string) => {
-    onChange({ ...preferences, theme: value as Theme });
-  };
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-cyan-400/50"
-        >
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
           <Settings className="size-5" />
           <span className="sr-only">Preferences</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent
+        align="end"
+        className="w-48"
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
         <DropdownMenuLabel>Wind Speed</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={preferences.windSpeed} onValueChange={handleWindSpeedChange}>
           <DropdownMenuRadioItem value="knots">Knots</DropdownMenuRadioItem>
@@ -79,14 +74,6 @@ export function PreferencesDropdown({ preferences, onChange }: Props) {
         >
           <DropdownMenuRadioItem value="celsius">Celsius</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="fahrenheit">Fahrenheit</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuLabel>Theme</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={preferences.theme} onValueChange={handleThemeChange}>
-          <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
