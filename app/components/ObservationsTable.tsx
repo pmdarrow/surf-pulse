@@ -1,4 +1,5 @@
 import type { Observation } from "@db/schema";
+import type { ObservationSlot } from "@/lib/time-slots";
 import {
   convertWindSpeed,
   convertWaveHeight,
@@ -190,6 +191,42 @@ function getVisibleGroups(observations: Observation[]): VisibleGroup[] {
   })).filter((group) => group.columns.length > 0);
 }
 
+// Map from availableFields (DB field names) to column keys used in COLUMN_GROUPS
+const FIELD_TO_COLUMN_KEY: Record<string, string> = {
+  windSpeedKmh: "windSpeed",
+  windGustKmh: "windGust",
+  windDirDeg: "windDir",
+  sigWaveHeightM: "sigWaveHeight",
+  maxWaveHeightM: "maxWaveHeight",
+  sigWavePeriodS: "sigWavePeriod",
+  peakWavePeriodS: "peakWavePeriod",
+  meanWavePeriodS: "meanWavePeriod",
+  maxWavePeriodS: "maxWavePeriod",
+  waveDirDeg: "waveDir",
+  airTempC: "airTemp",
+  seaTempC: "seaTemp",
+};
+
+function getVisibleGroupsFromAvailableFields(availableFieldsJson: string): VisibleGroup[] {
+  let availableFields: string[];
+  try {
+    availableFields = JSON.parse(availableFieldsJson);
+  } catch {
+    return [];
+  }
+
+  // Convert DB field names to column keys
+  const columnKeys = new Set(availableFields.map((f) => FIELD_TO_COLUMN_KEY[f]).filter(Boolean));
+
+  // Always include time
+  columnKeys.add("time");
+
+  return COLUMN_GROUPS.map((group) => ({
+    ...group,
+    columns: group.columns.filter((col) => columnKeys.has(col.key)),
+  })).filter((group) => group.columns.length > 0);
+}
+
 type Station = {
   stationId: string;
   stationName: string | null;
@@ -197,17 +234,63 @@ type Station = {
   stationType: "buoy" | "land";
   latitude: number | null;
   longitude: number | null;
+  availableFields: string | null;
 };
 
 type Props = {
   station: Station;
-  observations: Observation[];
+  slots: ObservationSlot[];
   preferences: UserPreferences;
   timezone: string;
 };
 
-export function ObservationsTable({ station, observations, preferences, timezone }: Props) {
-  const visibleGroups = getVisibleGroups(observations);
+export function ObservationsTable({ station, slots, preferences, timezone }: Props) {
+  // Extract observations from slots for column visibility calculation
+  const observations = slots
+    .filter((s): s is { type: "observation"; observation: Observation } => s.type === "observation")
+    .map((s) => s.observation);
+
+  // Get visible groups based on observations
+  let visibleGroups = getVisibleGroups(observations);
+
+  // If no observations (all missing slots), use availableFields from station metadata
+  if (visibleGroups.length === 0 && slots.length > 0) {
+    if (station.availableFields) {
+      // Use the station's known available fields
+      visibleGroups = getVisibleGroupsFromAvailableFields(station.availableFields);
+    } else {
+      // Fallback to defaults based on station type (if availableFields not yet detected)
+      if (station.stationType === "buoy") {
+        visibleGroups = COLUMN_GROUPS.map((group) => ({
+          ...group,
+          columns:
+            group.key === "time"
+              ? group.columns
+              : group.key === "wind"
+                ? group.columns.filter((c) => c.key === "windSpeed" || c.key === "windDir")
+                : group.key === "waves"
+                  ? group.columns.filter((c) => c.key === "sigWaveHeight" || c.key === "waveDir")
+                  : group.key === "period"
+                    ? group.columns.filter((c) => c.key === "peakWavePeriod")
+                    : group.key === "temperature"
+                      ? group.columns.filter((c) => c.key === "seaTemp")
+                      : [],
+        })).filter((group) => group.columns.length > 0);
+      } else {
+        visibleGroups = COLUMN_GROUPS.map((group) => ({
+          ...group,
+          columns:
+            group.key === "time"
+              ? group.columns
+              : group.key === "wind"
+                ? group.columns.filter((c) => c.key === "windSpeed" || c.key === "windGust")
+                : group.key === "temperature"
+                  ? group.columns.filter((c) => c.key === "airTemp")
+                  : [],
+        })).filter((group) => group.columns.length > 0);
+      }
+    }
+  }
   const rawName = station.stationName ?? station.stationId;
   const withoutBuoy = rawName
     .replace(/\bbuoy\b/gi, "")
@@ -283,47 +366,73 @@ export function ObservationsTable({ station, observations, preferences, timezone
             </TableRow>
           </TableHeader>
           <TableBody>
-            {observations.map((obs, i) => (
-              <TableRow
-                key={obs.timestamp}
-                className={
-                  i % 2 === 0
-                    ? "bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-800/40 dark:hover:bg-cyan-800/60"
-                    : ""
-                }
-              >
-                {allColumns.map((col) => {
-                  const value = col.getValue(obs, preferences);
-                  return (
-                    <TableCell
-                      key={col.key}
-                      className={`px-4 ${
-                        col.key === "time"
-                          ? "text-left font-mono text-muted-foreground"
-                          : col.isNumeric
-                            ? "text-right tabular-nums"
-                            : col.isDirection
-                              ? "text-center"
-                              : "text-left"
-                      } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
-                    >
-                      {col.key === "time" ? (
-                        formatTime(obs.timestamp, timezone)
-                      ) : col.isDirection && typeof value === "number" ? (
-                        <div className="flex flex-col items-start leading-tight">
-                          <span className="text-xs">{degToCardinal(value)}</span>
-                          <span className="text-[10px] text-muted-foreground">
-                            {Math.round(value)}°
-                          </span>
-                        </div>
-                      ) : (
-                        (value ?? "—")
-                      )}
-                    </TableCell>
-                  );
-                })}
-              </TableRow>
-            ))}
+            {slots.map((slot, i) => {
+              const isMissing = slot.type === "missing";
+              const timestamp =
+                slot.type === "observation" ? slot.observation.timestamp : slot.expectedTimestamp;
+
+              return (
+                <TableRow
+                  key={timestamp}
+                  className={`h-10 ${
+                    isMissing
+                      ? "bg-amber-50/50 dark:bg-amber-900/20"
+                      : i % 2 === 0
+                        ? "bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-800/40 dark:hover:bg-cyan-800/60"
+                        : ""
+                  }`}
+                >
+                  {allColumns.map((col) => {
+                    // For missing slots, only show the time
+                    if (isMissing) {
+                      return (
+                        <TableCell
+                          key={col.key}
+                          className={`px-4 ${
+                            col.key === "time"
+                              ? "text-left font-mono text-muted-foreground/50"
+                              : "text-center text-muted-foreground/30"
+                          } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                        >
+                          {col.key === "time" ? formatTime(timestamp, timezone) : "—"}
+                        </TableCell>
+                      );
+                    }
+
+                    // Normal observation
+                    const obs = slot.observation;
+                    const value = col.getValue(obs, preferences);
+                    return (
+                      <TableCell
+                        key={col.key}
+                        className={`px-4 ${
+                          col.key === "time"
+                            ? "text-left font-mono text-muted-foreground"
+                            : col.isNumeric
+                              ? "text-right tabular-nums"
+                              : col.isDirection
+                                ? "text-center"
+                                : "text-left"
+                        } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                      >
+                        {col.key === "time" ? (
+                          formatTime(obs.timestamp, timezone)
+                        ) : col.isDirection && typeof value === "number" ? (
+                          <div className="flex flex-col items-start leading-tight">
+                            <span className="text-xs">{degToCardinal(value)}</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {Math.round(value)}°
+                            </span>
+                          </div>
+                        ) : (
+                          (value ?? "—")
+                        )}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </CardContent>

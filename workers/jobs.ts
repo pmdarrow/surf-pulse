@@ -11,6 +11,7 @@ import { observations } from "@db/schema";
 import { scrapeObservations } from "@/jobs/scrape-observations";
 import { scrapeStations } from "@/jobs/scrape-stations";
 import { detectReportingInterval } from "@/jobs/detect-reporting-interval";
+import { detectAvailableFields } from "@/jobs/detect-available-fields";
 
 interface JobsEnv {
   DB: D1Database;
@@ -42,6 +43,12 @@ export default {
       if (path === "/api/detect-reporting-interval") {
         console.log("[jobs] Manual trigger: detect-reporting-interval");
         const result = await detectReportingInterval(db);
+        return Response.json({ success: true, ...result });
+      }
+
+      if (path === "/api/detect-available-fields") {
+        console.log("[jobs] Manual trigger: detect-available-fields");
+        const result = await detectAvailableFields(db);
         return Response.json({ success: true, ...result });
       }
 

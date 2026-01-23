@@ -37,6 +37,15 @@ export const stations = sqliteTable(
     // When the reporting interval was last detected
     reportingIntervalDetectedAt: text("reporting_interval_detected_at"),
 
+    // Available fields (detected from historical observations)
+    // JSON array of field names that this station reports, e.g., ["windSpeedKmh", "sigWaveHeightM"]
+    availableFields: text("available_fields"),
+    // When the available fields were last detected
+    availableFieldsDetectedAt: text("available_fields_detected_at"),
+
+    // Timestamp of the most recent observation (updated during scrape)
+    latestObservationAt: text("latest_observation_at"),
+
     // Timestamps
     createdAt: text("created_at")
       .notNull()

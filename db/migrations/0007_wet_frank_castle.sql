@@ -1,0 +1,1 @@
+ALTER TABLE `stations` ADD `latest_observation_at` text;

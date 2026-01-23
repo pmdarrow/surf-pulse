@@ -3,7 +3,8 @@
  */
 
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import { observations } from "@db/schema";
+import { and, eq, sql } from "drizzle-orm";
+import { observations, stations } from "@db/schema";
 import { fetchBuoyData, fetchLandStationData } from "@scrapers/environment-canada";
 import { fetchBuoyData as fetchLunaOceanData } from "@scrapers/luna-ocean";
 import { fetchBuoyData as fetchNdbcBuoyData } from "@scrapers/ndbc";
@@ -134,6 +135,22 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
     if (insertResult.length > 0) {
       console.log(`[scrape] Stored ${stationKey} observation: ${timestampIso}`);
       storedCount++;
+
+      // Update station's latestObservationAt if this observation is newer
+      await db
+        .update(stations)
+        .set({
+          latestObservationAt: timestampIso,
+          updatedAt: sql`(datetime('now'))`,
+        })
+        .where(
+          and(
+            eq(stations.source, data.source),
+            eq(stations.stationId, data.stationId),
+            // Only update if this is actually newer (or if latestObservationAt is null)
+            sql`(${stations.latestObservationAt} IS NULL OR ${stations.latestObservationAt} < ${timestampIso})`
+          )
+        );
     } else {
       // Duplicate - this observation timestamp already exists
       console.log(`[scrape] Duplicate ${stationKey} observation (already in DB): ${timestampIso}`);

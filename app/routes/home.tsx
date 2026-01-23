@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { drizzle } from "drizzle-orm/d1";
-import { and, desc, eq, gte, or } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { observations, stations, type Observation, type Station } from "@db/schema";
 import { ObservationsTable } from "@/components/ObservationsTable";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
@@ -10,6 +10,7 @@ import {
   applyTheme,
   type UserPreferences,
 } from "@/lib/preferences";
+import { mergeWithExpectedSlots, type ObservationSlot } from "@/lib/time-slots";
 import type { Route } from "./+types/home";
 
 const DESCRIPTION = "Surf conditions tracker - aggregates wave and wind data for surf decisions";
@@ -47,34 +48,23 @@ const STATION_ORDER: { source: Source; stationId: string }[] = [
 
 const stationKey = (s: { source: string; stationId: string }) => `${s.source}:${s.stationId}`;
 
+const OBSERVATIONS_PER_STATION = 12;
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const db = drizzle(context.cloudflare.env.DB);
   const preferences = parsePreferences(request.headers.get("Cookie"));
   const now = new Date();
 
-  // Build filters for both queries
+  // Build filter for stations query
   const stationFilters = STATION_ORDER.map((s) =>
     and(eq(stations.source, s.source), eq(stations.stationId, s.stationId))
   );
-  const observationFilters = STATION_ORDER.map((s) =>
-    and(eq(observations.source, s.source), eq(observations.stationId, s.stationId))
-  );
 
-  // Get observations from the last 8 hours
-  const eightHoursAgo = new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString();
-
-  // Run both queries in parallel to reduce wall time
-  const [displayStations, recentObservations] = await Promise.all([
-    db
-      .select()
-      .from(stations)
-      .where(or(...stationFilters)),
-    db
-      .select()
-      .from(observations)
-      .where(and(gte(observations.timestamp, eightHoursAgo), or(...observationFilters)))
-      .orderBy(desc(observations.timestamp)),
-  ]);
+  // Fetch stations first, then observations per station in parallel
+  const displayStations = await db
+    .select()
+    .from(stations)
+    .where(or(...stationFilters));
 
   // Create a map for quick lookup
   const stationMap = new Map<string, Station>();
@@ -82,26 +72,51 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     stationMap.set(stationKey(station), station);
   }
 
+  // Fetch last N observations per station in parallel
+  const observationResults = await Promise.all(
+    STATION_ORDER.map(async (s) => {
+      const obs = await db
+        .select()
+        .from(observations)
+        .where(and(eq(observations.source, s.source), eq(observations.stationId, s.stationId)))
+        .orderBy(desc(observations.timestamp))
+        .limit(OBSERVATIONS_PER_STATION);
+      return { key: stationKey(s), observations: obs };
+    })
+  );
+
   // Group observations by station
   const observationsByStation = new Map<string, Observation[]>();
-  for (const obs of recentObservations) {
-    const key = stationKey(obs);
-    if (!observationsByStation.has(key)) {
-      observationsByStation.set(key, []);
-    }
-    observationsByStation.get(key)!.push(obs);
+  for (const { key, observations: obs } of observationResults) {
+    observationsByStation.set(key, obs);
   }
 
-  // Build station data in the defined order
+  // Build station data in the defined order, merging with expected slots
   const stationData = STATION_ORDER.map((s) => {
     const key = stationKey(s);
+    const station = stationMap.get(key);
+    const obs = observationsByStation.get(key) ?? [];
+
+    if (!station) return null;
+
+    // Merge observations with expected time slots (limited to OBSERVATIONS_PER_STATION)
+    const slots = mergeWithExpectedSlots(
+      obs,
+      station,
+      now,
+      station.latestObservationAt,
+      OBSERVATIONS_PER_STATION
+    );
+
     return {
-      station: stationMap.get(key),
-      observations: observationsByStation.get(key) ?? [],
+      station,
+      observations: obs,
+      slots,
     };
-  }).filter((s) => s.station && s.observations.length > 0) as {
+  }).filter((s) => s !== null && s.slots.length > 0) as {
     station: Station;
     observations: Observation[];
+    slots: ObservationSlot[];
   }[];
 
   // Log what we're serving - helps debug "why wasn't X showing at time Y"
@@ -174,11 +189,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </header>
 
         <div className="-mx-4 sm:mx-0 space-y-6 sm:space-y-8">
-          {stationData.map(({ station, observations }) => (
+          {stationData.map(({ station, slots }) => (
             <ObservationsTable
               key={stationKey(station)}
               station={station}
-              observations={observations}
+              slots={slots}
               preferences={preferences}
               timezone={timezone}
             />

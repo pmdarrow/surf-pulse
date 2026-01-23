@@ -43,6 +43,20 @@
       "when": 1769135232045,
       "tag": "0005_bizarre_korvac",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1769136733874,
+      "tag": "0006_clever_spitfire",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1769136991593,
+      "tag": "0007_wet_frank_castle",
+      "breakpoints": true
     }
   ]
 }
