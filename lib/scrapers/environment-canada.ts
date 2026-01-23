@@ -191,7 +191,11 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
     const latestFile = sortedFiles.at(-1)!;
     const xmlUrl = baseUrl + latestFile;
 
-    console.log(`[EC:${stationId}] Found ${xmlFiles.length} files, latest: ${latestFile}`);
+    // Log all files for debugging missing observations - extract just the time portion
+    const fileTimes = sortedFiles.map((f) => f.match(/-(\d{4})-/)?.[1] ?? f).join(",");
+    console.log(
+      `[EC:${stationId}] Found ${xmlFiles.length} files, latest: ${latestFile}, all: [${fileTimes}]`
+    );
 
     // Fetch the XML data
     const xmlResponse = await fetch(xmlUrl);
