@@ -310,9 +310,11 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
   return (
     <Card className="py-0 gap-0 w-full sm:w-fit sm:max-w-full rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
       <CardHeader className="border-b border-border px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <CardTitle className="text-lg">{displayName}</CardTitle>
-          <Badge variant="outline">{station.stationType === "buoy" ? "Buoy" : "Land"}</Badge>
+        <div className="flex items-center gap-x-3 min-w-0">
+          <CardTitle className="text-lg truncate">{displayName}</CardTitle>
+          <Badge variant="outline" className="shrink-0">
+            {station.stationType === "buoy" ? "Buoy" : "Land"}
+          </Badge>
         </div>
         <p className="text-sm text-muted-foreground">
           {(() => {

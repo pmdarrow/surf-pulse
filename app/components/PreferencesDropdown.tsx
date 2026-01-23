@@ -9,11 +9,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import type {
-  UserPreferences,
-  WindSpeedUnit,
-  WaveHeightUnit,
-  TemperatureUnit,
+import {
+  WIND_SPEED_LABELS,
+  WAVE_HEIGHT_LABELS,
+  TEMPERATURE_LABELS,
+  type UserPreferences,
+  type WindSpeedUnit,
+  type WaveHeightUnit,
+  type TemperatureUnit,
 } from "@/lib/preferences";
 
 type Props = {
@@ -34,12 +37,22 @@ export function PreferencesDropdown({ preferences, onChange }: Props) {
     onChange({ ...preferences, temperature: value as TemperatureUnit });
   };
 
+  const unitSummary = [
+    WIND_SPEED_LABELS[preferences.windSpeed],
+    WAVE_HEIGHT_LABELS[preferences.waveHeight],
+    TEMPERATURE_LABELS[preferences.temperature],
+  ].join(" · ");
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
-          <Settings className="size-5" />
-          <span className="sr-only">Preferences</span>
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-muted-foreground hover:text-foreground text-xs gap-1.5"
+        >
+          <Settings className="size-4" />
+          {unitSummary}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
