@@ -25,7 +25,9 @@
  */
 
 import type { ObservationData, StationInfo } from "./base";
+import { fetchBuoyData as fetchNdbcBuoyData } from "./ndbc";
 import { parseFloat, parseInt, parseTimestamp } from "./parsing";
+import { kmhToKnots, mToFeet } from "@/lib/formatting";
 
 const SOURCE = "environment_canada" as const;
 
@@ -222,11 +224,49 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
     );
 
     // Warn if observation is stale (> 90 minutes old, since buoys report hourly)
+    // TODO: Remove NDBC cross-reference logging once SWOB gap issues are resolved
     if (observationAge !== null && observationAge > 90) {
       console.warn(
         `[EC:${stationId}] STALE OBSERVATION: ${observationAge} minutes old. ` +
           `File: ${latestFile}, all files: [${sortedFiles.join(", ")}]`
       );
+
+      // Cross-reference with NDBC to help diagnose if this is a SWOB API issue
+      // or if the data is truly missing from the source
+      try {
+        const ndbcObs = await fetchNdbcBuoyData(stationId);
+        if (ndbcObs === null) {
+          console.log(
+            `[EC:${stationId}] NDBC cross-check: fetch failed (station may not be mirrored)`
+          );
+        } else if (!ndbcObs.timestamp) {
+          console.log(`[EC:${stationId}] NDBC cross-check: no timestamp in response`);
+        } else {
+          const ndbcAge = Math.round((now.getTime() - ndbcObs.timestamp.getTime()) / 1000 / 60);
+          const windKts = kmhToKnots(ndbcObs.windSpeedKmh ?? null);
+          const gustKts = kmhToKnots(ndbcObs.windGustKmh ?? null);
+          const waveFt = mToFeet(ndbcObs.sigWaveHeightM ?? null);
+          const ndbcValues = [
+            windKts != null ? `wind=${windKts.toFixed(0)}kts` : null,
+            gustKts != null ? `gust=${gustKts.toFixed(0)}kts` : null,
+            waveFt != null ? `wave=${waveFt.toFixed(1)}ft` : null,
+          ]
+            .filter(Boolean)
+            .join(", ");
+
+          if (ndbcAge < observationAge) {
+            console.log(
+              `[EC:${stationId}] NDBC cross-check: NDBC has newer data (${ndbcObs.timestamp.toISOString()}, ${ndbcAge}m old, ${ndbcValues}) - SWOB API may be lagging`
+            );
+          } else {
+            console.log(
+              `[EC:${stationId}] NDBC cross-check: NDBC also stale (${ndbcObs.timestamp.toISOString()}, ${ndbcAge}m old, ${ndbcValues}) - data missing from source`
+            );
+          }
+        }
+      } catch (e) {
+        console.log(`[EC:${stationId}] NDBC cross-check failed:`, e);
+      }
     }
 
     return {
