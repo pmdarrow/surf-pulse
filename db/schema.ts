@@ -25,6 +25,18 @@ export const stations = sqliteTable(
     // Status
     isActive: integer("is_active", { mode: "boolean" }),
 
+    // Reporting interval (detected from historical observations)
+    // JSON array of typical minutes past the hour, e.g., "[5]" for :05 hourly, "[24,54]" for twice hourly
+    // Null if the station has a drifting schedule (reports at varying minutes).
+    // Note: Drifting schedules typically indicate a struggling/failing station (power issues,
+    // frequent resets, poor connectivity) rather than intentional design.
+    reportingMinutes: text("reporting_minutes"),
+    // Interval between observations in minutes (e.g., 60 for hourly, 30 for twice hourly)
+    // Populated for all stations, useful for drifting stations where reportingMinutes is null
+    reportingIntervalMinutes: integer("reporting_interval_minutes"),
+    // When the reporting interval was last detected
+    reportingIntervalDetectedAt: text("reporting_interval_detected_at"),
+
     // Timestamps
     createdAt: text("created_at")
       .notNull()

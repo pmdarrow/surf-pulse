@@ -29,6 +29,20 @@
       "when": 1767323543666,
       "tag": "0003_cynical_mysterio",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1769135178674,
+      "tag": "0004_thick_centennial",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1769135232045,
+      "tag": "0005_bizarre_korvac",
+      "breakpoints": true
     }
   ]
 }

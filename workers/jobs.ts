@@ -10,6 +10,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { observations } from "@db/schema";
 import { scrapeObservations } from "@/jobs/scrape-observations";
 import { scrapeStations } from "@/jobs/scrape-stations";
+import { detectReportingInterval } from "@/jobs/detect-reporting-interval";
 
 interface JobsEnv {
   DB: D1Database;
@@ -35,6 +36,12 @@ export default {
       if (path === "/api/scrape-stations") {
         console.log("[jobs] Manual trigger: scrape-stations");
         const result = await scrapeStations(db);
+        return Response.json({ success: true, ...result });
+      }
+
+      if (path === "/api/detect-reporting-interval") {
+        console.log("[jobs] Manual trigger: detect-reporting-interval");
+        const result = await detectReportingInterval(db);
         return Response.json({ success: true, ...result });
       }
 

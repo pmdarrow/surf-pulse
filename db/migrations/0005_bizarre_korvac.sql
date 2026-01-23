@@ -1,0 +1,1 @@
+ALTER TABLE `stations` ADD `reporting_interval_minutes` integer;
