@@ -113,3 +113,16 @@ export function formatSource(source: string): string {
   };
   return sourceNames[source] ?? source.replace(/_/g, " ");
 }
+
+export function getStationUrl(source: string, stationId: string): string | null {
+  switch (source) {
+    case "environment_canada":
+      return `https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=${stationId}`;
+    case "smart_atlantic":
+      return `https://www.smartatlantic.ca/station.php?id=${stationId}`;
+    case "ndbc":
+      return `https://www.ndbc.noaa.gov/station_page.php?station=${stationId}`;
+    default:
+      return null;
+  }
+}

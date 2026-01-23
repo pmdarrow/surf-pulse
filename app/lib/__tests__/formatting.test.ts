@@ -12,6 +12,7 @@ import {
   formatDegrees,
   toTitleCase,
   formatSource,
+  getStationUrl,
 } from "../formatting";
 
 describe("kmhToKnots", () => {
@@ -211,5 +212,30 @@ describe("formatSource", () => {
 
   it("falls back to replacing underscores for unknown sources", () => {
     expect(formatSource("some_other_source")).toBe("some other source");
+  });
+});
+
+describe("getStationUrl", () => {
+  it("returns Environment Canada URL", () => {
+    expect(getStationUrl("environment_canada", "44258")).toBe(
+      "https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=44258"
+    );
+  });
+
+  it("returns Smart Atlantic URL", () => {
+    expect(getStationUrl("smart_atlantic", "halifax")).toBe(
+      "https://www.smartatlantic.ca/station.php?id=halifax"
+    );
+  });
+
+  it("returns NDBC URL", () => {
+    expect(getStationUrl("ndbc", "44011")).toBe(
+      "https://www.ndbc.noaa.gov/station_page.php?station=44011"
+    );
+  });
+
+  it("returns null for unknown sources", () => {
+    expect(getStationUrl("luna_ocean", "test")).toBeNull();
+    expect(getStationUrl("unknown", "test")).toBeNull();
   });
 });

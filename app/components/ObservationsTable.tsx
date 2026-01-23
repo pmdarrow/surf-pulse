@@ -8,6 +8,7 @@ import {
   degToCardinal,
   formatSource,
   toTitleCase,
+  getStationUrl,
 } from "@/lib/formatting";
 import {
   WIND_SPEED_LABELS,
@@ -314,7 +315,17 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
           <Badge variant="outline">{station.stationType === "buoy" ? "Buoy" : "Land"}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">
-          {station.stationId} · {formatSource(station.source)}
+          {(() => {
+            const url = getStationUrl(station.source, station.stationId);
+            return url ? (
+              <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                {station.stationId}
+              </a>
+            ) : (
+              station.stationId
+            );
+          })()}{" "}
+          · {formatSource(station.source)}
         </p>
       </CardHeader>
 
