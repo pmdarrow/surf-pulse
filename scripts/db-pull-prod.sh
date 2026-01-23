@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# Warm up wrangler auth - this triggers token refresh if needed
+npx wrangler whoami > /dev/null 2>&1 || true
+
 echo "📥 Exporting data from production..."
 npx wrangler d1 export surf-pulse-db --remote --no-schema --output=.wrangler/prod-data.sql
 
