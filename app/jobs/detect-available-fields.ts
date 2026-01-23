@@ -9,6 +9,7 @@
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { sql, eq, and } from "drizzle-orm";
 import { stations, observations, type Observation } from "@db/schema";
+import { getStationsWithObservations } from "./utils";
 
 export interface DetectAvailableFieldsResult {
   analyzed: number;
@@ -93,16 +94,18 @@ export async function detectAvailableFields(
   const startTime = new Date();
   console.log(`[detect-available-fields] Starting at ${startTime.toISOString()}`);
 
-  // Get all stations
-  const allStations = await db.select().from(stations);
-  console.log(`[detect-available-fields] Found ${allStations.length} stations to analyze`);
+  // Only process stations that have observations (much faster than iterating all 1000+ stations)
+  const stationsToProcess = await getStationsWithObservations(db);
+  console.log(
+    `[detect-available-fields] Found ${stationsToProcess.length} stations with observations to analyze`
+  );
 
   const results: StationFieldsResult[] = [];
   let updated = 0;
   let skipped = 0;
 
-  // Process each station
-  for (const station of allStations) {
+  // Process each station that has observations
+  for (const station of stationsToProcess) {
     // Get observations for this station (use a reasonable limit)
     const stationObs = await db
       .select()
@@ -162,7 +165,7 @@ export async function detectAvailableFields(
   );
 
   return {
-    analyzed: allStations.length,
+    analyzed: stationsToProcess.length,
     updated,
     skipped,
     details: results,

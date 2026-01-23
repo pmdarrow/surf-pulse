@@ -12,6 +12,7 @@
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { sql, desc, eq, and, gte } from "drizzle-orm";
 import { stations, observations } from "@db/schema";
+import { getStationsWithObservations } from "./utils";
 
 export interface DetectReportingIntervalResult {
   analyzed: number;
@@ -150,16 +151,18 @@ export async function detectReportingInterval(
   const cutoffTime = new Date(startTime.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
   const cutoffIso = cutoffTime.toISOString();
 
-  // Get all stations
-  const allStations = await db.select().from(stations);
-  console.log(`[detect-reporting-interval] Found ${allStations.length} stations to analyze`);
+  // Only process stations that have observations (much faster than iterating all 1000+ stations)
+  const stationsToProcess = await getStationsWithObservations(db);
+  console.log(
+    `[detect-reporting-interval] Found ${stationsToProcess.length} stations with observations to analyze`
+  );
 
   const results: StationIntervalResult[] = [];
   let updated = 0;
   let skipped = 0;
 
-  // Process each station
-  for (const station of allStations) {
+  // Process each station that has observations
+  for (const station of stationsToProcess) {
     // Get recent observations for this station
     const recentObs = await db
       .select({ timestamp: observations.timestamp })
@@ -234,7 +237,7 @@ export async function detectReportingInterval(
   );
 
   return {
-    analyzed: allStations.length,
+    analyzed: stationsToProcess.length,
     updated,
     skipped,
     details: results,
