@@ -2,9 +2,11 @@
  * LunaOcean Wave Buoy Data Scraper.
  *
  * Fetches real-time wave and weather observations from LunaOcean's Spotter buoys.
+ * LunaOcean uses Sofar Ocean Spotter buoys as the underlying hardware/platform.
  *
  * Documentation:
  * - Website: https://lunaocean.app/
+ * - Sofar Spotter Docs: https://docs.sofarocean.com/spotter-and-smart-mooring
  *
  * Available Buoys (spotterBuoy type):
  * - SPOT-1285: Cross Island Buoy (Luna Sea Solutions)
@@ -12,6 +14,14 @@
  *
  * Reporting Intervals:
  * - Wine Harbour buoy: every 30 minutes (at :11 and :41)
+ *
+ * Rate Limiting / Terms of Use:
+ * - LunaOcean Terms: Not publicly documented. This is a regional/community API.
+ * - Sofar Terms: https://www.sofarocean.com/legal/terms-of-use
+ * - No explicit rate limits published for the LunaOcean API.
+ * - The underlying Sofar API uses token-based authentication for official access.
+ * - Be respectful of the community-provided data; avoid excessive polling.
+ * - Buoys report every 30 minutes, so polling more frequently is unnecessary.
  */
 
 import type { ObservationData, StationInfo } from "./base";

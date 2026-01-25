@@ -17,6 +17,15 @@
  *
  * Reporting Intervals:
  * - Herring Cove buoy: every 30 minutes (at :23 and :53)
+ *
+ * Rate Limiting / Terms of Use:
+ * - Terms: https://www.smartatlantic.ca/terms.html
+ * - No explicit rate limit published. Rate limiting is typically handled at the
+ *   web server level for ERDDAP instances.
+ * - Data is open under Creative Commons Attribution 4.0 International (CC BY 4.0).
+ * - Attribution to the data provider is required.
+ * - Individual dataset usage restrictions may be specified in each dataset's
+ *   `license` metadata field.
  */
 
 import { magvar } from "magvar";

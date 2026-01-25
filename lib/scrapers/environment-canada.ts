@@ -22,6 +22,16 @@
  * Reporting Intervals:
  * - Halifax Harbour buoy: hourly at :05
  * - Osborne Head station: every 30 minutes (at :00 and :30)
+ *
+ * Rate Limiting / Terms of Use:
+ * - Policy: https://eccc-msc.github.io/open-data/usage-policy/readme_en/
+ * - Threshold: 86,400 requests/day (~1 request/second). Contact ECCC if usage exceeds this.
+ * - For systematic real-time data retrieval, use AMQPS push notifications instead of polling.
+ * - Do not request directory listings to check for new data; use AMQPS notifications.
+ * - wget/curl are for ad hoc retrieval only; systematic retrieval must use AMQPS.
+ * - Add a meaningful HTTP User-Agent header and avoid 'no-cache' headers.
+ * - ECCC reserves the right to block users who saturate services.
+ * - License: Open Government Licence - Canada.
  */
 
 import type { ObservationData, StationInfo } from "./base";

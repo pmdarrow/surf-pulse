@@ -19,6 +19,15 @@
  * - Second line: units
  * - Missing values denoted by "MM"
  * - Time is in UTC
+ *
+ * Rate Limiting / Terms of Use:
+ * - Policy: https://www.ndbc.noaa.gov/faq/rt_data_access.shtml
+ * - No explicit rate limit published, but NDBC asks to "limit retrievals to a minimal level."
+ * - Most stations report hourly; data is typically available ~25 min after the hour.
+ * - Use HTTPS (preferred protocol). FTP access may be discontinued.
+ * - Avoid screen scraping or accessing undocumented URLs.
+ * - Contact webmaster.ndbc@noaa.gov for questions about data access methods.
+ * - Data is public domain (US Government work).
  */
 
 import type { ObservationData, StationInfo } from "./base";
