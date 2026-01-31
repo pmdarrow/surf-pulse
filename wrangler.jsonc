@@ -24,6 +24,8 @@
     },
   },
 
+  // Custom domain: surfpulse.app (configured in Cloudflare dashboard)
+
   // Empty triggers to clear any stale cron jobs from Cloudflare
   // Can be removed after deploying once
   "triggers": {
