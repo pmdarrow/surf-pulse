@@ -34,6 +34,7 @@ const STATION_ORDER: { source: Source; stationId: string }[] = [
   { source: "environment_canada", stationId: "44258" }, // Halifax Harbour
   { source: "smart_atlantic", stationId: "SMA_halifax" }, // Herring Cove
   { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
+  { source: "luna_ocean", stationId: "SPOT-1285" }, // Cross Island
   { source: "environment_canada", stationId: "CAOS" }, // Osborne Head
   { source: "ndbc", stationId: "44011" }, // Georges Bank
   { source: "environment_canada", stationId: "44150" },
@@ -89,10 +90,24 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // Build station data in the defined order, merging with expected slots
   const stationData = STATION_ORDER.map((s) => {
     const key = stationKey(s);
-    const station = stationMap.get(key);
+    const station: Station = stationMap.get(key) ?? {
+      stationId: s.stationId,
+      source: s.source,
+      stationName: null,
+      stationType: "buoy",
+      latitude: null,
+      longitude: null,
+      isActive: null,
+      reportingMinutes: null,
+      reportingIntervalMinutes: null,
+      reportingIntervalDetectedAt: null,
+      availableFields: null,
+      availableFieldsDetectedAt: null,
+      latestObservationAt: null,
+      createdAt: "",
+      updatedAt: "",
+    };
     const obs = observationsByStation.get(key) ?? [];
-
-    if (!station) return null;
 
     // Merge observations with expected time slots (limited to OBSERVATIONS_PER_STATION)
     const slots = mergeWithExpectedSlots(
@@ -108,7 +123,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       observations: obs,
       slots,
     };
-  }).filter((s) => s !== null && s.slots.length > 0) as {
+  }) as {
     station: Station;
     observations: Observation[];
     slots: ObservationSlot[];

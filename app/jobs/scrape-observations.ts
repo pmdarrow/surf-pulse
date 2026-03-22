@@ -43,6 +43,7 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
     { name: "environment_canada:AOS", fetch: () => fetchLandStationData("AOS") },
     { name: "smart_atlantic:SMA_halifax", fetch: () => fetchStationData("SMA_halifax") },
     { name: "luna_ocean:SPOT-31011C", fetch: () => fetchLunaOceanData("SPOT-31011C") },
+    { name: "luna_ocean:SPOT-1285", fetch: () => fetchLunaOceanData("SPOT-1285") },
     { name: "environment_canada:44150", fetch: () => fetchBuoyData("44150") },
     { name: "environment_canada:44137", fetch: () => fetchBuoyData("44137") },
     { name: "environment_canada:44139", fetch: () => fetchBuoyData("44139") },

@@ -254,8 +254,8 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
   // Get visible groups based on observations
   let visibleGroups = getVisibleGroups(observations);
 
-  // If no observations (all missing slots), use availableFields from station metadata
-  if (visibleGroups.length === 0 && slots.length > 0) {
+  // If no observations, use availableFields from station metadata
+  if (visibleGroups.length === 0 && (slots.length > 0 || observations.length === 0)) {
     if (station.availableFields) {
       // Use the station's known available fields
       visibleGroups = getVisibleGroupsFromAvailableFields(station.availableFields);
@@ -332,118 +332,128 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
       </CardHeader>
 
       <CardContent className="p-0 overflow-x-auto">
-        <Table>
-          <TableHeader>
-            {/* Super headers row */}
-            <TableRow className="hover:bg-transparent border-b-0">
-              {visibleGroups.map((group, groupIdx) => (
-                <TableHead
-                  key={group.key}
-                  colSpan={group.columns.length}
-                  className={`text-muted-foreground px-4 text-center font-medium border-b-0 pb-0 ${
-                    groupIdx > 0 ? "border-l border-border" : ""
-                  }`}
-                >
-                  {group.label(preferences)}
-                </TableHead>
-              ))}
-            </TableRow>
-            {/* Sub headers row */}
-            <TableRow className="hover:bg-transparent">
-              {visibleGroups.map((group, groupIdx) =>
-                group.columns.map((col, colIdx) => {
-                  const unit = typeof col.unit === "function" ? col.unit(preferences) : col.unit;
-                  const alignClass =
-                    col.key === "time"
-                      ? "items-start"
-                      : col.isNumeric
-                        ? "items-end"
-                        : "items-start";
-                  return (
-                    <TableHead
-                      key={col.key}
-                      className={`text-muted-foreground/70 text-xs px-4 pt-0 ${
-                        groupIdx > 0 && colIdx === 0 ? "border-l border-border" : ""
-                      }`}
-                    >
-                      <div className={`flex flex-col ${alignClass}`}>
-                        <span>{col.subLabel}</span>
-                        {unit && (
-                          <span className="text-[10px] text-muted-foreground/50">({unit})</span>
-                        )}
-                      </div>
-                    </TableHead>
-                  );
-                })
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {slots.map((slot, i) => {
-              const isMissing = slot.type === "missing";
-              const timestamp =
-                slot.type === "observation" ? slot.observation.timestamp : slot.expectedTimestamp;
+        {slots.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-muted-foreground">
+            No observations available — station may be offline.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              {/* Super headers row */}
+              <TableRow className="hover:bg-transparent border-b-0">
+                {visibleGroups.map((group, groupIdx) => (
+                  <TableHead
+                    key={group.key}
+                    colSpan={group.columns.length}
+                    className={`text-muted-foreground px-4 text-center font-medium border-b-0 pb-0 ${
+                      groupIdx > 0 ? "border-l border-border" : ""
+                    }`}
+                  >
+                    {group.label(preferences)}
+                  </TableHead>
+                ))}
+              </TableRow>
+              {/* Sub headers row */}
+              <TableRow className="hover:bg-transparent">
+                {visibleGroups.map((group, groupIdx) =>
+                  group.columns.map((col, colIdx) => {
+                    const unit = typeof col.unit === "function" ? col.unit(preferences) : col.unit;
+                    const alignClass =
+                      col.key === "time"
+                        ? "items-start"
+                        : col.isNumeric
+                          ? "items-end"
+                          : "items-start";
+                    return (
+                      <TableHead
+                        key={col.key}
+                        className={`text-muted-foreground/70 text-xs px-4 pt-0 ${
+                          groupIdx > 0 && colIdx === 0 ? "border-l border-border" : ""
+                        }`}
+                      >
+                        <div className={`flex flex-col ${alignClass}`}>
+                          <span>{col.subLabel}</span>
+                          {unit && (
+                            <span className="text-[10px] text-muted-foreground/50">({unit})</span>
+                          )}
+                        </div>
+                      </TableHead>
+                    );
+                  })
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {slots.map((slot, i) => {
+                const isMissing = slot.type === "missing";
+                const timestamp =
+                  slot.type === "observation" ? slot.observation.timestamp : slot.expectedTimestamp;
 
-              return (
-                <TableRow
-                  key={timestamp}
-                  className={`h-10 ${
-                    isMissing ? "bg-amber-50/50" : i % 2 === 0 ? "bg-cyan-50 hover:bg-cyan-100" : ""
-                  }`}
-                >
-                  {allColumns.map((col) => {
-                    // For missing slots, only show the time
-                    if (isMissing) {
+                return (
+                  <TableRow
+                    key={timestamp}
+                    className={`h-10 ${
+                      isMissing
+                        ? "bg-amber-50/50"
+                        : i % 2 === 0
+                          ? "bg-cyan-50 hover:bg-cyan-100"
+                          : ""
+                    }`}
+                  >
+                    {allColumns.map((col) => {
+                      // For missing slots, only show the time
+                      if (isMissing) {
+                        return (
+                          <TableCell
+                            key={col.key}
+                            className={`px-4 ${
+                              col.key === "time"
+                                ? "text-left font-mono text-muted-foreground/50"
+                                : "text-center text-muted-foreground/30"
+                            } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                          >
+                            {col.key === "time" ? formatTime(timestamp, timezone) : "—"}
+                          </TableCell>
+                        );
+                      }
+
+                      // Normal observation
+                      const obs = slot.observation;
+                      const value = col.getValue(obs, preferences);
                       return (
                         <TableCell
                           key={col.key}
                           className={`px-4 ${
                             col.key === "time"
-                              ? "text-left font-mono text-muted-foreground/50"
-                              : "text-center text-muted-foreground/30"
-                          } ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
+                              ? "text-left font-mono text-muted-foreground"
+                              : col.isNumeric
+                                ? "text-right tabular-nums"
+                                : col.isDirection
+                                  ? "text-center"
+                                  : "text-left"
+                          } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
                         >
-                          {col.key === "time" ? formatTime(timestamp, timezone) : "—"}
+                          {col.key === "time" ? (
+                            formatTime(obs.timestamp, timezone)
+                          ) : col.isDirection && typeof value === "number" ? (
+                            <div className="flex flex-col items-start leading-tight">
+                              <span className="text-xs">{degToCardinal(value)}</span>
+                              <span className="text-[10px] text-muted-foreground">
+                                {Math.round(value)}°
+                              </span>
+                            </div>
+                          ) : (
+                            (value ?? "—")
+                          )}
                         </TableCell>
                       );
-                    }
-
-                    // Normal observation
-                    const obs = slot.observation;
-                    const value = col.getValue(obs, preferences);
-                    return (
-                      <TableCell
-                        key={col.key}
-                        className={`px-4 ${
-                          col.key === "time"
-                            ? "text-left font-mono text-muted-foreground"
-                            : col.isNumeric
-                              ? "text-right tabular-nums"
-                              : col.isDirection
-                                ? "text-center"
-                                : "text-left"
-                        } ${boldColumnKeys.has(col.key) ? "font-semibold" : ""} ${groupStartKeys.has(col.key) ? "border-l border-border" : ""}`}
-                      >
-                        {col.key === "time" ? (
-                          formatTime(obs.timestamp, timezone)
-                        ) : col.isDirection && typeof value === "number" ? (
-                          <div className="flex flex-col items-start leading-tight">
-                            <span className="text-xs">{degToCardinal(value)}</span>
-                            <span className="text-[10px] text-muted-foreground">
-                              {Math.round(value)}°
-                            </span>
-                          </div>
-                        ) : (
-                          (value ?? "—")
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                    })}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   );

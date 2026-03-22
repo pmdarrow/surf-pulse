@@ -116,8 +116,14 @@ export function formatSource(source: string): string {
 
 export function getStationUrl(source: string, stationId: string): string | null {
   switch (source) {
-    case "environment_canada":
+    case "environment_canada": {
+      const isLand = !/^\d+$/.test(stationId);
+      if (isLand) {
+        const code = stationId.replace(/^C/i, "").toLowerCase();
+        return `https://weather.gc.ca/past_conditions/index_e.html?station=${code}`;
+      }
       return `https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=${stationId}`;
+    }
     case "smart_atlantic":
       return `https://www.smartatlantic.ca/station.php?id=${stationId}`;
     case "ndbc":

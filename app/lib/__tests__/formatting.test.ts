@@ -216,9 +216,15 @@ describe("formatSource", () => {
 });
 
 describe("getStationUrl", () => {
-  it("returns Environment Canada URL", () => {
+  it("returns Environment Canada buoy URL", () => {
     expect(getStationUrl("environment_canada", "44258")).toBe(
       "https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=44258"
+    );
+  });
+
+  it("returns Environment Canada land station URL", () => {
+    expect(getStationUrl("environment_canada", "CAOS")).toBe(
+      "https://weather.gc.ca/past_conditions/index_e.html?station=aos"
     );
   });
 
