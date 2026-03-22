@@ -6,5 +6,6 @@ export default defineConfig({
   test: {
     globals: true,
     setupFiles: ["./lib/scrapers/__tests__/setup.ts"],
+    onConsoleLog: () => false,
   },
 });
