@@ -396,7 +396,7 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
                       isMissing
                         ? "bg-amber-50/50"
                         : i % 2 === 0
-                          ? "bg-cyan-50 hover:bg-cyan-100"
+                          ? "bg-accent/50 hover:bg-accent/70"
                           : ""
                     }`}
                   >
