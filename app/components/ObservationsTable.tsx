@@ -371,7 +371,7 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
                     <TableRow
                       className={`h-10 ${
                         isMissing
-                          ? "bg-amber-50/50 dark:bg-amber-950/20"
+                          ? "bg-amber-50/50"
                           : currentRowIndex % 2 === 0
                             ? "bg-accent/50 hover:bg-accent/70"
                             : ""
