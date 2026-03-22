@@ -36,6 +36,8 @@ const STATION_ORDER: { source: Source; stationId: string }[] = [
   { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
   { source: "luna_ocean", stationId: "SPOT-1285" }, // Cross Island
   { source: "environment_canada", stationId: "CAOS" }, // Osborne Head
+  { source: "environment_canada", stationId: "CXLB" }, // Lunenburg
+  { source: "environment_canada", stationId: "CWWE" }, // Western Head
   { source: "ndbc", stationId: "44011" }, // Georges Bank
   { source: "environment_canada", stationId: "44150" },
   { source: "environment_canada", stationId: "44137" },
