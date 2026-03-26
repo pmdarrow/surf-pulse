@@ -281,11 +281,12 @@ async function demoObservations(): Promise<void> {
     console.log("\nFailed to fetch Osborne Head station data");
   }
 
-  // Example 3: SmartAtlantic Halifax
+  // Example 3: SmartAtlantic Halifax (returns multiple observations, show the latest)
   const saHalifax = saStations.find((s) => s.stationId === "SMA_halifax");
-  const smart = await fetchStationData("SMA_halifax");
-  if (smart) {
-    printObservation(smart, saHalifax);
+  const smartObs = await fetchStationData("SMA_halifax");
+  if (smartObs && smartObs.length > 0) {
+    console.log(`\nSmartAtlantic returned ${smartObs.length} recent observations, showing latest:`);
+    printObservation(smartObs[smartObs.length - 1], saHalifax);
   } else {
     console.log("\nFailed to fetch SmartAtlantic Halifax data");
   }

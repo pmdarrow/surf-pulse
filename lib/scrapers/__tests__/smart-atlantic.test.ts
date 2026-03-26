@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./setup";
 import { fetchStationData, listStations } from "../smart-atlantic";
+import { hasAnyData } from "@/jobs/scrape-observations";
 
 // Import fixtures using Vite's ?raw suffix
 import halifaxJsonRaw from "./fixtures/smart_atlantic_halifax.json?raw";
@@ -15,6 +16,76 @@ import infoJsonRaw from "./fixtures/smart_atlantic_info.json?raw";
 const halifaxJson = JSON.parse(halifaxJsonRaw) as object;
 const emptyJson = JSON.parse(emptyJsonRaw) as object;
 const infoJson = JSON.parse(infoJsonRaw) as object;
+
+/** Column names shared by the halifax fixture, used to build multi-row responses. */
+const COLUMN_NAMES = [
+  "station_name",
+  "time",
+  "longitude",
+  "latitude",
+  "wind_spd_avg",
+  "wind_spd_max",
+  "wind_dir_avg",
+  "air_temp_avg",
+  "air_pressure_avg",
+  "surface_temp_avg",
+  "wave_ht_max",
+  "wave_ht_sig",
+  "wave_dir_avg",
+  "wave_spread_avg",
+  "wave_period_max",
+  "curr_spd_avg",
+  "curr_dir_avg",
+  "wind_chill",
+];
+
+/** A normal row with valid data (matches the halifax fixture). */
+const GOOD_ROW = [
+  "smb_halifax",
+  "2025-12-23T23:53:01Z",
+  -63.544,
+  44.556,
+  8.5,
+  12.3,
+  315,
+  2.1,
+  1015.2,
+  6.8,
+  1.8,
+  1.2,
+  135,
+  45,
+  8.5,
+  250,
+  180,
+  -2.5,
+];
+
+/** A row with a valid timestamp but all measurement fields null (the 7:53 scenario). */
+const ALL_NULL_ROW = [
+  "smb_halifax",
+  "2025-12-23T23:23:11Z",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+];
+
+function buildResponse(rows: unknown[][]) {
+  return { table: { columnNames: COLUMN_NAMES, rows } };
+}
 
 // Fixture for allDatasets with extended metadata
 const datasetsWithMetadataJson = {
@@ -47,29 +118,31 @@ describe("fetchStationData", () => {
     const result = await fetchStationData("SMA_halifax");
 
     expect(result).not.toBeNull();
-    expect(result!.stationId).toBe("SMA_halifax");
-    expect(result!.source).toBe("smart_atlantic");
-    expect(result!.timestamp).toEqual(new Date("2025-12-23T23:53:01Z"));
+    expect(result).toHaveLength(1);
+    const obs = result![0];
+    expect(obs.stationId).toBe("SMA_halifax");
+    expect(obs.source).toBe("smart_atlantic");
+    expect(obs.timestamp).toEqual(new Date("2025-12-23T23:53:01Z"));
     // Wind speed converted from m/s to km/h (8.5 * 3.6 = 30.6)
-    expect(result!.windSpeedKmh).toBe(30.6);
+    expect(obs.windSpeedKmh).toBe(30.6);
     // Wind gust converted from m/s to km/h (12.3 * 3.6 = 44.28)
-    expect(result!.windGustKmh).toBe(44.28);
+    expect(obs.windGustKmh).toBe(44.28);
     // Wind direction is magnetic converted to true (315 - ~17 declination)
-    expect(result!.windDirDeg).toBe(298);
-    expect(result!.airTempC).toBe(2.1);
-    expect(result!.pressureHpa).toBe(1015.2);
-    expect(result!.seaTempC).toBe(6.8);
-    expect(result!.sigWaveHeightM).toBe(1.2);
-    expect(result!.maxWaveHeightM).toBe(1.8);
-    expect(result!.maxWavePeriodS).toBe(8.5);
+    expect(obs.windDirDeg).toBe(298);
+    expect(obs.airTempC).toBe(2.1);
+    expect(obs.pressureHpa).toBe(1015.2);
+    expect(obs.seaTempC).toBe(6.8);
+    expect(obs.sigWaveHeightM).toBe(1.2);
+    expect(obs.maxWaveHeightM).toBe(1.8);
+    expect(obs.maxWavePeriodS).toBe(8.5);
     // Wave direction is magnetic converted to true (135 - ~17 declination)
-    expect(result!.waveDirDeg).toBe(118);
-    expect(result!.waveSpreadDeg).toBe(45);
+    expect(obs.waveDirDeg).toBe(118);
+    expect(obs.waveSpreadDeg).toBe(45);
     // Current speed converted from mm/s to m/s (250 / 1000 = 0.25)
-    expect(result!.currentSpeedMs).toBe(0.25);
+    expect(obs.currentSpeedMs).toBe(0.25);
     // Current direction is magnetic converted to true (180 - ~17 declination)
-    expect(result!.currentDirDeg).toBe(163);
-    expect(result!.windChillC).toBe(-2.5);
+    expect(obs.currentDirDeg).toBe(163);
+    expect(obs.windChillC).toBe(-2.5);
   });
 
   it("adds SMA_ prefix if missing", async () => {
@@ -85,7 +158,7 @@ describe("fetchStationData", () => {
     const result = await fetchStationData("halifax");
 
     expect(result).not.toBeNull();
-    expect(result!.stationId).toBe("SMA_halifax");
+    expect(result![0].stationId).toBe("SMA_halifax");
     expect(capturedUrl).toContain("SMA_halifax");
   });
 
@@ -98,7 +171,7 @@ describe("fetchStationData", () => {
     const result = await fetchStationData("SMA_halifax");
 
     expect(result).not.toBeNull();
-    expect(result!.stationId).toBe("SMA_halifax");
+    expect(result![0].stationId).toBe("SMA_halifax");
   });
 
   it("returns null when no data", async () => {
@@ -131,6 +204,135 @@ describe("fetchStationData", () => {
     const result = await fetchStationData("SMA_halifax");
 
     expect(result).toBeNull();
+  });
+
+  it("returns multiple observations from a multi-row response", async () => {
+    const secondRow = [...GOOD_ROW];
+    secondRow[1] = "2025-12-23T23:23:01Z";
+    secondRow[4] = 6.2; // different wind speed
+
+    server.use(
+      http.get("*/erddap/info/SMA_halifax/index.json", () => HttpResponse.json(infoJson)),
+      http.get("*/erddap/tabledap/SMA_halifax.json*", () =>
+        HttpResponse.json(buildResponse([secondRow, GOOD_ROW]))
+      )
+    );
+
+    const result = await fetchStationData("SMA_halifax");
+
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(2);
+    expect(result![0].timestamp).toEqual(new Date("2025-12-23T23:23:01Z"));
+    expect(result![0].windSpeedKmh).toBe(22.32); // 6.2 * 3.6
+    expect(result![1].timestamp).toEqual(new Date("2025-12-23T23:53:01Z"));
+    expect(result![1].windSpeedKmh).toBe(30.6); // 8.5 * 3.6
+  });
+
+  it("returns observation with all-null data fields when buoy sends empty readings", async () => {
+    server.use(
+      http.get("*/erddap/info/SMA_halifax/index.json", () => HttpResponse.json(infoJson)),
+      http.get("*/erddap/tabledap/SMA_halifax.json*", () =>
+        HttpResponse.json(buildResponse([ALL_NULL_ROW]))
+      )
+    );
+
+    const result = await fetchStationData("SMA_halifax");
+
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(1);
+    const obs = result![0];
+    expect(obs.stationId).toBe("SMA_halifax");
+    expect(obs.timestamp).toEqual(new Date("2025-12-23T23:23:11Z"));
+    // All measurement fields should be undefined
+    expect(obs.windSpeedKmh).toBeUndefined();
+    expect(obs.windGustKmh).toBeUndefined();
+    expect(obs.windDirDeg).toBeUndefined();
+    expect(obs.sigWaveHeightM).toBeUndefined();
+    expect(obs.seaTempC).toBeUndefined();
+    expect(obs.airTempC).toBeUndefined();
+    expect(obs.pressureHpa).toBeUndefined();
+  });
+
+  it("returns mix of good and all-null observations in multi-row response", async () => {
+    server.use(
+      http.get("*/erddap/info/SMA_halifax/index.json", () => HttpResponse.json(infoJson)),
+      http.get("*/erddap/tabledap/SMA_halifax.json*", () =>
+        HttpResponse.json(buildResponse([ALL_NULL_ROW, GOOD_ROW]))
+      )
+    );
+
+    const result = await fetchStationData("SMA_halifax");
+
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(2);
+
+    // First observation: timestamp-only, no data
+    expect(result![0].timestamp).toEqual(new Date("2025-12-23T23:23:11Z"));
+    expect(result![0].windSpeedKmh).toBeUndefined();
+    expect(result![0].sigWaveHeightM).toBeUndefined();
+
+    // Second observation: full data
+    expect(result![1].timestamp).toEqual(new Date("2025-12-23T23:53:01Z"));
+    expect(result![1].windSpeedKmh).toBe(30.6);
+    expect(result![1].sigWaveHeightM).toBe(1.2);
+  });
+});
+
+describe("hasAnyData", () => {
+  it("returns true when observation has at least one data field", () => {
+    expect(
+      hasAnyData({
+        stationId: "SMA_halifax",
+        source: "smart_atlantic",
+        timestamp: new Date(),
+        sigWaveHeightM: 1.2,
+      })
+    ).toBe(true);
+  });
+
+  it("returns false when all data fields are undefined", () => {
+    expect(
+      hasAnyData({
+        stationId: "SMA_halifax",
+        source: "smart_atlantic",
+        timestamp: new Date(),
+      })
+    ).toBe(false);
+  });
+
+  it("returns false when all data fields are explicitly undefined", () => {
+    expect(
+      hasAnyData({
+        stationId: "SMA_halifax",
+        source: "smart_atlantic",
+        timestamp: new Date(),
+        windSpeedKmh: undefined,
+        sigWaveHeightM: undefined,
+        seaTempC: undefined,
+      })
+    ).toBe(false);
+  });
+
+  it("returns true when only wind data is present", () => {
+    expect(
+      hasAnyData({
+        stationId: "SMA_halifax",
+        source: "smart_atlantic",
+        timestamp: new Date(),
+        windSpeedKmh: 15.0,
+      })
+    ).toBe(true);
+  });
+
+  it("returns true when a value is zero (not null)", () => {
+    expect(
+      hasAnyData({
+        stationId: "SMA_halifax",
+        source: "smart_atlantic",
+        timestamp: new Date(),
+        sigWaveHeightM: 0,
+      })
+    ).toBe(true);
   });
 });
 

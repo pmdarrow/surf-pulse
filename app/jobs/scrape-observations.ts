@@ -11,6 +11,40 @@ import { fetchBuoyData as fetchNdbcBuoyData } from "@scrapers/ndbc";
 import { fetchStationData } from "@scrapers/smart-atlantic";
 import type { ObservationData } from "@scrapers/base";
 
+/** Data fields on ObservationData (excludes identity/time fields). */
+const DATA_FIELDS = [
+  "windSpeedKmh",
+  "windGustKmh",
+  "windDirDeg",
+  "sigWaveHeightM",
+  "maxWaveHeightM",
+  "sigWavePeriodS",
+  "peakWavePeriodS",
+  "meanWavePeriodS",
+  "maxWavePeriodS",
+  "waveDirDeg",
+  "waveSpreadDeg",
+  "airTempC",
+  "seaTempC",
+  "dewPointC",
+  "windChillC",
+  "humidexC",
+  "maxTemp1hrC",
+  "minTemp1hrC",
+  "humidityPct",
+  "pressureHpa",
+  "precip1hrMm",
+  "precip24hrMm",
+  "snowDepthCm",
+  "currentSpeedMs",
+  "currentDirDeg",
+  "tideHeightM",
+] as const satisfies ReadonlyArray<keyof ObservationData>;
+
+export function hasAnyData(obs: ObservationData): boolean {
+  return DATA_FIELDS.some((field) => obs[field] != null);
+}
+
 export interface ScrapeObservationsResult {
   scraped: number;
   stored: number;
@@ -23,7 +57,7 @@ export interface ScrapeObservationsResult {
 /** Station fetch configuration for logging purposes */
 interface StationFetch {
   name: string;
-  fetch: () => Promise<ObservationData | null>;
+  fetch: () => Promise<ObservationData | ObservationData[] | null>;
 }
 
 /**
@@ -67,24 +101,31 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
       console.warn(`[scrape] ${stationName} - returned null (fetch failed or no data)`);
       failed.push(stationName);
     } else {
-      const obs = result.value;
-      const ageMinutes = obs.timestamp
-        ? Math.round((scrapeStartTime.getTime() - obs.timestamp.getTime()) / 1000 / 60)
-        : null;
+      const obsList = Array.isArray(result.value) ? result.value : [result.value];
 
-      console.log(
-        `[scrape] ${stationName} - OK, timestamp: ${obs.timestamp?.toISOString() ?? "null"}, ` +
-          `age: ${ageMinutes !== null ? `${ageMinutes}m` : "unknown"}`
-      );
+      for (const obs of obsList) {
+        const ageMinutes = obs.timestamp
+          ? Math.round((scrapeStartTime.getTime() - obs.timestamp.getTime()) / 1000 / 60)
+          : null;
 
-      results.push(obs);
+        console.log(
+          `[scrape] ${stationName} - OK, timestamp: ${obs.timestamp?.toISOString() ?? "null"}, ` +
+            `age: ${ageMinutes !== null ? `${ageMinutes}m` : "unknown"}`
+        );
+
+        results.push(obs);
+      }
     }
   }
 
-  // Store each observation
+  // Store each observation via upsert. New rows are inserted; existing rows
+  // (same station+source+timestamp) are overwritten with the latest data. This
+  // allows the SmartAtlantic multi-observation fetch to naturally backfill rows
+  // that were previously stored with empty data fields.
   const now = new Date().toISOString();
   let storedCount = 0;
   let duplicateCount = 0;
+  let skippedEmptyCount = 0;
 
   for (const data of results) {
     const stationKey = `${data.source}:${data.stationId}`;
@@ -95,47 +136,64 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
       continue;
     }
 
+    if (!hasAnyData(data)) {
+      console.warn(
+        `[scrape] Skipping ${stationKey} - timestamp ${data.timestamp.toISOString()} has no data fields`
+      );
+      skippedEmptyCount++;
+      continue;
+    }
+
     const timestampIso = data.timestamp.toISOString();
 
-    // Use RETURNING to detect if insert actually happened or was a duplicate
-    const insertResult = await db
+    const values = {
+      stationId: data.stationId,
+      source: data.source,
+      timestamp: timestampIso,
+      windSpeedKmh: data.windSpeedKmh,
+      windGustKmh: data.windGustKmh,
+      windDirDeg: data.windDirDeg,
+      sigWaveHeightM: data.sigWaveHeightM,
+      maxWaveHeightM: data.maxWaveHeightM,
+      sigWavePeriodS: data.sigWavePeriodS,
+      peakWavePeriodS: data.peakWavePeriodS,
+      meanWavePeriodS: data.meanWavePeriodS,
+      maxWavePeriodS: data.maxWavePeriodS,
+      waveDirDeg: data.waveDirDeg,
+      waveSpreadDeg: data.waveSpreadDeg,
+      airTempC: data.airTempC,
+      seaTempC: data.seaTempC,
+      dewPointC: data.dewPointC,
+      windChillC: data.windChillC,
+      humidexC: data.humidexC,
+      maxTemp1hrC: data.maxTemp1hrC,
+      minTemp1hrC: data.minTemp1hrC,
+      humidityPct: data.humidityPct,
+      pressureHpa: data.pressureHpa,
+      precip1hrMm: data.precip1hrMm,
+      precip24hrMm: data.precip24hrMm,
+      snowDepthCm: data.snowDepthCm,
+      currentSpeedMs: data.currentSpeedMs,
+      currentDirDeg: data.currentDirDeg,
+      tideHeightM: data.tideHeightM,
+      scrapedAt: now,
+    };
+
+    // Use INSERT ... ON CONFLICT DO UPDATE to upsert. The scrapedAt comparison
+    // in the WHERE clause makes the update a no-op when we already have this
+    // exact observation from a previous scrape cycle, so RETURNING only yields
+    // a row for genuinely new or changed data.
+    const upsertResult = await db
       .insert(observations)
-      .values({
-        stationId: data.stationId,
-        source: data.source,
-        timestamp: timestampIso,
-        windSpeedKmh: data.windSpeedKmh,
-        windGustKmh: data.windGustKmh,
-        windDirDeg: data.windDirDeg,
-        sigWaveHeightM: data.sigWaveHeightM,
-        maxWaveHeightM: data.maxWaveHeightM,
-        sigWavePeriodS: data.sigWavePeriodS,
-        peakWavePeriodS: data.peakWavePeriodS,
-        meanWavePeriodS: data.meanWavePeriodS,
-        maxWavePeriodS: data.maxWavePeriodS,
-        waveDirDeg: data.waveDirDeg,
-        waveSpreadDeg: data.waveSpreadDeg,
-        airTempC: data.airTempC,
-        seaTempC: data.seaTempC,
-        dewPointC: data.dewPointC,
-        windChillC: data.windChillC,
-        humidexC: data.humidexC,
-        maxTemp1hrC: data.maxTemp1hrC,
-        minTemp1hrC: data.minTemp1hrC,
-        humidityPct: data.humidityPct,
-        pressureHpa: data.pressureHpa,
-        precip1hrMm: data.precip1hrMm,
-        precip24hrMm: data.precip24hrMm,
-        snowDepthCm: data.snowDepthCm,
-        currentSpeedMs: data.currentSpeedMs,
-        currentDirDeg: data.currentDirDeg,
-        tideHeightM: data.tideHeightM,
-        scrapedAt: now,
+      .values(values)
+      .onConflictDoUpdate({
+        target: [observations.stationId, observations.source, observations.timestamp],
+        set: values,
+        where: sql`${observations.scrapedAt} != ${now}`,
       })
-      .onConflictDoNothing()
       .returning({ stationId: observations.stationId });
 
-    if (insertResult.length > 0) {
+    if (upsertResult.length > 0) {
       console.log(`[scrape] Stored ${stationKey} observation: ${timestampIso}`);
       storedCount++;
 
@@ -155,7 +213,7 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
           )
         );
     } else {
-      // Duplicate - this observation timestamp already exists
+      // Row already exists with data from this scrape cycle
       console.log(`[scrape] Duplicate ${stationKey} observation (already in DB): ${timestampIso}`);
       duplicateCount++;
     }
@@ -164,7 +222,8 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
   const duration = Date.now() - scrapeStartTime.getTime();
   console.log(
     `[scrape] Completed in ${duration}ms: ${results.length} fetched, ${storedCount} stored, ` +
-      `${duplicateCount} duplicates, ${failed.length} failed, ${skippedNoTimestamp.length} skipped (no timestamp)`
+      `${duplicateCount} duplicates, ${failed.length} failed, ` +
+      `${skippedNoTimestamp.length} skipped (no timestamp), ${skippedEmptyCount} skipped (no data)`
   );
 
   // Warn if we're getting a lot of duplicates - suggests source data isn't updating

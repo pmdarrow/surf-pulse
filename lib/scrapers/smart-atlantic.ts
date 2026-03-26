@@ -104,7 +104,11 @@ async function getDatasetInfo(datasetId: string): Promise<[string[], string | un
 }
 
 /**
- * Build an ERDDAP tabledap URL for fetching the latest observation.
+ * Build an ERDDAP tabledap URL for fetching recent observations.
+ *
+ * Fetches all observations from the last 2 hours (typically ~4 rows for a
+ * 30-minute reporting interval). This enables natural backfill: if one
+ * observation comes through empty, subsequent scrapes will re-fetch it.
  *
  * @param datasetId - The dataset ID (e.g., "SMA_halifax").
  * @param fields - List of field names to request.
@@ -113,60 +117,42 @@ async function getDatasetInfo(datasetId: string): Promise<[string[], string | un
 function buildErddapUrl(datasetId: string, fields: string[]): string {
   const baseUrl = `https://www.smartatlantic.ca/erddap/tabledap/${datasetId}.json`;
 
-  // Build the query:
-  // - Request specified fields
-  // - Filter to last 2 hours using ERDDAP's relative time syntax
-  // - Get the row with maximum time value (latest observation)
-  const query = `?${fields.join(",")}&time>now-2hours&orderByMax("time")`;
+  const query = `?${fields.join(",")}&time>now-2hours&orderBy("time")`;
 
   return baseUrl + query;
 }
 
 /**
- * Parse the ERDDAP JSON response into an ObservationData object.
+ * Parse a single ERDDAP row into an ObservationData object.
  *
- * @param datasetId - The dataset ID for reference.
- * @param data - The parsed JSON response.
- * @returns ObservationData with the latest observation, or null if no data.
+ * Maps ERDDAP column names to our normalized ObservationData fields, applying
+ * unit conversions (m/s to km/h, mm/s to m/s) and magnetic-to-true bearing
+ * corrections for directional fields.
+ *
+ * @param datasetId - Used as stationId (the API returns an internal name like
+ *                    "smb_halifax" in station_name, but we use the ERDDAP dataset ID).
+ * @param columnNames - Column names from the ERDDAP response.
+ * @param row - A single data row from the ERDDAP response.
  */
-function parseResponse(
+function parseRow(
   datasetId: string,
-  data: {
-    table?: {
-      columnNames?: string[];
-      rows?: Array<Array<string | number | null>>;
-    };
-  }
-): ObservationData | null {
-  const table = data.table ?? {};
-  const columnNames = table.columnNames ?? [];
-  const rows = table.rows ?? [];
-
-  if (rows.length === 0) {
-    return null;
-  }
-
-  // Get the first (and should be only) row
-  const row = rows[0];
-
+  columnNames: string[],
+  row: Array<string | number | null>
+): ObservationData {
   const values: Record<string, string | number | null> = {};
   columnNames.forEach((name, index) => {
     values[name] = row[index];
   });
 
-  // Parse raw values
+  // Parse raw values that need unit conversion
   const windSpeedMs = parseFloat(values.wind_spd_avg);
   const windGustMs = parseFloat(values.wind_spd_max);
   const currentSpeedMms = parseInt(values.curr_spd_avg);
   const latitude = parseFloat(values.latitude);
   const longitude = parseFloat(values.longitude);
 
-  // Use the dataset ID as the station ID for consistency with listStations()
-  // (The API returns an internal name like "smb_halifax" in station_name, but we use the ERDDAP dataset ID)
-  const stationId = datasetId;
-
   return {
-    stationId,
+    stationId: datasetId,
     source: SOURCE,
     timestamp: parseTimestamp(values.time),
     windSpeedKmh: msToKmh(windSpeedMs),
@@ -191,15 +177,40 @@ function parseResponse(
 }
 
 /**
- * Fetch the latest real-time data from a SmartAtlantic station.
+ * Parse the ERDDAP JSON response into ObservationData objects.
  *
- * Uses the SmartAtlantic ERDDAP tabledap API.
+ * @param datasetId - The dataset ID for reference.
+ * @param data - The parsed JSON response.
+ * @returns Array of observations (may be empty).
+ */
+function parseResponse(
+  datasetId: string,
+  data: {
+    table?: {
+      columnNames?: string[];
+      rows?: Array<Array<string | number | null>>;
+    };
+  }
+): ObservationData[] {
+  const table = data.table ?? {};
+  const columnNames = table.columnNames ?? [];
+  const rows = table.rows ?? [];
+
+  return rows.map((row) => parseRow(datasetId, columnNames, row));
+}
+
+/**
+ * Fetch recent observations from a SmartAtlantic station.
+ *
+ * Returns all observations from the last 2 hours (typically ~4 for a 30-min
+ * reporting buoy). This enables natural backfill when individual observations
+ * initially arrive with empty data fields.
  *
  * @param datasetId - The ERDDAP dataset ID (e.g., "SMA_halifax", "SMA_st_johns").
  *                    Can be with or without "SMA_" prefix.
- * @returns ObservationData with observation data, or null if fetch failed.
+ * @returns Array of observations, or null if fetch failed entirely.
  */
-export async function fetchStationData(datasetId: string): Promise<ObservationData | null> {
+export async function fetchStationData(datasetId: string): Promise<ObservationData[] | null> {
   // Normalize dataset ID - add SMA_ prefix if not present
   if (!datasetId.startsWith("SMA_")) {
     datasetId = `SMA_${datasetId}`;
@@ -227,7 +238,8 @@ export async function fetchStationData(datasetId: string): Promise<ObservationDa
         rows?: Array<Array<string | number | null>>;
       };
     };
-    return parseResponse(datasetId, data);
+    const results = parseResponse(datasetId, data);
+    return results.length > 0 ? results : null;
   } catch {
     return null;
   }
