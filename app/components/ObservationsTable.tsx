@@ -236,6 +236,7 @@ type Station = {
   latitude: number | null;
   longitude: number | null;
   availableFields: string | null;
+  webUrl: string | null;
 };
 
 type Props = {
@@ -318,7 +319,7 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
         </div>
         <p className="text-sm text-muted-foreground">
           {(() => {
-            const url = getStationUrl(station.source, station.stationId);
+            const url = station.webUrl ?? getStationUrl(station.source, station.stationId);
             return url ? (
               <a href={url} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 {station.stationId}

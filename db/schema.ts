@@ -25,6 +25,9 @@ export const stations = sqliteTable(
     // Status
     isActive: integer("is_active", { mode: "boolean" }),
 
+    // External URL for this station's web page (e.g. SmartAtlantic station page)
+    webUrl: text("web_url"),
+
     // Reporting interval (detected from historical observations)
     // JSON array of typical minutes past the hour, e.g., "[5]" for :05 hourly, "[24,54]" for twice hourly
     // Null if the station has a drifting schedule (reports at varying minutes).

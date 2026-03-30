@@ -93,17 +93,42 @@ const datasetsWithMetadataJson = {
     columnNames: [
       "datasetID",
       "title",
+      "infoUrl",
       "minLongitude",
       "maxLongitude",
       "minLatitude",
       "maxLatitude",
     ],
     rows: [
-      ["allDatasets", "All Datasets", null, null, null, null],
-      ["SMA_halifax", "Halifax (Herring Cove) Buoy", -63.6, -63.5, 44.5, 44.6],
-      ["SMA_st_johns", "St. John's Harbour Buoy", -52.8, -52.7, 47.5, 47.6],
-      ["SMA_pier_wharf", "Halifax Pier 21 Wharf", -63.55, -63.55, 44.64, 44.64],
-      ["other_dataset", "Other Dataset", -70, -60, 40, 50],
+      ["allDatasets", "All Datasets", null, null, null, null, null],
+      [
+        "SMA_halifax",
+        "Halifax (Herring Cove) Buoy",
+        "https://www.smartatlantic.ca/station_alt.html?id=halifax",
+        -63.6,
+        -63.5,
+        44.5,
+        44.6,
+      ],
+      [
+        "SMA_st_johns",
+        "St. John's Harbour Buoy",
+        "https://www.smartatlantic.ca/station_alt.html?id=stjohns",
+        -52.8,
+        -52.7,
+        47.5,
+        47.6,
+      ],
+      [
+        "SMA_pier_wharf",
+        "Halifax Pier 21 Wharf",
+        "https://www.smartatlantic.ca/station_alt.html?id=halifax_pier21",
+        -63.55,
+        -63.55,
+        44.64,
+        44.64,
+      ],
+      ["other_dataset", "Other Dataset", null, -70, -60, 40, 50],
     ],
   },
 };
@@ -357,18 +382,21 @@ describe("listStations", () => {
     expect(halifax!.longitude).toBe(-63.55);
     expect(halifax!.stationType).toBe("buoy");
     expect(halifax!.isActive).toBe(true);
+    expect(halifax!.webUrl).toBe("https://www.smartatlantic.ca/station.php?id=halifax");
 
     // Check St. John's buoy
     const stJohns = result.find((s) => s.stationId === "SMA_st_johns");
     expect(stJohns).toBeDefined();
     expect(stJohns!.stationName).toBe("St. John's Harbour Buoy");
     expect(stJohns!.stationType).toBe("buoy");
+    expect(stJohns!.webUrl).toBe("https://www.smartatlantic.ca/station.php?id=stjohns");
 
     // Check wharf station (should be "land" type)
     const wharf = result.find((s) => s.stationId === "SMA_pier_wharf");
     expect(wharf).toBeDefined();
     expect(wharf!.stationName).toBe("Halifax Pier 21 Wharf");
     expect(wharf!.stationType).toBe("land");
+    expect(wharf!.webUrl).toBe("https://www.smartatlantic.ca/station.php?id=halifax_pier21");
 
     // Should not include non-SMA datasets
     expect(result.find((s) => s.stationId === "other_dataset")).toBeUndefined();

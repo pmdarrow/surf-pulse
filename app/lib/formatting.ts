@@ -125,7 +125,8 @@ export function getStationUrl(source: string, stationId: string): string | null 
       return `https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=${stationId}`;
     }
     case "smart_atlantic":
-      return `https://www.smartatlantic.ca/station.php?id=${stationId}`;
+      // URLs come from the station's webUrl field (populated from ERDDAP infoUrl metadata)
+      return null;
     case "ndbc":
       return `https://www.ndbc.noaa.gov/station_page.php?station=${stationId}`;
     default:

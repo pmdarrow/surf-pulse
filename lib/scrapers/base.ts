@@ -23,6 +23,7 @@ export interface StationInfo {
   longitude?: number;
   stationType: StationType;
   isActive?: boolean;
+  webUrl?: string;
 }
 
 /**

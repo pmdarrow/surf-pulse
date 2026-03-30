@@ -50,6 +50,7 @@ async function upsertStationsBatched(
           latitude: station.latitude,
           longitude: station.longitude,
           isActive: station.isActive,
+          webUrl: station.webUrl,
           createdAt: now,
           updatedAt: now,
         })
@@ -61,6 +62,7 @@ async function upsertStationsBatched(
             latitude: station.latitude,
             longitude: station.longitude,
             isActive: station.isActive,
+            webUrl: station.webUrl,
             updatedAt: sql`${now}`,
           },
         })

@@ -100,6 +100,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       latitude: null,
       longitude: null,
       isActive: null,
+      webUrl: null,
       reportingMinutes: null,
       reportingIntervalMinutes: null,
       reportingIntervalDetectedAt: null,

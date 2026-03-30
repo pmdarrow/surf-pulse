@@ -228,10 +228,8 @@ describe("getStationUrl", () => {
     );
   });
 
-  it("returns Smart Atlantic URL", () => {
-    expect(getStationUrl("smart_atlantic", "halifax")).toBe(
-      "https://www.smartatlantic.ca/station.php?id=halifax"
-    );
+  it("returns null for Smart Atlantic (URLs come from station webUrl field)", () => {
+    expect(getStationUrl("smart_atlantic", "SMA_halifax")).toBeNull();
   });
 
   it("returns NDBC URL", () => {

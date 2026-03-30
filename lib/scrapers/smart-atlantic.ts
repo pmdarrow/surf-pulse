@@ -282,7 +282,7 @@ function inferStationType(datasetId: string, title?: string): "buoy" | "land" {
  */
 export async function listStations(): Promise<StationInfo[]> {
   const url =
-    "https://www.smartatlantic.ca/erddap/tabledap/allDatasets.json?datasetID,title,minLongitude,maxLongitude,minLatitude,maxLatitude";
+    "https://www.smartatlantic.ca/erddap/tabledap/allDatasets.json?datasetID,title,infoUrl,minLongitude,maxLongitude,minLatitude,maxLatitude";
 
   try {
     const response = await fetch(url);
@@ -302,6 +302,7 @@ export async function listStations(): Promise<StationInfo[]> {
     // Find column indices
     const idIdx = columnNames.indexOf("datasetID");
     const titleIdx = columnNames.indexOf("title");
+    const infoUrlIdx = columnNames.indexOf("infoUrl");
     const minLonIdx = columnNames.indexOf("minLongitude");
     const maxLonIdx = columnNames.indexOf("maxLongitude");
     const minLatIdx = columnNames.indexOf("minLatitude");
@@ -318,6 +319,7 @@ export async function listStations(): Promise<StationInfo[]> {
       }
 
       const title = row[titleIdx] as string | null;
+      const infoUrl = row[infoUrlIdx] as string | null;
       const minLon = row[minLonIdx] as number | null;
       const maxLon = row[maxLonIdx] as number | null;
       const minLat = row[minLatIdx] as number | null;
@@ -333,6 +335,15 @@ export async function listStations(): Promise<StationInfo[]> {
         longitude = (minLon + maxLon) / 2;
       }
 
+      // Build station page URL from infoUrl's id param
+      let webUrl: string | undefined;
+      if (infoUrl) {
+        const match = infoUrl.match(/[?&]id=([^&]+)/);
+        if (match) {
+          webUrl = `https://www.smartatlantic.ca/station.php?id=${match[1]}`;
+        }
+      }
+
       stations.push({
         stationId: datasetId,
         source: SOURCE,
@@ -341,6 +352,7 @@ export async function listStations(): Promise<StationInfo[]> {
         longitude,
         stationType: inferStationType(datasetId, title ?? undefined),
         isActive: true, // ERDDAP only lists active datasets
+        webUrl,
       });
     }
 
