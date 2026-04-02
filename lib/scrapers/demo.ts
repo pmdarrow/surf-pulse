@@ -293,9 +293,9 @@ async function demoObservations(): Promise<void> {
 
   // Example 4: LunaOcean Spotter Buoy - Wine Harbour
   const wineHarbour = loStations.find((s) => s.stationId === "SPOT-31011C");
-  const luna = await fetchLunaOceanData("SPOT-31011C");
-  if (luna) {
-    printObservation(luna, wineHarbour);
+  const lunaObs = await fetchLunaOceanData("SPOT-31011C");
+  if (lunaObs) {
+    printObservation(lunaObs[0], wineHarbour);
   } else {
     console.log("\nFailed to fetch Luna Ocean Wine Harbour data");
   }

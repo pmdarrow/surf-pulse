@@ -61,69 +61,49 @@ interface PoiResponse {
   features?: PoiFeature[];
 }
 
-/**
- * Extract latest timestamp and value from series data.
- *
- * @param seriesData - List of data points, each is [timestamp, value] or [timestamp, value, direction]
- * @returns Tuple of [timestamp, value] from the latest data point.
- */
-function extractLatestValue(
-  seriesData: Array<Array<number | null>> | undefined
-): [number | undefined, number | undefined] {
-  if (!seriesData || seriesData.length === 0) {
-    return [undefined, undefined];
-  }
-
-  const latest = seriesData.at(-1);
-  if (!latest || latest.length < 2) {
-    return [undefined, undefined];
-  }
-
-  return [parseInt(latest[0]), parseFloat(latest[1])];
+/** Raw values collected per timestamp before unit conversion. */
+interface RawObservation {
+  sigWaveHeightFt?: number;
+  peakWavePeriodS?: number;
+  meanWavePeriodS?: number;
+  waveDirDeg?: number;
+  windSpeedKts?: number;
+  windDirDeg?: number;
+  seaTempC?: number;
 }
 
 /**
- * Extract latest timestamp, value, and direction from series data.
+ * Parse the timeseries API response into multiple ObservationData objects.
  *
- * @param seriesData - List of data points, each is [timestamp, value, direction]
- * @returns Tuple of [timestamp, value, direction] from the latest data point.
- */
-function extractLatestWithDirection(
-  seriesData: Array<Array<number | null>> | undefined
-): [number | undefined, number | undefined, number | undefined] {
-  if (!seriesData || seriesData.length === 0) {
-    return [undefined, undefined, undefined];
-  }
-
-  const latest = seriesData.at(-1);
-  if (!latest || latest.length < 3) {
-    return [undefined, undefined, undefined];
-  }
-
-  return [parseInt(latest[0]), parseFloat(latest[1]), parseInt(latest[2])];
-}
-
-/**
- * Parse the timeseries API response into an ObservationData object.
+ * The API returns historical data points across multiple chart series. We collect
+ * all data points by timestamp and return recent observations (newest first).
+ * Sea surface temperature reports hourly while other series report every 30 minutes,
+ * so temperature values are carried forward to the nearest wave/wind timestamp.
  *
  * @param buoyId - The buoy ID for reference.
  * @param data - The parsed JSON response (list of chart data).
- * @returns ObservationData with the latest observation, or null if no data.
+ * @returns Array of ObservationData (newest first), empty if no data.
  */
-function parseTimeseriesResponse(buoyId: string, data: ChartData[]): ObservationData | null {
+function parseTimeseriesResponse(buoyId: string, data: ChartData[]): ObservationData[] {
   if (!data || data.length === 0) {
-    return null;
+    return [];
   }
 
-  // Temporary storage for raw values before conversion
-  let timestampMs: number | undefined;
-  let sigWaveHeightFt: number | undefined;
-  let peakWavePeriodS: number | undefined;
-  let meanWavePeriodS: number | undefined;
-  let waveDirDeg: number | undefined;
-  let windSpeedKts: number | undefined;
-  let windDirDeg: number | undefined;
-  let seaTempC: number | undefined;
+  // Collect raw values by timestamp (ms)
+  const byTimestamp = new Map<number, RawObservation>();
+
+  function getOrCreate(ts: number): RawObservation {
+    let entry = byTimestamp.get(ts);
+    if (!entry) {
+      entry = {};
+      byTimestamp.set(ts, entry);
+    }
+    return entry;
+  }
+
+  // Sea surface temperature reports hourly while other series report every 30 min.
+  // Collect temperature timestamps separately so we can carry values forward.
+  const seaTempByTimestamp = new Map<number, number>();
 
   for (const chart of data) {
     const title = chart.title ?? "";
@@ -131,61 +111,93 @@ function parseTimeseriesResponse(buoyId: string, data: ChartData[]): Observation
 
     if (title === "Wave Height") {
       for (const series of seriesList) {
-        if (series.name === "Significant Wave Height") {
-          const [ts, val] = extractLatestValue(series.data);
-          if (ts && (!timestampMs || ts > timestampMs)) timestampMs = ts;
-          sigWaveHeightFt = val;
+        if (series.name === "Significant Wave Height" && series.data) {
+          for (const point of series.data) {
+            const ts = parseInt(point[0]);
+            if (ts != null) getOrCreate(ts).sigWaveHeightFt = parseFloat(point[1]);
+          }
         }
       }
     } else if (title === "Wave Period and Direction") {
       for (const series of seriesList) {
         const name = series.name ?? "";
-        if (name.includes("Peak Period")) {
-          const [ts, val, dir] = extractLatestWithDirection(series.data);
-          if (ts && (!timestampMs || ts > timestampMs)) timestampMs = ts;
-          peakWavePeriodS = val;
-          waveDirDeg = dir;
-        } else if (name.includes("Mean Period") && !name.includes("Peak")) {
-          const [, val] = extractLatestWithDirection(series.data);
-          meanWavePeriodS = val;
+        if (name.includes("Peak Period") && series.data) {
+          for (const point of series.data) {
+            const ts = parseInt(point[0]);
+            if (ts != null) {
+              const entry = getOrCreate(ts);
+              entry.peakWavePeriodS = parseFloat(point[1]);
+              if (point.length >= 3) entry.waveDirDeg = parseInt(point[2]);
+            }
+          }
+        } else if (name.includes("Mean Period") && !name.includes("Peak") && series.data) {
+          for (const point of series.data) {
+            const ts = parseInt(point[0]);
+            if (ts != null) getOrCreate(ts).meanWavePeriodS = parseFloat(point[1]);
+          }
         }
       }
     } else if (title === "Wind Speed and Direction") {
       for (const series of seriesList) {
         const name = series.name ?? "";
-        if (name === "Wind Speed") {
-          const [ts, val] = extractLatestValue(series.data);
-          if (ts && (!timestampMs || ts > timestampMs)) timestampMs = ts;
-          windSpeedKts = val;
-        } else if (name === "Wind Direction") {
-          const [, , dir] = extractLatestWithDirection(series.data);
-          windDirDeg = dir;
+        if (name === "Wind Speed" && series.data) {
+          for (const point of series.data) {
+            const ts = parseInt(point[0]);
+            if (ts != null) getOrCreate(ts).windSpeedKts = parseFloat(point[1]);
+          }
+        } else if (name === "Wind Direction" && series.data) {
+          for (const point of series.data) {
+            const ts = parseInt(point[0]);
+            if (ts != null && point.length >= 3) getOrCreate(ts).windDirDeg = parseInt(point[2]);
+          }
         }
       }
     } else if (title === "Sea Surface Temperature") {
       for (const series of seriesList) {
-        if (series.name === "Sea Surface Temperature") {
-          const [, val] = extractLatestValue(series.data);
-          // Don't update timestamp from SST - it only reports hourly at :24
-          // while other series report every 30 min at :24 and :54
-          seaTempC = val;
+        if (series.name === "Sea Surface Temperature" && series.data) {
+          for (const point of series.data) {
+            const ts = parseInt(point[0]);
+            const val = parseFloat(point[1]);
+            if (ts != null && val != null) seaTempByTimestamp.set(ts, val);
+          }
         }
       }
     }
   }
 
-  return {
-    stationId: buoyId,
-    source: SOURCE,
-    timestamp: parseTimestamp(timestampMs),
-    sigWaveHeightM: feetToM(sigWaveHeightFt),
-    peakWavePeriodS,
-    meanWavePeriodS,
-    waveDirDeg,
-    windSpeedKmh: knotsToKmh(windSpeedKts),
-    windDirDeg,
-    seaTempC,
-  };
+  // Carry sea temperature values forward: for each observation timestamp, use the most
+  // recent sea temperature reading at or before that time.
+  const seaTempTimes = [...seaTempByTimestamp.keys()].sort((a, b) => a - b);
+  for (const [ts, entry] of byTimestamp) {
+    // Find latest sea temperature timestamp <= this observation's timestamp
+    let bestSeaTemp: number | undefined;
+    for (const seaTempTs of seaTempTimes) {
+      if (seaTempTs <= ts) bestSeaTemp = seaTempByTimestamp.get(seaTempTs);
+      else break;
+    }
+    if (bestSeaTemp != null) entry.seaTempC = bestSeaTemp;
+  }
+
+  // Convert to ObservationData, sorted newest first
+  const timestamps = [...byTimestamp.keys()].sort((a, b) => b - a);
+
+  return timestamps
+    .map((ts) => {
+      const entry = byTimestamp.get(ts)!;
+      return {
+        stationId: buoyId,
+        source: SOURCE,
+        timestamp: parseTimestamp(ts),
+        sigWaveHeightM: feetToM(entry.sigWaveHeightFt),
+        peakWavePeriodS: entry.peakWavePeriodS,
+        meanWavePeriodS: entry.meanWavePeriodS,
+        waveDirDeg: entry.waveDirDeg,
+        windSpeedKmh: knotsToKmh(entry.windSpeedKts),
+        windDirDeg: entry.windDirDeg,
+        seaTempC: entry.seaTempC,
+      };
+    })
+    .filter((obs) => obs.timestamp != null);
 }
 
 /**
@@ -231,12 +243,15 @@ async function fetchBuoyMetadata(buoyId: string): Promise<{
 }
 
 /**
- * Fetch the latest real-time data from a LunaOcean Spotter buoy.
+ * Fetch recent observations from a LunaOcean Spotter buoy.
+ *
+ * Returns multiple observations from the timeseries history (newest first).
+ * The API typically returns several hours of data at 30-minute intervals.
  *
  * @param buoyId - The Spotter buoy ID (e.g., "SPOT-31011C", "SPOT-1285").
- * @returns ObservationData with observation data, or null if fetch failed.
+ * @returns Array of ObservationData (newest first), or null if fetch failed.
  */
-export async function fetchBuoyData(buoyId: string): Promise<ObservationData | null> {
+export async function fetchBuoyData(buoyId: string): Promise<ObservationData[] | null> {
   try {
     // First, get buoy info from POI endpoint to get metadata needed for timeseries request
     const buoyInfo = await fetchBuoyMetadata(buoyId);
@@ -263,7 +278,8 @@ export async function fetchBuoyData(buoyId: string): Promise<ObservationData | n
     }
 
     const data = (await response.json()) as ChartData[];
-    return parseTimeseriesResponse(buoyId, data);
+    const observations = parseTimeseriesResponse(buoyId, data);
+    return observations.length > 0 ? observations : null;
   } catch {
     return null;
   }
