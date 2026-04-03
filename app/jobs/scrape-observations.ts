@@ -9,7 +9,7 @@ import { fetchBuoyData, fetchLandStationData } from "@scrapers/environment-canad
 import { fetchBuoyData as fetchLunaOceanData } from "@scrapers/luna-ocean";
 import { fetchBuoyData as fetchNdbcBuoyData } from "@scrapers/ndbc";
 import { fetchStationData } from "@scrapers/smart-atlantic";
-import type { ObservationData } from "@scrapers/base";
+import type { DataSource, ObservationData } from "@scrapers/base";
 
 /** Data fields on ObservationData (excludes identity/time fields). */
 const DATA_FIELDS = [
@@ -61,12 +61,143 @@ interface StationFetch {
 }
 
 /**
+ * Process fetched observations: filter, validate, and upsert into the database.
+ *
+ * Extracted from scrapeObservations so it can be tested without mocking scrapers.
+ */
+export async function storeObservations(
+  db: DrizzleD1Database,
+  fetchResults: ObservationData[]
+): Promise<{ stored: number; skippedNoTimestamp: string[]; skippedEmpty: number }> {
+  const now = new Date().toISOString();
+  const skippedNoTimestamp: string[] = [];
+  let skippedEmpty = 0;
+
+  const validObs: Array<{ data: ObservationData; timestampIso: string }> = [];
+  for (const data of fetchResults) {
+    const stationKey = `${data.source}:${data.stationId}`;
+
+    if (!data.timestamp) {
+      console.warn(`[scrape] Skipping ${stationKey} - no timestamp`);
+      skippedNoTimestamp.push(stationKey);
+      continue;
+    }
+
+    if (!hasAnyData(data)) {
+      console.warn(
+        `[scrape] Skipping ${stationKey} - timestamp ${data.timestamp.toISOString()} has no data fields`
+      );
+      skippedEmpty++;
+      continue;
+    }
+
+    validObs.push({ data, timestampIso: data.timestamp.toISOString() });
+  }
+
+  // Upsert all valid observations via db.batch() — individual statements executed
+  // in a single HTTP round-trip as an atomic transaction. Each statement stays well
+  // under D1's 100-parameter limit (~34 params per row). The scrapedAt comparison
+  // in the WHERE clause makes the update a no-op for rows already stored this cycle.
+  if (validObs.length > 0) {
+    const upsertQueries = validObs.map(({ data, timestampIso }) => {
+      const values = {
+        stationId: data.stationId,
+        source: data.source,
+        timestamp: timestampIso,
+        windSpeedKmh: data.windSpeedKmh,
+        windGustKmh: data.windGustKmh,
+        windDirDeg: data.windDirDeg,
+        sigWaveHeightM: data.sigWaveHeightM,
+        maxWaveHeightM: data.maxWaveHeightM,
+        sigWavePeriodS: data.sigWavePeriodS,
+        peakWavePeriodS: data.peakWavePeriodS,
+        meanWavePeriodS: data.meanWavePeriodS,
+        maxWavePeriodS: data.maxWavePeriodS,
+        waveDirDeg: data.waveDirDeg,
+        waveSpreadDeg: data.waveSpreadDeg,
+        airTempC: data.airTempC,
+        seaTempC: data.seaTempC,
+        dewPointC: data.dewPointC,
+        windChillC: data.windChillC,
+        humidexC: data.humidexC,
+        maxTemp1hrC: data.maxTemp1hrC,
+        minTemp1hrC: data.minTemp1hrC,
+        humidityPct: data.humidityPct,
+        pressureHpa: data.pressureHpa,
+        precip1hrMm: data.precip1hrMm,
+        precip24hrMm: data.precip24hrMm,
+        snowDepthCm: data.snowDepthCm,
+        currentSpeedMs: data.currentSpeedMs,
+        currentDirDeg: data.currentDirDeg,
+        tideHeightM: data.tideHeightM,
+        scrapedAt: now,
+      };
+
+      return db
+        .insert(observations)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [observations.stationId, observations.source, observations.timestamp],
+          set: values,
+          where: sql`${observations.scrapedAt} != ${now}`,
+        });
+    });
+
+    await db.batch(upsertQueries as [(typeof upsertQueries)[0], ...typeof upsertQueries]);
+
+    console.log(
+      `[scrape] Batch upsert: ${validObs.length} observations across ${new Set(validObs.map((o) => `${o.data.source}:${o.data.stationId}`)).size} stations`
+    );
+
+    // Update latestObservationAt for each station. Compute max timestamp per
+    // station from all valid observations — the WHERE clause on the update
+    // prevents regression if the DB already has a newer one.
+    const latestByStation = new Map<
+      string,
+      { source: DataSource; stationId: string; timestamp: string }
+    >();
+    for (const { data, timestampIso } of validObs) {
+      const key = `${data.source}:${data.stationId}`;
+      const existing = latestByStation.get(key);
+      if (!existing || timestampIso > existing.timestamp) {
+        latestByStation.set(key, {
+          source: data.source,
+          stationId: data.stationId,
+          timestamp: timestampIso,
+        });
+      }
+    }
+
+    const stationQueries = [...latestByStation.values()].map(({ source, stationId, timestamp }) =>
+      db
+        .update(stations)
+        .set({
+          latestObservationAt: timestamp,
+          updatedAt: sql`(datetime('now'))`,
+        })
+        .where(
+          and(
+            eq(stations.source, source),
+            eq(stations.stationId, stationId),
+            sql`(${stations.latestObservationAt} IS NULL OR ${stations.latestObservationAt} < ${timestamp})`
+          )
+        )
+    );
+
+    if (stationQueries.length > 0) {
+      await db.batch(stationQueries as [(typeof stationQueries)[0], ...typeof stationQueries]);
+    }
+  }
+
+  return { stored: validObs.length, skippedNoTimestamp, skippedEmpty };
+}
+
+/**
  * Fetch observations from all configured stations and store them in the database.
  */
 export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeObservationsResult> {
   const results: ObservationData[] = [];
   const failed: string[] = [];
-  const skippedNoTimestamp: string[] = [];
   const scrapeStartTime = new Date();
 
   console.log(`[scrape] Starting observation scrape at ${scrapeStartTime.toISOString()}`);
@@ -118,126 +249,19 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
     }
   }
 
-  // Store each observation via upsert. New rows are inserted; existing rows
-  // (same station+source+timestamp) are overwritten with the latest data. This
-  // allows the SmartAtlantic multi-observation fetch to naturally backfill rows
-  // that were previously stored with empty data fields.
-  const now = new Date().toISOString();
-  let storedCount = 0;
-  let duplicateCount = 0;
-  let skippedEmptyCount = 0;
-
-  for (const data of results) {
-    const stationKey = `${data.source}:${data.stationId}`;
-
-    if (!data.timestamp) {
-      console.warn(`[scrape] Skipping ${stationKey} - no timestamp`);
-      skippedNoTimestamp.push(stationKey);
-      continue;
-    }
-
-    if (!hasAnyData(data)) {
-      console.warn(
-        `[scrape] Skipping ${stationKey} - timestamp ${data.timestamp.toISOString()} has no data fields`
-      );
-      skippedEmptyCount++;
-      continue;
-    }
-
-    const timestampIso = data.timestamp.toISOString();
-
-    const values = {
-      stationId: data.stationId,
-      source: data.source,
-      timestamp: timestampIso,
-      windSpeedKmh: data.windSpeedKmh,
-      windGustKmh: data.windGustKmh,
-      windDirDeg: data.windDirDeg,
-      sigWaveHeightM: data.sigWaveHeightM,
-      maxWaveHeightM: data.maxWaveHeightM,
-      sigWavePeriodS: data.sigWavePeriodS,
-      peakWavePeriodS: data.peakWavePeriodS,
-      meanWavePeriodS: data.meanWavePeriodS,
-      maxWavePeriodS: data.maxWavePeriodS,
-      waveDirDeg: data.waveDirDeg,
-      waveSpreadDeg: data.waveSpreadDeg,
-      airTempC: data.airTempC,
-      seaTempC: data.seaTempC,
-      dewPointC: data.dewPointC,
-      windChillC: data.windChillC,
-      humidexC: data.humidexC,
-      maxTemp1hrC: data.maxTemp1hrC,
-      minTemp1hrC: data.minTemp1hrC,
-      humidityPct: data.humidityPct,
-      pressureHpa: data.pressureHpa,
-      precip1hrMm: data.precip1hrMm,
-      precip24hrMm: data.precip24hrMm,
-      snowDepthCm: data.snowDepthCm,
-      currentSpeedMs: data.currentSpeedMs,
-      currentDirDeg: data.currentDirDeg,
-      tideHeightM: data.tideHeightM,
-      scrapedAt: now,
-    };
-
-    // Use INSERT ... ON CONFLICT DO UPDATE to upsert. The scrapedAt comparison
-    // in the WHERE clause makes the update a no-op when we already have this
-    // exact observation from a previous scrape cycle, so RETURNING only yields
-    // a row for genuinely new or changed data.
-    const upsertResult = await db
-      .insert(observations)
-      .values(values)
-      .onConflictDoUpdate({
-        target: [observations.stationId, observations.source, observations.timestamp],
-        set: values,
-        where: sql`${observations.scrapedAt} != ${now}`,
-      })
-      .returning({ stationId: observations.stationId });
-
-    if (upsertResult.length > 0) {
-      console.log(`[scrape] Stored ${stationKey} observation: ${timestampIso}`);
-      storedCount++;
-
-      // Update station's latestObservationAt if this observation is newer
-      await db
-        .update(stations)
-        .set({
-          latestObservationAt: timestampIso,
-          updatedAt: sql`(datetime('now'))`,
-        })
-        .where(
-          and(
-            eq(stations.source, data.source),
-            eq(stations.stationId, data.stationId),
-            // Only update if this is actually newer (or if latestObservationAt is null)
-            sql`(${stations.latestObservationAt} IS NULL OR ${stations.latestObservationAt} < ${timestampIso})`
-          )
-        );
-    } else {
-      // Row already exists with data from this scrape cycle
-      console.log(`[scrape] Duplicate ${stationKey} observation (already in DB): ${timestampIso}`);
-      duplicateCount++;
-    }
-  }
+  const { stored, skippedNoTimestamp, skippedEmpty } = await storeObservations(db, results);
 
   const duration = Date.now() - scrapeStartTime.getTime();
   console.log(
-    `[scrape] Completed in ${duration}ms: ${results.length} fetched, ${storedCount} stored, ` +
-      `${duplicateCount} duplicates, ${failed.length} failed, ` +
-      `${skippedNoTimestamp.length} skipped (no timestamp), ${skippedEmptyCount} skipped (no data)`
+    `[scrape] Completed in ${duration}ms: ${results.length} fetched, ${stored} upserted, ` +
+      `${failed.length} failed, ${skippedNoTimestamp.length} skipped (no timestamp), ` +
+      `${skippedEmpty} skipped (no data)`
   );
-
-  // Warn if we're getting a lot of duplicates - suggests source data isn't updating
-  if (duplicateCount > 0 && storedCount === 0) {
-    console.warn(
-      `[scrape] WARNING: All ${duplicateCount} observations were duplicates! ` +
-        `Source data may not be updating.`
-    );
-  }
 
   return {
     scraped: results.length,
-    stored: storedCount,
-    duplicates: duplicateCount,
+    stored,
+    duplicates: 0,
     stationIds: results.map((r) => `${r.source}:${r.stationId}`),
     failed,
     skippedNoTimestamp,

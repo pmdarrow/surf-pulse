@@ -13,35 +13,38 @@ import emptyDataRaw from "./fixtures/ndbc_empty.txt?raw";
 import activeStationsRaw from "./fixtures/ndbc_activestations.xml?raw";
 
 describe("fetchBuoyData", () => {
-  it("fetches and parses met data, preferring rows with DPD present", async () => {
+  it("fetches and parses all recent observations", async () => {
     server.use(http.get("*/data/realtime2/44011.txt", () => new HttpResponse(txtDataRaw)));
 
     const result = await fetchBuoyData("44011");
 
     expect(result).not.toBeNull();
-    expect(result!.stationId).toBe("44011");
-    expect(result!.source).toBe("ndbc");
-    // Should pick row at 03:50 (first row with DPD present), not 04:10
-    expect(result!.timestamp).toEqual(new Date("2026-01-17T03:50:00Z"));
+    // Fixture has 6 data rows, all should be returned
+    expect(result).toHaveLength(6);
 
-    // Wind data from met file
-    expect(result!.windDirDeg).toBe(260);
-    // Wind speed converted from m/s to km/h (10.0 * 3.6 = 36.0)
-    expect(result!.windSpeedKmh).toBe(36);
-    // Wind gust converted from m/s to km/h (13.0 * 3.6 = 46.8)
-    expect(result!.windGustKmh).toBe(46.8);
+    // First observation should be the most recent (04:10)
+    expect(result![0].stationId).toBe("44011");
+    expect(result![0].source).toBe("ndbc");
+    expect(result![0].timestamp).toEqual(new Date("2026-01-17T04:10:00Z"));
+    expect(result![0].windDirDeg).toBe(260);
+    expect(result![0].windSpeedKmh).toBe(36);
+    expect(result![0].windGustKmh).toBe(46.8);
+    expect(result![0].sigWaveHeightM).toBe(4.8);
+    expect(result![0].peakWavePeriodS).toBeUndefined(); // MM at 04:10
+    expect(result![0].pressureHpa).toBe(1021.9);
 
-    // Wave data - should have DPD since we picked the 03:50 row
-    expect(result!.sigWaveHeightM).toBe(4.0);
-    expect(result!.peakWavePeriodS).toBe(11);
-    expect(result!.meanWavePeriodS).toBe(7.3);
-    expect(result!.waveDirDeg).toBe(222);
+    // Third observation (03:50) should have DPD
+    expect(result![2].timestamp).toEqual(new Date("2026-01-17T03:50:00Z"));
+    expect(result![2].sigWaveHeightM).toBe(4.0);
+    expect(result![2].peakWavePeriodS).toBe(11);
+    expect(result![2].meanWavePeriodS).toBe(7.3);
+    expect(result![2].waveDirDeg).toBe(222);
+    expect(result![2].airTempC).toBe(3.3);
+    expect(result![2].seaTempC).toBe(6.7);
+    expect(result![2].dewPointC).toBe(-1.3);
 
-    // Atmospheric data from met file
-    expect(result!.pressureHpa).toBe(1021.7);
-    expect(result!.airTempC).toBe(3.3);
-    expect(result!.seaTempC).toBe(6.7);
-    expect(result!.dewPointC).toBe(-1.3);
+    // Last observation should be the oldest (03:20)
+    expect(result![5].timestamp).toEqual(new Date("2026-01-17T03:20:00Z"));
   });
 
   it("returns null when no data rows in met file", async () => {
@@ -70,26 +73,6 @@ describe("fetchBuoyData", () => {
     expect(result).toBeNull();
   });
 
-  it("falls back to most recent row if no DPD found within limit", async () => {
-    // All rows have DPD = MM
-    const allMissingDpd = `#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP  VIS PTDY  TIDE
-#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC  nmi  hPa    ft
-2026 01 17 04 10 260 10.0 13.0   4.8    MM   7.9 240 1021.9   3.4   6.7  -1.4   MM   MM    MM
-2026 01 17 04 00 260 10.0 13.0    MM    MM    MM  MM 1021.8   3.4   6.7  -1.5   MM   MM    MM
-2026 01 17 03 40 260 10.0 13.0   4.0    MM   7.3 222 1021.4   3.3   6.7  -1.4   MM   MM    MM`;
-
-    server.use(http.get("*/data/realtime2/44011.txt", () => new HttpResponse(allMissingDpd)));
-
-    const result = await fetchBuoyData("44011");
-
-    expect(result).not.toBeNull();
-    // Should fall back to first row (04:10) since no DPD found
-    expect(result!.timestamp).toEqual(new Date("2026-01-17T04:10:00Z"));
-    expect(result!.sigWaveHeightM).toBe(4.8);
-    expect(result!.peakWavePeriodS).toBeUndefined(); // Still MM
-    expect(result!.meanWavePeriodS).toBe(7.9);
-  });
-
   it("handles missing values (MM) gracefully", async () => {
     const metWithMM = `#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP  VIS PTDY  TIDE
 #yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC  nmi  hPa    ft
@@ -100,14 +83,15 @@ describe("fetchBuoyData", () => {
     const result = await fetchBuoyData("44011");
 
     expect(result).not.toBeNull();
+    expect(result).toHaveLength(1);
     // Wave data should be undefined since they were MM
-    expect(result!.sigWaveHeightM).toBeUndefined();
-    expect(result!.peakWavePeriodS).toBeUndefined();
-    expect(result!.meanWavePeriodS).toBeUndefined();
-    expect(result!.waveDirDeg).toBeUndefined();
+    expect(result![0].sigWaveHeightM).toBeUndefined();
+    expect(result![0].peakWavePeriodS).toBeUndefined();
+    expect(result![0].meanWavePeriodS).toBeUndefined();
+    expect(result![0].waveDirDeg).toBeUndefined();
     // Non-missing values should still be present
-    expect(result!.windDirDeg).toBe(260);
-    expect(result!.pressureHpa).toBe(1020.1);
+    expect(result![0].windDirDeg).toBe(260);
+    expect(result![0].pressureHpa).toBe(1020.1);
   });
 });
 

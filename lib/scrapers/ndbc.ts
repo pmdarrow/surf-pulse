@@ -26,7 +26,7 @@
  * - Most stations report hourly; data is typically available ~25 min after the hour.
  * - Use HTTPS (preferred protocol). FTP access may be discontinued.
  * - Avoid screen scraping or accessing undocumented URLs.
- * - Contact webmaster.ndbc@noaa.gov for questions about data access methods.
+ * - Contact webmaster.ndbc\@noaa.gov for questions about data access methods.
  * - Data is public domain (US Government work).
  */
 
@@ -148,16 +148,16 @@ function parseStandardMetData(
 }
 
 /**
- * Fetch the latest real-time data from an NDBC buoy.
+ * Fetch recent real-time observations from an NDBC buoy.
  *
- * Prefers the most recent row with complete wave data (DPD present),
- * since NDBC only reports peak wave period at :20 and :50 past the hour.
- * Falls back to the most recent row if no complete wave data found within the last hour.
+ * Fetches all observations from the last 12 hours (typically ~72 rows for a
+ * 10-minute reporting interval). This enables natural backfill: if the scraper
+ * misses a cycle, subsequent scrapes will re-fetch and upsert those observations.
  *
  * @param stationId - The NDBC station ID (e.g., "44011", "46011").
- * @returns The most recent observation with wave data, or null if unavailable.
+ * @returns Recent observations (newest first), or null if unavailable.
  */
-export async function fetchBuoyData(stationId: string): Promise<ObservationData | null> {
+export async function fetchBuoyData(stationId: string): Promise<ObservationData[] | null> {
   const baseUrl = "https://www.ndbc.noaa.gov/data/realtime2";
 
   try {
@@ -174,21 +174,13 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
       return null;
     }
 
-    // Find the DPD column index for checking wave data completeness
-    const dpdIdx = columns.indexOf("DPD");
+    // Take the last ~12 hours of data (72 rows at 10-minute intervals)
+    const results = rows
+      .slice(0, 72)
+      .map((row) => parseStandardMetData(stationId, columns, row))
+      .filter((obs) => obs.timestamp != null);
 
-    // Look for the most recent row with DPD present (within first 12 rows = ~2 hours)
-    // DPD is only reported at :20 and :50, so we need to look back a bit
-    const maxRowsToCheck = Math.min(12, rows.length);
-    for (let i = 0; i < maxRowsToCheck; i++) {
-      const row = rows[i];
-      if (dpdIdx !== -1 && row[dpdIdx] !== MISSING) {
-        return parseStandardMetData(stationId, columns, row);
-      }
-    }
-
-    // Fallback: return the most recent row even without complete wave data
-    return parseStandardMetData(stationId, columns, rows[0]);
+    return results.length > 0 ? results : null;
   } catch {
     return null;
   }

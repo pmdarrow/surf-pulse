@@ -244,7 +244,8 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
       // Cross-reference with NDBC to help diagnose if this is a SWOB API issue
       // or if the data is truly missing from the source
       try {
-        const ndbcObs = await fetchNdbcBuoyData(stationId);
+        const ndbcResults = await fetchNdbcBuoyData(stationId);
+        const ndbcObs = ndbcResults?.[0] ?? null;
         if (ndbcObs === null) {
           console.log(
             `[EC:${stationId}] NDBC cross-check: fetch failed (station may not be mirrored)`

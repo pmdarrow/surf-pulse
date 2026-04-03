@@ -106,9 +106,9 @@ async function getDatasetInfo(datasetId: string): Promise<[string[], string | un
 /**
  * Build an ERDDAP tabledap URL for fetching recent observations.
  *
- * Fetches all observations from the last 2 hours (typically ~4 rows for a
- * 30-minute reporting interval). This enables natural backfill: if one
- * observation comes through empty, subsequent scrapes will re-fetch it.
+ * Fetches all observations from the last 12 hours (typically ~24 rows for a
+ * 30-minute reporting interval). This enables natural backfill: if the scraper
+ * misses a cycle, subsequent scrapes will re-fetch and upsert those observations.
  *
  * @param datasetId - The dataset ID (e.g., "SMA_halifax").
  * @param fields - List of field names to request.
@@ -117,7 +117,7 @@ async function getDatasetInfo(datasetId: string): Promise<[string[], string | un
 function buildErddapUrl(datasetId: string, fields: string[]): string {
   const baseUrl = `https://www.smartatlantic.ca/erddap/tabledap/${datasetId}.json`;
 
-  const query = `?${fields.join(",")}&time>now-2hours&orderBy("time")`;
+  const query = `?${fields.join(",")}&time>now-12hours&orderBy("time")`;
 
   return baseUrl + query;
 }
@@ -202,7 +202,7 @@ function parseResponse(
 /**
  * Fetch recent observations from a SmartAtlantic station.
  *
- * Returns all observations from the last 2 hours (typically ~4 for a 30-min
+ * Returns all observations from the last 12 hours (typically ~24 for a 30-min
  * reporting buoy). This enables natural backfill when individual observations
  * initially arrive with empty data fields.
  *
