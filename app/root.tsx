@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -38,7 +39,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+const TZ_COOKIE = "tz";
+
 export default function App() {
+  // Persist the browser's timezone in a cookie so the server can use it for SSR,
+  // avoiding dependence on the Cloudflare PoP timezone which varies by edge location.
+  useEffect(() => {
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!document.cookie.includes(`${TZ_COOKIE}=${browserTz}`)) {
+      const maxAge = 100 * 365 * 24 * 60 * 60;
+      document.cookie = `${TZ_COOKIE}=${browserTz}; path=/; max-age=${maxAge}; SameSite=Lax`;
+    }
+  }, []);
+
   return <Outlet />;
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { drizzle } from "drizzle-orm/d1";
 import { and, desc, eq, or } from "drizzle-orm";
 import { observations, stations, type Observation, type Station } from "@db/schema";
@@ -158,12 +158,25 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     }
   }
 
-  return { stationData, preferences, timezone: context.cloudflare.timezone };
+  // Use the client's timezone from cookie (set in root.tsx on first load).
+  // Falls back to UTC on the very first visit before the cookie is set.
+  const tzCookie = request.headers.get("Cookie")?.match(/tz=([^;]+)/)?.[1];
+  const timezone = tzCookie || "UTC";
+
+  return { stationData, preferences, timezone };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stationData, preferences: initialPreferences, timezone } = loaderData;
+  const { stationData, preferences: initialPreferences, timezone: serverTimezone } = loaderData;
   const [preferences, setPrefs] = useState<UserPreferences>(initialPreferences);
+
+  // Use the browser's timezone on the client, falling back to the server-provided
+  // timezone (from cookie or UTC) during SSR. This avoids depending on the Cloudflare
+  // PoP timezone, which varies by edge location.
+  const subscribe = () => () => {};
+  const getSnapshot = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const getServerSnapshot = () => serverTimezone;
+  const timezone = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const handlePreferencesChange = (newPreferences: UserPreferences) => {
     setPrefs(newPreferences);

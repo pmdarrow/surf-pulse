@@ -67,6 +67,14 @@ App runs at `http://localhost:5173`
 | `npm run db:applymigrations:prod` | Apply migrations to production          |
 | `npm run db:pull`                 | Copy production data to local DB        |
 
+### Debugging
+
+| Command                                                                                              | Description                         |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `npm run pull-logs -- -w surf-pulse-jobs -f "2 hours ago"`                                           | Pull recent jobs worker logs        |
+| `npm run pull-logs -- -w surf-pulse -f "1 hour ago"`                                                 | Pull recent app worker logs         |
+| `npm run pull-logs -- -w surf-pulse-jobs -f "2025-01-24T10:00:00Z" -t "2025-01-24T12:00:00Z" -l 500` | Pull logs for a specific time range |
+
 ## Project Structure
 
 ```

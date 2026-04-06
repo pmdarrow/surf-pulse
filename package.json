@@ -12,7 +12,7 @@
     "db:makemigrations": "drizzle-kit generate",
     "db:applymigrations": "wrangler d1 migrations apply surf-pulse-db --local",
     "db:applymigrations:prod": "wrangler d1 migrations apply surf-pulse-db --remote",
-    "db:pull": "bash scripts/db-pull-prod.sh",
+    "db:pull": "vite-node scripts/pull-db.ts",
     "pull-logs": "vite-node scripts/pull-logs.ts",
     "amqp": "vite-node scripts/amqp-listener.ts",
     "deploy": "npm run build && wrangler deploy && wrangler deploy -c wrangler.jobs.jsonc",
