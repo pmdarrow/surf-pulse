@@ -10,6 +10,7 @@ import {
   degToCardinal,
   formatDir,
   formatDegrees,
+  formatCompactElapsedTime,
   toTitleCase,
   formatSource,
   getStationUrl,
@@ -182,6 +183,30 @@ describe("formatDegrees", () => {
 
   it("rounds degrees", () => {
     expect(formatDegrees(45.7)).toBe("46°");
+  });
+});
+
+describe("formatCompactElapsedTime", () => {
+  const now = "2026-04-25T15:30:00.000Z";
+
+  it("formats elapsed minutes", () => {
+    expect(formatCompactElapsedTime("2026-04-25T15:16:00.000Z", now)).toBe("14min");
+  });
+
+  it("formats elapsed hours", () => {
+    expect(formatCompactElapsedTime("2026-04-25T01:30:00.000Z", now)).toBe("14hr");
+  });
+
+  it("formats elapsed days and hours", () => {
+    expect(formatCompactElapsedTime("2026-04-22T03:30:00.000Z", now)).toBe("3d 12hr");
+  });
+
+  it("omits zero trailing hours", () => {
+    expect(formatCompactElapsedTime("2026-04-22T15:30:00.000Z", now)).toBe("3d");
+  });
+
+  it("returns null for invalid timestamps", () => {
+    expect(formatCompactElapsedTime("nope", now)).toBeNull();
   });
 });
 

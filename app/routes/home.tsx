@@ -163,11 +163,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const tzCookie = request.headers.get("Cookie")?.match(/tz=([^;]+)/)?.[1];
   const timezone = tzCookie || "UTC";
 
-  return { stationData, preferences, timezone };
+  return { stationData, preferences, timezone, currentTime: now.toISOString() };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stationData, preferences: initialPreferences, timezone: serverTimezone } = loaderData;
+  const {
+    stationData,
+    preferences: initialPreferences,
+    timezone: serverTimezone,
+    currentTime,
+  } = loaderData;
   const [preferences, setPrefs] = useState<UserPreferences>(initialPreferences);
 
   // Use the browser's timezone on the client, falling back to the server-provided
@@ -221,6 +226,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               slots={slots}
               preferences={preferences}
               timezone={timezone}
+              currentTime={currentTime}
+              recentWindowSize={OBSERVATIONS_PER_STATION}
             />
           ))}
         </div>

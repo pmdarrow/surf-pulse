@@ -5,6 +5,7 @@ import {
   convertWaveHeight,
   convertTemperature,
   formatTime,
+  formatCompactElapsedTime,
   degToCardinal,
   formatSource,
   toTitleCase,
@@ -236,6 +237,7 @@ type Station = {
   latitude: number | null;
   longitude: number | null;
   availableFields: string | null;
+  latestObservationAt: string | null;
   webUrl: string | null;
 };
 
@@ -244,9 +246,18 @@ type Props = {
   slots: ObservationSlot[];
   preferences: UserPreferences;
   timezone: string;
+  currentTime: string;
+  recentWindowSize: number;
 };
 
-export function ObservationsTable({ station, slots, preferences, timezone }: Props) {
+export function ObservationsTable({
+  station,
+  slots,
+  preferences,
+  timezone,
+  currentTime,
+  recentWindowSize,
+}: Props) {
   // Extract observations from slots for column visibility calculation
   const observations = slots
     .filter((s): s is { type: "observation"; observation: Observation } => s.type === "observation")
@@ -307,6 +318,12 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
   const boldColumnKeys = new Set(
     visibleGroups.filter((g) => g.boldFirstColumn).map((g) => g.columns[0]?.key)
   );
+  const hasNoRecentObservations =
+    slots.length === 0 ||
+    (slots.length >= recentWindowSize && slots.every((slot) => slot.type === "missing"));
+  const lastObservationAge = station.latestObservationAt
+    ? formatCompactElapsedTime(station.latestObservationAt, currentTime)
+    : null;
 
   return (
     <Card className="py-0 gap-0 w-full sm:w-fit sm:max-w-full rounded-none sm:rounded-xl border-x-0 sm:border-x overflow-hidden">
@@ -333,9 +350,12 @@ export function ObservationsTable({ station, slots, preferences, timezone }: Pro
       </CardHeader>
 
       <CardContent className="p-0 overflow-x-auto">
-        {slots.length === 0 ? (
+        {hasNoRecentObservations ? (
           <p className="px-4 py-6 text-sm text-muted-foreground">
-            No observations available — station may be offline.
+            This station may be offline.
+            {lastObservationAge
+              ? ` Last observation was ${lastObservationAge} ago.`
+              : " No observations found."}
           </p>
         ) : (
           <Table>

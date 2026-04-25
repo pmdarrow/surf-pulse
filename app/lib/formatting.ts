@@ -90,6 +90,35 @@ export function formatTime(timestamp: string, timeZone?: string): string {
   });
 }
 
+export function formatCompactElapsedTime(
+  fromTimestamp: string,
+  toTimestamp: string
+): string | null {
+  const fromTime = new Date(fromTimestamp).getTime();
+  const toTime = new Date(toTimestamp).getTime();
+
+  if (Number.isNaN(fromTime) || Number.isNaN(toTime)) {
+    return null;
+  }
+
+  const totalMinutes = Math.max(0, Math.floor((toTime - fromTime) / 1000 / 60));
+
+  if (totalMinutes < 60) {
+    return `${totalMinutes}min`;
+  }
+
+  const totalHours = Math.floor(totalMinutes / 60);
+
+  if (totalHours < 24) {
+    return `${totalHours}hr`;
+  }
+
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+
+  return hours > 0 ? `${days}d ${hours}hr` : `${days}d`;
+}
+
 export function formatDir(degrees: number | null): string {
   if (degrees === null) return "—";
   return degToCardinal(degrees) ?? "—";
