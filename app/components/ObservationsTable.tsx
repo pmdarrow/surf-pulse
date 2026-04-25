@@ -353,9 +353,15 @@ export function ObservationsTable({
         {hasNoRecentObservations ? (
           <p className="px-4 py-6 text-sm text-muted-foreground">
             This station may be offline.
-            {lastObservationAge
-              ? ` Last observation was ${lastObservationAge} ago.`
-              : " No observations found."}
+            {lastObservationAge ? (
+              <>
+                {" Last observation was "}
+                <code>{lastObservationAge}</code>
+                {" ago."}
+              </>
+            ) : (
+              " No observations found."
+            )}
           </p>
         ) : (
           <Table>
