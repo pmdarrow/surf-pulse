@@ -28,6 +28,8 @@
     "crons": [
       // Scrape observations every 10 minutes
       "*/10 * * * *",
+      // Recompute station reporting cadences twice daily
+      "17 */12 * * *",
     ],
   },
 }

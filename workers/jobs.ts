@@ -17,6 +17,9 @@ interface JobsEnv {
   DB: D1Database;
 }
 
+const CRON_SCRAPE_OBSERVATIONS = "*/10 * * * *";
+const CRON_DETECT_REPORTING_INTERVAL = "17 */12 * * *";
+
 export default {
   /**
    * HTTP handler for manual job triggers.
@@ -141,23 +144,38 @@ export default {
 
     console.log(`[jobs] Cron triggered: ${controller.cron} at ${new Date().toISOString()}`);
 
-    // Currently only observations scrape runs on cron
-    const result = await scrapeObservations(db);
+    if (controller.cron === CRON_SCRAPE_OBSERVATIONS) {
+      const result = await scrapeObservations(db);
 
-    console.log(
-      `[jobs] Scrape complete: ${result.scraped} fetched, ${result.stored} stored, ${result.duplicates} duplicates`
-    );
+      console.log(
+        `[jobs] Scrape complete: ${result.scraped} fetched, ${result.stored} stored, ${result.duplicates} duplicates`
+      );
 
-    if (result.stationIds.length > 0) {
-      console.log(`[jobs] Successful stations: ${result.stationIds.join(", ")}`);
+      if (result.stationIds.length > 0) {
+        console.log(`[jobs] Successful stations: ${result.stationIds.join(", ")}`);
+      }
+
+      if (result.failed.length > 0) {
+        console.warn(`[jobs] Failed stations: ${result.failed.join(", ")}`);
+      }
+
+      if (result.skippedNoTimestamp.length > 0) {
+        console.warn(`[jobs] Skipped (no timestamp): ${result.skippedNoTimestamp.join(", ")}`);
+      }
+
+      return;
     }
 
-    if (result.failed.length > 0) {
-      console.warn(`[jobs] Failed stations: ${result.failed.join(", ")}`);
+    if (controller.cron === CRON_DETECT_REPORTING_INTERVAL) {
+      const result = await detectReportingInterval(db);
+
+      console.log(
+        `[jobs] Reporting interval detection complete: ${result.updated} updated, ${result.skipped} skipped`
+      );
+
+      return;
     }
 
-    if (result.skippedNoTimestamp.length > 0) {
-      console.warn(`[jobs] Skipped (no timestamp): ${result.skippedNoTimestamp.join(", ")}`);
-    }
+    console.warn(`[jobs] Unknown cron schedule: ${controller.cron}`);
   },
 } satisfies ExportedHandler<JobsEnv>;
