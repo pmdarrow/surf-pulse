@@ -1,0 +1,130 @@
+import { useState } from "react";
+import { and, eq, max, or, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { observations, stations, type Observation } from "@db/schema";
+import { PreferencesDropdown } from "@/components/PreferencesDropdown";
+import { StationMap } from "@/components/station-map/StationMap";
+import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
+import { toMapStation } from "@/lib/station-map";
+import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
+import type { Route } from "./+types/map";
+
+export function meta() {
+  return [{ title: "Station Map · Surf Pulse" }];
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const db = drizzle(context.cloudflare.env.DB);
+  const now = new Date();
+  const latestTimes = db
+    .select({
+      source: observations.source,
+      stationId: observations.stationId,
+      timestamp: max(observations.timestamp).as("latest_timestamp"),
+      windTimestamp: sql<string>`max(case when
+        ${observations.windSpeedKmh} is not null or ${observations.windGustKmh} is not null
+        or ${observations.windDirDeg} is not null then ${observations.timestamp} end)`.as(
+        "latest_wind_timestamp"
+      ),
+      waveTimestamp: sql<string>`max(case when
+        ${observations.sigWaveHeightM} is not null or ${observations.peakWavePeriodS} is not null
+        or ${observations.sigWavePeriodS} is not null or ${observations.meanWavePeriodS} is not null
+        or ${observations.waveDirDeg} is not null then ${observations.timestamp} end)`.as(
+        "latest_wave_timestamp"
+      ),
+    })
+    .from(observations)
+    .where(
+      or(
+        ...TRACKED_STATIONS.map((s) =>
+          and(eq(observations.source, s.source), eq(observations.stationId, s.stationId))
+        )
+      )
+    )
+    .groupBy(observations.source, observations.stationId)
+    .as("latest_times");
+
+  const [metadata, readings] = await Promise.all([
+    db
+      .select()
+      .from(stations)
+      .where(
+        or(
+          ...TRACKED_STATIONS.map((s) =>
+            and(eq(stations.source, s.source), eq(stations.stationId, s.stationId))
+          )
+        )
+      ),
+    db
+      .select({ observation: observations })
+      .from(observations)
+      .innerJoin(
+        latestTimes,
+        and(
+          eq(observations.source, latestTimes.source),
+          eq(observations.stationId, latestTimes.stationId),
+          or(
+            eq(observations.timestamp, latestTimes.timestamp),
+            eq(observations.timestamp, latestTimes.windTimestamp),
+            eq(observations.timestamp, latestTimes.waveTimestamp)
+          )
+        )
+      ),
+  ]);
+
+  const metadataById = new Map(metadata.map((station) => [stationKey(station), station]));
+  const readingsById = new Map<string, Observation[]>();
+  for (const { observation } of readings) {
+    const key = stationKey(observation);
+    const group = readingsById.get(key) ?? [];
+    group.push(observation);
+    readingsById.set(key, group);
+  }
+  const mapStations = TRACKED_STATIONS.map((tracked) =>
+    toMapStation(
+      tracked,
+      metadataById.get(stationKey(tracked)),
+      readingsById.get(stationKey(tracked)) ?? [],
+      now
+    )
+  ).filter((station) => station !== null);
+
+  return {
+    stations: mapStations,
+    missingLocations: TRACKED_STATIONS.length - mapStations.length,
+    preferences: parsePreferences(request.headers.get("Cookie")),
+    currentTime: now.toISOString(),
+  };
+}
+
+export default function MapPage({ loaderData }: Route.ComponentProps) {
+  const [preferences, setPrefs] = useState<UserPreferences>(loaderData.preferences);
+  const handlePreferencesChange = (next: UserPreferences) => {
+    setPrefs(next);
+    setPreferences(next);
+  };
+
+  return (
+    <main className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3">
+          <img src="/favicon.svg" alt="" className="size-8" />
+          <div>
+            <h1 className="text-xl font-bold text-primary">Surf Pulse</h1>
+            <p className="text-xs text-muted-foreground">
+              {loaderData.stations.length} stations · wind &amp; waves
+              {loaderData.missingLocations > 0 &&
+                ` · ${loaderData.missingLocations} awaiting coordinates`}
+            </p>
+          </div>
+        </div>
+        <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
+      </header>
+      <StationMap
+        stations={loaderData.stations}
+        units={preferences}
+        currentTime={loaderData.currentTime}
+      />
+    </main>
+  );
+}

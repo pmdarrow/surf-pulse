@@ -2,11 +2,12 @@
  * Tests for Environment Canada scraper.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./setup";
 import {
   fetchBuoyData,
+  fetchRecentBuoyData,
   fetchLandStationData,
   listBuoys,
   listLandStations,
@@ -14,6 +15,9 @@ import {
 
 // Import fixtures using Vite's ?raw suffix
 import buoyXml from "./fixtures/environment_canada_buoy_44258.xml?raw";
+import eastChedabuctoXml from "./fixtures/environment_canada_buoy_4400488.xml?raw";
+import westChedabuctoXml from "./fixtures/environment_canada_buoy_4400489.xml?raw";
+import windOnlyXml from "./fixtures/environment_canada_buoy_4400488_wind_only.xml?raw";
 import landStationXml from "./fixtures/environment_canada_land_station_aos.xml?raw";
 
 const buoyDirectoryHtml = `
@@ -183,6 +187,132 @@ describe("fetchBuoyData", () => {
     const result = await fetchBuoyData("44258");
 
     expect(result).toBeNull();
+  });
+});
+
+describe("Chedabucto buoy reports", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["4400488", eastChedabuctoXml, 0.4, 4.0, 0.3, 3.1, 0.6, 9.1, 0.5, 4.4, 29.2],
+    ["4400489", westChedabuctoXml, 0.3, 2.3, 0.2, 2.3, 0.5, 2.5, 0.4, 2.3, 28.1],
+  ] as const)(
+    "captures all wind and wave statistics for %s without inventing gusts or direction",
+    async (
+      id,
+      xml,
+      significantHeight,
+      significantPeriod,
+      meanHeight,
+      meanPeriod,
+      peakHeight,
+      peakPeriod,
+      maxAverageHeight,
+      maxAveragePeriod,
+      maxAverageWind
+    ) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-08T06:30:00Z"));
+      server.use(
+        http.get(`*/moored-buoys/*/${id}/`, () =>
+          HttpResponse.text(`<a href="2026-10-08-0600-${id}-AUTO-swob.xml">report</a>`)
+        ),
+        http.get(`*${id}-AUTO-swob.xml`, () => HttpResponse.text(xml))
+      );
+      const result = await fetchBuoyData(id);
+      expect(result).toMatchObject({
+        stationId: id,
+        timestamp: new Date("2026-10-08T06:00:00Z"),
+        sigWaveHeightM: significantHeight,
+        sigWavePeriodS: significantPeriod,
+        meanWaveHeightM: meanHeight,
+        meanWavePeriodS: meanPeriod,
+        peakWaveHeightM: peakHeight,
+        peakWavePeriodS: peakPeriod,
+        maxAvgWaveHeightM: maxAverageHeight,
+        maxAvgWavePeriodS: maxAveragePeriod,
+        maxAvgWindSpeedKmh: maxAverageWind,
+      });
+      expect(result!.windSpeedKmh).toBeGreaterThan(0);
+      expect(result!.windDirDeg).toBeGreaterThan(0);
+      expect(result!.airTempC).toBeGreaterThan(0);
+      expect(result!.seaTempC).toBeGreaterThan(0);
+      expect(result!.pressureHpa).toBeGreaterThan(1000);
+      expect(result!.windGustKmh).toBeUndefined();
+      expect(result!.maxWaveHeightM).toBeUndefined();
+      expect(result!.waveDirDeg).toBeUndefined();
+    }
+  );
+
+  it("uses valid aliases when the preferred field is missing, including zero values", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-08T06:30:00Z"));
+    const xml = eastChedabuctoXml
+      .replace(
+        'name="sig_wave_hgt_pst20mts" uom="m" value="0.4"',
+        'name="sig_wave_hgt_pst20mts" uom="m" value="0.0"'
+      )
+      .replace(
+        "<elements>",
+        '<elements><element name="avg_sig_wave_hgt_pst20mts" value="MSNG"/><element name="avg_wave_dir_pst20mts" value="0"/>'
+      )
+      .replace(
+        'name="avg_mslp_pst10mts" uom="hPa" value="1016.1"',
+        'name="avg_mslp_pst10mts" uom="hPa" value="MSNG"'
+      );
+    server.use(
+      http.get("*/moored-buoys/*/4400488/", () =>
+        HttpResponse.text('<a href="2026-10-08-0600-4400488-AUTO-swob.xml">report</a>')
+      ),
+      http.get("*4400488-AUTO-swob.xml", () => HttpResponse.text(xml))
+    );
+    expect(await fetchBuoyData("4400488")).toMatchObject({
+      sigWaveHeightM: 0,
+      waveDirDeg: 0,
+      pressureHpa: 1016.1,
+    });
+  });
+
+  it("imports earlier wave reports across midnight and preserves each report's time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-08T00:20:00Z"));
+    const yesterdayXml = eastChedabuctoXml.replaceAll(
+      "2026-10-08T06:00:00.000Z",
+      "2026-10-07T23:50:00.000Z"
+    );
+    const latestXml = windOnlyXml.replaceAll(
+      "2026-10-08T06:20:00.000Z",
+      "2026-10-08T00:10:00.000Z"
+    );
+    const requested: string[] = [];
+    server.use(
+      http.get("*/moored-buoys/*/4400488/", ({ request }) => {
+        requested.push(request.url);
+        return HttpResponse.text(
+          request.url.includes("20261007")
+            ? '<a href="2026-10-07-2350-4400488-AUTO-swob.xml">waves</a><a href="2026-10-07-1100-4400488-AUTO-swob.xml">too old</a>'
+            : '<a href="2026-10-08-0010-4400488-AUTO-swob.xml">wind</a><a href="2026-10-08-0000-4400488-AUTO-swob.xml">failed</a>'
+        );
+      }),
+      http.get("*2350-4400488-AUTO-swob.xml", () => HttpResponse.text(yesterdayXml)),
+      http.get("*0010-4400488-AUTO-swob.xml", () => HttpResponse.text(latestXml)),
+      http.get("*0000-4400488-AUTO-swob.xml", () => new HttpResponse(null, { status: 404 }))
+    );
+    const results = await fetchRecentBuoyData("4400488");
+    expect(requested).toHaveLength(2);
+    expect(requested.some((url) => url.includes("/20261007/WXO-DD/"))).toBe(true);
+    expect(requested.some((url) => url.includes("/today/"))).toBe(true);
+    expect(results).toHaveLength(2);
+    expect(results![0].timestamp).toEqual(new Date("2026-10-08T00:10:00Z"));
+    expect(results![0].windSpeedKmh).toBeGreaterThan(0);
+    expect(results![0].sigWaveHeightM).toBeUndefined();
+    expect(results![1].timestamp).toEqual(new Date("2026-10-07T23:50:00Z"));
+    expect(results![1].sigWaveHeightM).toBe(0.4);
+  });
+
+  it("returns null if no recent reports can be fetched", async () => {
+    server.use(http.get("*/moored-buoys/*", () => new HttpResponse(null, { status: 404 })));
+    expect(await fetchRecentBuoyData("4400488")).toBeNull();
   });
 });
 

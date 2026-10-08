@@ -56,6 +56,113 @@ function parseSwobXml(xmlText: string, name: string): string | undefined {
   return match?.[1] ?? match?.[2] ?? undefined;
 }
 
+/** Preserve the distinct statistics defined in the SWOB-ML product guide. */
+function parseBuoyObservation(stationId: string, xmlText: string): ObservationData {
+  const get = (name: string) => parseSwobXml(xmlText, name);
+  const number = (...names: string[]) => {
+    for (const name of names) {
+      const value = parseFloat(get(name));
+      if (value !== undefined) return value;
+    }
+    return undefined;
+  };
+
+  return {
+    stationId,
+    source: SOURCE,
+    timestamp: parseTimestamp(get("date_tm")),
+    windSpeedKmh: number("avg_wnd_spd_pst10mts"),
+    windGustKmh: number("max_wnd_spd_pst10mts"),
+    maxAvgWindSpeedKmh: number("max_avg_wnd_spd_pst10mts"),
+    windDirDeg: parseInt(get("avg_wnd_dir_pst10mts")),
+    sigWaveHeightM: number("avg_sig_wave_hgt_pst20mts", "sig_wave_hgt_pst20mts"),
+    sigWavePeriodS: number("avg_sig_wave_pd_pst20mts", "sig_wave_pd_pst20mts"),
+    maxWaveHeightM: number("max_wave_hgt_pst20mts"),
+    meanWaveHeightM: number("avg_wave_hgt_pst20mts"),
+    peakWaveHeightM: number("pk_wave_hgt_pst20mts"),
+    maxAvgWaveHeightM: number("avg_max_wave_hgt_pst20mts"),
+    maxAvgWavePeriodS: number("avg_max_wave_pd_pst20mts"),
+    peakWavePeriodS: number("pk_wave_pd_pst20mts"),
+    meanWavePeriodS: number("avg_wave_pd_pst20mts"),
+    waveDirDeg: number("avg_pk_wave_dir_pst20mts", "avg_wave_dir_pst20mts"),
+    waveSpreadDeg: number("pk_wave_dir_sprd_pst20mts", "avg_wave_dir_sprd_pst20mts"),
+    airTempC: number("avg_air_temp_pst10mts"),
+    seaTempC: number("avg_sea_sfc_temp_pst10mts"),
+    pressureHpa: number("avg_mslp_pst10mts", "avg_stn_pres_pst10mts"),
+  };
+}
+
+function buoyDirectory(stationId: string, date: Date, now: Date): string {
+  const extendedId =
+    stationId.length === 5
+      ? stationId.slice(0, 2) + "00" + stationId.slice(2)
+      : stationId.padStart(7, "0");
+  const day = date.toISOString().slice(0, 10).replace(/-/g, "");
+  // The "today" tree contains only the current UTC day. Older reports live in
+  // dated archive roots, including the previous day's reports just after midnight.
+  const currentDay = now.toISOString().slice(0, 10).replace(/-/g, "");
+  const root = day === currentDay ? "today" : `${day}/WXO-DD`;
+  return `https://dd.weather.gc.ca/${root}/observations/swob-ml/marine/moored-buoys/${day}/${extendedId}/`;
+}
+
+/**
+ * Import up to twelve hours of reports, including waves omitted by wind-only reports.
+ * Keep each report's observation time; never carry an old reading into a newer row.
+ */
+export async function fetchRecentBuoyData(stationId: string): Promise<ObservationData[] | null> {
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - 12 * 60 * 60 * 1000);
+  const directories = [
+    ...new Set([buoyDirectory(stationId, now, now), buoyDirectory(stationId, cutoff, now)]),
+  ];
+  const listings = await Promise.all(
+    directories.map(async (directory) => {
+      try {
+        const response = await fetch(directory);
+        if (!response.ok) return [];
+        const html = await response.text();
+        return [...html.matchAll(/href="(\d{4}-\d{2}-\d{2}-\d{4}-[^"/]+swob\.xml)"/g)].flatMap(
+          (match) => {
+            const filename = match[1];
+            const time = parseTimestamp(
+              `${filename.slice(0, 10)}T${filename.slice(11, 13)}:${filename.slice(13, 15)}:00Z`
+            );
+            return time && time >= cutoff && time <= now ? [directory + filename] : [];
+          }
+        );
+      } catch (error) {
+        console.warn(`[EC:${stationId}] Recent report listing failed:`, error);
+        return [];
+      }
+    })
+  );
+  // Bound requests even if a station starts publishing more frequently.
+  const urls = [...new Set(listings.flat())].sort().reverse().slice(0, 80);
+  const results: ObservationData[] = [];
+  for (let i = 0; i < urls.length; i += 4) {
+    const batch = await Promise.all(
+      urls.slice(i, i + 4).map(async (url) => {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) return null;
+          const observation = parseBuoyObservation(stationId, await response.text());
+          return observation.timestamp &&
+            observation.timestamp >= cutoff &&
+            observation.timestamp <= now
+            ? observation
+            : null;
+        } catch (error) {
+          console.warn(`[EC:${stationId}] Recent report fetch failed:`, error);
+          return null;
+        }
+      })
+    );
+    results.push(...batch.filter((observation) => observation !== null));
+  }
+  console.log(`[EC:${stationId}] Imported ${results.length} recent reports`);
+  return results.length > 0 ? results : null;
+}
+
 /**
  * GeoJSON Feature structure from GeoMet API.
  */
@@ -280,22 +387,7 @@ export async function fetchBuoyData(stationId: string): Promise<ObservationData 
       }
     }
 
-    return {
-      stationId,
-      source: SOURCE,
-      timestamp: observationTimestamp,
-      windSpeedKmh: parseFloat(get("avg_wnd_spd_pst10mts")),
-      windGustKmh: parseFloat(get("max_wnd_spd_pst10mts")),
-      windDirDeg: parseInt(get("avg_wnd_dir_pst10mts")),
-      sigWaveHeightM: parseFloat(get("avg_sig_wave_hgt_pst20mts")),
-      sigWavePeriodS: parseFloat(get("avg_sig_wave_pd_pst20mts")),
-      maxWaveHeightM: parseFloat(get("max_wave_hgt_pst20mts")),
-      peakWavePeriodS: parseFloat(get("pk_wave_pd_pst20mts")),
-      waveDirDeg: parseInt(get("avg_pk_wave_dir_pst20mts")),
-      airTempC: parseFloat(get("avg_air_temp_pst10mts")),
-      seaTempC: parseFloat(get("avg_sea_sfc_temp_pst10mts")),
-      pressureHpa: parseFloat(get("avg_mslp_pst10mts")),
-    };
+    return parseBuoyObservation(stationId, xmlText);
   } catch (error) {
     console.error(`[EC:${stationId}] Fetch error:`, error);
     return null;

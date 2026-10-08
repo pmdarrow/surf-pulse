@@ -48,11 +48,16 @@ export interface ObservationData {
   // Wind (km/h)
   windSpeedKmh?: number;
   windGustKmh?: number;
+  maxAvgWindSpeedKmh?: number;
   windDirDeg?: number;
 
   // Waves (meters, seconds)
   sigWaveHeightM?: number;
   maxWaveHeightM?: number;
+  meanWaveHeightM?: number;
+  peakWaveHeightM?: number;
+  maxAvgWaveHeightM?: number;
+  maxAvgWavePeriodS?: number;
   sigWavePeriodS?: number;
   peakWavePeriodS?: number;
   meanWavePeriodS?: number;

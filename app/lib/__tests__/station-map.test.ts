@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { toMapStation } from "../station-map";
+import { TRACKED_STATIONS, type TrackedStation } from "../stations";
+
+const tracked: TrackedStation = { source: "environment_canada", stationId: "44258" };
+const now = new Date("2026-10-08T12:00:00Z");
+const metadata = {
+  stationName: "HALIFAX HARBOUR",
+  stationType: "buoy" as const,
+  latitude: 44.5017,
+  longitude: -63.4026,
+  webUrl: null,
+};
+const reading = {
+  timestamp: "2026-10-08T11:00:00Z",
+  windSpeedKmh: 0,
+  windGustKmh: null,
+  windDirDeg: 0,
+  sigWaveHeightM: 0,
+  peakWavePeriodS: 12,
+  sigWavePeriodS: 9,
+  meanWavePeriodS: 6,
+  waveDirDeg: 270,
+};
+
+describe("station map readings", () => {
+  it("preserves calm readings and from bearings, and uses peak wave period", () => {
+    const station = toMapStation(tracked, metadata, [reading], now);
+    expect(station?.wind).toEqual({ speedKmh: 0, gustKmh: null, dirDeg: 0 });
+    expect(station?.swell).toEqual({ heightM: 0, periodS: 12, dirDeg: 270 });
+    expect(station?.stale).toBe(false);
+  });
+
+  it("falls back to significant, then mean period without mixing observations", () => {
+    expect(
+      toMapStation(tracked, metadata, [{ ...reading, peakWavePeriodS: null }], now)?.swell?.periodS
+    ).toBe(9);
+    expect(
+      toMapStation(
+        tracked,
+        metadata,
+        [{ ...reading, peakWavePeriodS: null, sigWavePeriodS: null }],
+        now
+      )?.swell?.periodS
+    ).toBe(6);
+  });
+
+  it("keeps a buoy visible with missing readings and flags old observations", () => {
+    const missing = toMapStation(tracked, metadata, [], now);
+    expect(missing?.wind).toBeNull();
+    expect(missing?.swell).toEqual({ heightM: null, periodS: null, dirDeg: null });
+    expect(missing?.stale).toBe(true);
+    expect(
+      toMapStation(tracked, metadata, [{ ...reading, timestamp: "2026-10-08T10:29:00Z" }], now)
+        ?.stale
+    ).toBe(true);
+  });
+
+  it("keeps wind and wave reports separate when the latest row contains only temperatures", () => {
+    const waves = { ...reading, timestamp: "2026-10-08T09:00:00Z", waveDirDeg: null };
+    const wind = {
+      ...reading,
+      timestamp: "2026-10-08T11:30:00Z",
+      windSpeedKmh: 24,
+      sigWaveHeightM: null,
+      peakWavePeriodS: null,
+      sigWavePeriodS: null,
+      meanWavePeriodS: null,
+      waveDirDeg: null,
+    };
+    const latest = {
+      ...wind,
+      timestamp: "2026-10-08T11:50:00Z",
+      windSpeedKmh: null,
+      windGustKmh: null,
+      windDirDeg: null,
+    };
+    const station = toMapStation(tracked, metadata, [waves, latest, wind], now);
+    expect(station?.wind?.speedKmh).toBe(24);
+    expect(station?.windTimestamp).toBe(wind.timestamp);
+    expect(station?.swell).toEqual({ heightM: 0, periodS: 12, dirDeg: null });
+    expect(station?.waveTimestamp).toBe(waves.timestamp);
+    expect(station?.timestamp).toBe(latest.timestamp);
+    expect(station?.stale).toBe(true);
+  });
+
+  it("does not fill missing wave fields from another report", () => {
+    const older = { ...reading, timestamp: "2026-10-08T10:50:00Z" };
+    const newer = { ...reading, timestamp: "2026-10-08T11:50:00Z", waveDirDeg: null };
+    const station = toMapStation(tracked, metadata, [newer, older], now);
+    expect(station?.swell?.dirDeg).toBeNull();
+    expect(station?.waveTimestamp).toBe(newer.timestamp);
+  });
+
+  it("shows only wind at land stations", () => {
+    const station = toMapStation(tracked, { ...metadata, stationType: "land" }, [reading], now);
+    expect(station?.kind).toBe("wind");
+    expect(station?.swell).toBeNull();
+  });
+
+  it("uses Jordan Basin's listed location before metadata arrives, then prefers stored coordinates", () => {
+    const jordan = TRACKED_STATIONS.find((station) => station.stationId === "44037")!;
+    expect(toMapStation(jordan, undefined, [], now)).toMatchObject({
+      id: "ndbc:44037",
+      name: "Jordan Basin",
+      latitude: 43.497,
+      longitude: -67.876,
+    });
+    expect(toMapStation(jordan, metadata, [], now)?.longitude).toBe(metadata.longitude);
+  });
+
+  it("omits stations with unknown or invalid coordinates rather than plotting them at zero", () => {
+    expect(toMapStation(tracked, undefined, [reading], now)).toBeNull();
+    expect(toMapStation(tracked, { ...metadata, latitude: 91 }, [reading], now)).toBeNull();
+    expect(toMapStation(tracked, { ...metadata, longitude: NaN }, [reading], now)).toBeNull();
+  });
+});

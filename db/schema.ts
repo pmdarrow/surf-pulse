@@ -80,11 +80,16 @@ export const observations = sqliteTable(
     // Wind (km/h)
     windSpeedKmh: real("wind_speed_kmh"),
     windGustKmh: real("wind_gust_kmh"),
+    maxAvgWindSpeedKmh: real("max_avg_wind_speed_kmh"),
     windDirDeg: real("wind_dir_deg"),
 
     // Waves (meters, seconds)
     sigWaveHeightM: real("sig_wave_height_m"),
     maxWaveHeightM: real("max_wave_height_m"),
+    meanWaveHeightM: real("mean_wave_height_m"),
+    peakWaveHeightM: real("peak_wave_height_m"),
+    maxAvgWaveHeightM: real("max_avg_wave_height_m"),
+    maxAvgWavePeriodS: real("max_avg_wave_period_s"),
     sigWavePeriodS: real("sig_wave_period_s"),
     peakWavePeriodS: real("peak_wave_period_s"),
     meanWavePeriodS: real("mean_wave_period_s"),

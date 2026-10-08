@@ -10,6 +10,7 @@ import { listStations as listLunaOceanStations } from "@scrapers/luna-ocean";
 import { listStations as listNdbcStations } from "@scrapers/ndbc";
 import { listStations as listSmartAtlanticStations } from "@scrapers/smart-atlantic";
 import type { StationInfo } from "@scrapers/base";
+import { isPausedStation } from "@/lib/stations";
 
 export interface ScrapeStationsResult {
   total: number;
@@ -80,28 +81,30 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
   // Fetch all station lists in parallel
   console.log("[scrape-stations] Fetching station lists from all sources...");
 
-  const [ecBuoys, ecLand, lunaOcean, smartAtlantic, ndbc] = await Promise.all([
-    listBuoys().catch((e) => {
-      console.error("[scrape-stations] Error fetching EC buoys:", e);
-      return [];
-    }),
-    listLandStations().catch((e) => {
-      console.error("[scrape-stations] Error fetching EC land stations:", e);
-      return [];
-    }),
-    listLunaOceanStations().catch((e) => {
-      console.error("[scrape-stations] Error fetching Luna Ocean stations:", e);
-      return [];
-    }),
-    listSmartAtlanticStations().catch((e) => {
-      console.error("[scrape-stations] Error fetching Smart Atlantic stations:", e);
-      return [];
-    }),
-    listNdbcStations({ buoysOnly: true, withMetData: true }).catch((e) => {
-      console.error("[scrape-stations] Error fetching NDBC stations:", e);
-      return [];
-    }),
-  ]);
+  const [ecBuoys, ecLand, lunaOcean, smartAtlantic, ndbc] = (
+    await Promise.all([
+      listBuoys().catch((e) => {
+        console.error("[scrape-stations] Error fetching EC buoys:", e);
+        return [];
+      }),
+      listLandStations().catch((e) => {
+        console.error("[scrape-stations] Error fetching EC land stations:", e);
+        return [];
+      }),
+      listLunaOceanStations().catch((e) => {
+        console.error("[scrape-stations] Error fetching Luna Ocean stations:", e);
+        return [];
+      }),
+      listSmartAtlanticStations().catch((e) => {
+        console.error("[scrape-stations] Error fetching Smart Atlantic stations:", e);
+        return [];
+      }),
+      listNdbcStations({ buoysOnly: true, withMetData: true }).catch((e) => {
+        console.error("[scrape-stations] Error fetching NDBC stations:", e);
+        return [];
+      }),
+    ])
+  ).map((stationList) => stationList.filter((station) => !isPausedStation(station)));
 
   console.log(
     `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}, NDBC=${ndbc.length}`

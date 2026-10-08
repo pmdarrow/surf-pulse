@@ -5,6 +5,10 @@
   --font-sans:
     ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
     "Noto Color Emoji";
+  --shadow-station-chip: 0 4px 14px color-mix(in srgb, var(--foreground) 16%, transparent);
+  --shadow-station-chip-selected:
+    0 0 0 2px var(--foreground), 0 2px 6px color-mix(in srgb, var(--foreground) 30%, transparent);
+  --drop-shadow-station-position: 0 1px 2px color-mix(in srgb, var(--foreground) 30%, transparent);
 }
 
 @theme inline {
@@ -38,6 +42,8 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-station-buoy: var(--station-buoy);
+  --color-station-land: var(--station-land);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -74,6 +80,8 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
+  --station-buoy: #0284c7; /* sky-600 */
+  --station-land: #ea580c; /* orange-600 */
   --sidebar: #f1f5f9; /* slate-100 */
   --sidebar-foreground: #0f172a; /* slate-900 */
   --sidebar-primary: #0891b2; /* cyan-600 */

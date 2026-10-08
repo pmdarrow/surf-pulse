@@ -122,6 +122,16 @@ curl http://localhost:8787/api/scrape-observations
 curl http://localhost:8787/api/scrape-stations
 ```
 
+The default table, map, and observation importer use the active list in `app/lib/stations.ts`.
+Herring Cove, Cross Island, and Wine Harbour are paused there and excluded from imports,
+including station metadata updates. Their historical data and scraper support are retained.
+Re-enable them explicitly if they return; there is no automatic restart date.
+
+Environment Canada buoy imports include the available reports from the last twelve hours,
+including previous-day archives. Chedabucto's significant, peak, average, and maximum average
+wave statistics are stored separately, as is maximum average wind speed. The map uses the
+latest wind and wave reports separately and shows their observation ages in station details.
+
 ### Triggering in production
 
 ```bash

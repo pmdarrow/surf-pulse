@@ -5,6 +5,7 @@ import { observations, stations, type Observation, type Station } from "@db/sche
 import { ObservationsTable } from "@/components/ObservationsTable";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
+import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
 import { mergeWithExpectedSlots, type ObservationSlot } from "@/lib/time-slots";
 import type { Route } from "./+types/home";
 
@@ -28,40 +29,6 @@ export function meta() {
   ];
 }
 
-type Source = "environment_canada" | "smart_atlantic" | "luna_ocean" | "ndbc";
-
-const STATION_ORDER: { source: Source; stationId: string }[] = [
-  { source: "environment_canada", stationId: "44258" }, // Halifax Harbour
-  { source: "smart_atlantic", stationId: "SMA_halifax" }, // Herring Cove
-  { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
-  { source: "luna_ocean", stationId: "SPOT-1285" }, // Cross Island
-  { source: "environment_canada", stationId: "CAOS" }, // Osborne Head
-  { source: "environment_canada", stationId: "CXLB" }, // Lunenburg
-  { source: "environment_canada", stationId: "CWWE" }, // Western Head
-  { source: "environment_canada", stationId: "CESB" }, // Shelburne Sandy Point
-  { source: "environment_canada", stationId: "CACP" }, // Baccaro Point
-  { source: "environment_canada", stationId: "CYQI" }, // Yarmouth
-  { source: "environment_canada", stationId: "CWVU" }, // Brier Island
-  { source: "environment_canada", stationId: "CWBV" }, // Beaver Island
-  { source: "environment_canada", stationId: "CWRN" }, // Hart Island
-  { source: "environment_canada", stationId: "CAUU" }, // Louisbourg
-  { source: "environment_canada", stationId: "CYQY" }, // Sydney Airport
-  { source: "environment_canada", stationId: "CXIB" }, // Ingonish Beach
-  { source: "environment_canada", stationId: "CWEF" }, // St. Paul Island
-  { source: "environment_canada", stationId: "CAHK" }, // Halifax Kootenay
-  { source: "ndbc", stationId: "44011" }, // Georges Bank
-  { source: "ndbc", stationId: "44027" }, // Jonesport
-  { source: "ndbc", stationId: "44037" }, // Jordan Basin
-  { source: "ndbc", stationId: "44034" }, // Eastern Maine Shelf
-  { source: "environment_canada", stationId: "44150" },
-  { source: "environment_canada", stationId: "44137" },
-  { source: "environment_canada", stationId: "44139" },
-  { source: "environment_canada", stationId: "4400488" }, // East Chedabucto Bay
-  { source: "environment_canada", stationId: "4400489" }, // West Chedabucto Bay
-];
-
-const stationKey = (s: { source: string; stationId: string }) => `${s.source}:${s.stationId}`;
-
 const OBSERVATIONS_PER_STATION = 12;
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -70,7 +37,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const now = new Date();
 
   // Build filter for stations query
-  const stationFilters = STATION_ORDER.map((s) =>
+  const stationFilters = TRACKED_STATIONS.map((s) =>
     and(eq(stations.source, s.source), eq(stations.stationId, s.stationId))
   );
 
@@ -88,7 +55,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   // Fetch last N observations per station in parallel
   const observationResults = await Promise.all(
-    STATION_ORDER.map(async (s) => {
+    TRACKED_STATIONS.map(async (s) => {
       const obs = await db
         .select()
         .from(observations)
@@ -106,7 +73,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   // Build station data in the defined order, merging with expected slots
-  const stationData = STATION_ORDER.map((s) => {
+  const stationData = TRACKED_STATIONS.map((s) => {
     const key = stationKey(s);
     const station: Station = stationMap.get(key) ?? {
       stationId: s.stationId,

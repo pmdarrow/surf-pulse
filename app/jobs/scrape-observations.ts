@@ -5,19 +5,25 @@
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { and, eq, sql } from "drizzle-orm";
 import { observations, stations } from "@db/schema";
-import { fetchBuoyData, fetchLandStationData } from "@scrapers/environment-canada";
+import { fetchRecentBuoyData, fetchLandStationData } from "@scrapers/environment-canada";
 import { fetchBuoyData as fetchLunaOceanData } from "@scrapers/luna-ocean";
 import { fetchBuoyData as fetchNdbcBuoyData } from "@scrapers/ndbc";
 import { fetchStationData } from "@scrapers/smart-atlantic";
 import type { DataSource, ObservationData } from "@scrapers/base";
+import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
 
 /** Data fields on ObservationData (excludes identity/time fields). */
 const DATA_FIELDS = [
   "windSpeedKmh",
   "windGustKmh",
+  "maxAvgWindSpeedKmh",
   "windDirDeg",
   "sigWaveHeightM",
   "maxWaveHeightM",
+  "meanWaveHeightM",
+  "peakWaveHeightM",
+  "maxAvgWaveHeightM",
+  "maxAvgWavePeriodS",
   "sigWavePeriodS",
   "peakWavePeriodS",
   "meanWavePeriodS",
@@ -106,9 +112,14 @@ export async function storeObservations(
         timestamp: timestampIso,
         windSpeedKmh: data.windSpeedKmh,
         windGustKmh: data.windGustKmh,
+        maxAvgWindSpeedKmh: data.maxAvgWindSpeedKmh,
         windDirDeg: data.windDirDeg,
         sigWaveHeightM: data.sigWaveHeightM,
         maxWaveHeightM: data.maxWaveHeightM,
+        meanWaveHeightM: data.meanWaveHeightM,
+        peakWaveHeightM: data.peakWaveHeightM,
+        maxAvgWaveHeightM: data.maxAvgWaveHeightM,
+        maxAvgWavePeriodS: data.maxAvgWavePeriodS,
         sigWavePeriodS: data.sigWavePeriodS,
         peakWavePeriodS: data.peakWavePeriodS,
         meanWavePeriodS: data.meanWavePeriodS,
@@ -202,36 +213,24 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
 
   console.log(`[scrape] Starting observation scrape at ${scrapeStartTime.toISOString()}`);
 
-  // Define stations with names for better logging
-  const stationFetches: StationFetch[] = [
-    { name: "environment_canada:44258", fetch: () => fetchBuoyData("44258") },
-    { name: "environment_canada:AOS", fetch: () => fetchLandStationData("AOS") },
-    { name: "environment_canada:XLB", fetch: () => fetchLandStationData("XLB") },
-    { name: "environment_canada:WWE", fetch: () => fetchLandStationData("WWE") },
-    { name: "environment_canada:CESB", fetch: () => fetchLandStationData("CESB") },
-    { name: "environment_canada:CACP", fetch: () => fetchLandStationData("CACP") },
-    { name: "environment_canada:CYQI", fetch: () => fetchLandStationData("CYQI") },
-    { name: "environment_canada:CWVU", fetch: () => fetchLandStationData("CWVU") },
-    { name: "environment_canada:CWBV", fetch: () => fetchLandStationData("CWBV") },
-    { name: "environment_canada:CWRN", fetch: () => fetchLandStationData("CWRN") },
-    { name: "environment_canada:CAUU", fetch: () => fetchLandStationData("CAUU") },
-    { name: "environment_canada:CYQY", fetch: () => fetchLandStationData("CYQY") },
-    { name: "environment_canada:CXIB", fetch: () => fetchLandStationData("CXIB") },
-    { name: "environment_canada:CWEF", fetch: () => fetchLandStationData("CWEF") },
-    { name: "environment_canada:CAHK", fetch: () => fetchLandStationData("CAHK") },
-    { name: "smart_atlantic:SMA_halifax", fetch: () => fetchStationData("SMA_halifax") },
-    { name: "luna_ocean:SPOT-31011C", fetch: () => fetchLunaOceanData("SPOT-31011C") },
-    { name: "luna_ocean:SPOT-1285", fetch: () => fetchLunaOceanData("SPOT-1285") },
-    { name: "environment_canada:44150", fetch: () => fetchBuoyData("44150") },
-    { name: "environment_canada:44137", fetch: () => fetchBuoyData("44137") },
-    { name: "environment_canada:44139", fetch: () => fetchBuoyData("44139") },
-    { name: "environment_canada:4400488", fetch: () => fetchBuoyData("4400488") },
-    { name: "environment_canada:4400489", fetch: () => fetchBuoyData("4400489") },
-    { name: "ndbc:44011", fetch: () => fetchNdbcBuoyData("44011") },
-    { name: "ndbc:44027", fetch: () => fetchNdbcBuoyData("44027") },
-    { name: "ndbc:44037", fetch: () => fetchNdbcBuoyData("44037") },
-    { name: "ndbc:44034", fetch: () => fetchNdbcBuoyData("44034") },
-  ];
+  // Import the same active stations shown by the table and map.
+  const stationFetches: StationFetch[] = TRACKED_STATIONS.map((station) => ({
+    name: stationKey(station),
+    fetch: () => {
+      switch (station.source) {
+        case "environment_canada":
+          return /^\d+$/.test(station.stationId)
+            ? fetchRecentBuoyData(station.stationId)
+            : fetchLandStationData(station.stationId);
+        case "ndbc":
+          return fetchNdbcBuoyData(station.stationId);
+        case "luna_ocean":
+          return fetchLunaOceanData(station.stationId);
+        case "smart_atlantic":
+          return fetchStationData(station.stationId);
+      }
+    },
+  }));
 
   // Fetch all stations in parallel
   const fetches = await Promise.allSettled(stationFetches.map((s) => s.fetch()));

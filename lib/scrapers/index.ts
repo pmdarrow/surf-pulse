@@ -8,6 +8,7 @@ export type { DataSource, ObservationData, StationInfo, StationType } from "./ba
 // Environment Canada
 export {
   fetchBuoyData as fetchEnvironmentCanadaBuoyData,
+  fetchRecentBuoyData as fetchRecentEnvironmentCanadaBuoyData,
   fetchLandStationData as fetchEnvironmentCanadaLandStationData,
   listBuoys as listEnvironmentCanadaBuoys,
   listLandStations as listEnvironmentCanadaLandStations,
