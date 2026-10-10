@@ -135,7 +135,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
           style: MAP_STYLE_URL,
           center: [-63.5, 44.5],
           zoom: 5,
-          attributionControl: { compact: true },
+          attributionControl: false,
           ...(stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {}),
         });
         dispose = () => {
