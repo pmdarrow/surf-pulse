@@ -2,25 +2,35 @@ import { convertWaveHeight, convertWindSpeed, kmhToKnots } from "@/lib/formattin
 import { WAVE_HEIGHT_LABELS, WIND_SPEED_LABELS } from "@/lib/preferences";
 import type { ChipUnits } from "./types";
 
-/** Wind colour stops, keyed off knots regardless of display unit. */
+/** Tint example's wind bands, keyed off knots regardless of display unit. */
 export const WIND_STOPS: [number, string][] = [
-  [0, "#94a3b8"], // calm — slate-400
-  [5, "#38bdf8"], // light — sky-400
-  [10, "#10b981"], // moderate — emerald-500
-  [15, "#eab308"], // fresh — yellow-500
-  [20, "#f97316"], // strong — orange-500
-  [27, "#ef4444"], // near gale — red-500
-  [34, "#a21caf"], // gale+ — fuchsia-700
+  [0, "#94a3b8"], // calm — slate
+  [5, "#38bdf8"], // light — sky
+  [10, "#10b981"], // moderate — emerald
+  [15, "#eab308"], // fresh — yellow
+  [20, "#f97316"], // strong — orange
+  [27, "#ef4444"], // near gale — red
+  [34, "#a21caf"], // gale+ — fuchsia
 ];
 
-/** Swell period stops (seconds) — longer period reads "deeper". */
+/** Original period bands, retained for marker lab comparisons. */
 export const PERIOD_STOPS: [number, string][] = [
+  [0, "#94a3b8"],
+  [6, "#5eead4"],
+  [8, "#14b8a6"],
+  [10, "#0ea5e9"],
+  [12, "#4f46e5"],
+  [14, "#7e22ce"],
+];
+
+/** Tint example's wave palette, mapped to height in metres regardless of display unit. */
+export const WAVE_HEIGHT_STOPS: [number, string][] = [
   [0, "#94a3b8"], // wind chop
-  [6, "#5eead4"], // teal-300
-  [8, "#14b8a6"], // teal-500
-  [10, "#0ea5e9"], // sky-500
-  [12, "#4f46e5"], // indigo-600
-  [14, "#7e22ce"], // purple-700
+  [0.5, "#5eead4"], // teal-300
+  [1, "#14b8a6"], // teal-500
+  [1.5, "#0ea5e9"], // sky-500
+  [2, "#4f46e5"], // indigo-600
+  [3, "#7e22ce"], // purple-700
 ];
 
 const MISSING = "#cbd5e1";
@@ -32,11 +42,36 @@ function pick(stops: [number, string][], value: number): string {
 }
 
 export function windColor(speedKmh: number | null): string {
-  return speedKmh === null ? MISSING : pick(WIND_STOPS, kmhToKnots(speedKmh) ?? 0);
+  return speedKmh === null || !Number.isFinite(speedKmh)
+    ? MISSING
+    : pick(WIND_STOPS, kmhToKnots(speedKmh) ?? 0);
+}
+
+export function waveHeightColor(heightM: number | null): string {
+  return heightM === null || !Number.isFinite(heightM) ? MISSING : pick(WAVE_HEIGHT_STOPS, heightM);
 }
 
 export function periodColor(periodS: number | null): string {
-  return periodS === null ? MISSING : pick(PERIOD_STOPS, periodS);
+  return periodS === null || !Number.isFinite(periodS) ? MISSING : pick(PERIOD_STOPS, periodS);
+}
+
+function readingTint(color: string): string {
+  return `color-mix(in srgb, ${color} 16%, var(--card))`;
+}
+
+export function windTint(speedKmh: number | null): string {
+  if (speedKmh === null || !Number.isFinite(speedKmh)) return "var(--card)";
+  return readingTint(windColor(speedKmh));
+}
+
+export function waveHeightTint(heightM: number | null): string {
+  if (heightM === null || !Number.isFinite(heightM)) return "var(--card)";
+  return readingTint(waveHeightColor(heightM));
+}
+
+export function periodTint(periodS: number | null): string {
+  if (periodS === null || !Number.isFinite(periodS)) return "var(--card)";
+  return readingTint(periodColor(periodS));
 }
 
 export function fmtWind(kmh: number | null, units: ChipUnits): string {

@@ -1,25 +1,20 @@
 import { type RouteConfig, type RouteConfigEntry, index, route } from "@react-router/dev/routes";
 
 /**
- * Prototype routes live in the gitignored `app/lab` folder. Load them when the
- * folder exists locally; never include them in production builds.
+ * Prototype routes live in the gitignored `app/lab` folder. The glob matches
+ * nothing when the folder is absent, and lab routes are skipped in production.
  */
-async function labRoutes(): Promise<RouteConfigEntry[]> {
-  const proc = (
-    globalThis as { process?: { env?: Record<string, string | undefined>; argv?: string[] } }
-  ).process;
-  if (proc?.env?.NODE_ENV === "production" || proc?.argv?.includes("build")) return [];
-  // Non-literal specifier so type-checking doesn't require the folder to exist.
-  const labRouteConfig = "./lab/routes.ts";
-  try {
-    return (await import(/* @vite-ignore */ labRouteConfig)).default as RouteConfigEntry[];
-  } catch {
-    return [];
-  }
-}
+const labModules = import.meta.glob<{ default: RouteConfigEntry[] }>("./lab/routes.ts", {
+  eager: true,
+});
+const isProduction =
+  import.meta.env.PROD ||
+  (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env?.NODE_ENV ===
+    "production";
+const labRoutes = isProduction ? [] : Object.values(labModules).flatMap((m) => m.default);
 
-export default (async () => [
+export default [
   index("routes/home.tsx"),
   route("map", "routes/map.tsx"),
-  ...(await labRoutes()),
-])() satisfies RouteConfig;
+  ...labRoutes,
+] satisfies RouteConfig;

@@ -4,7 +4,14 @@ export {
   STATION_CHIP_OFFSET,
   type StationChipProps,
 } from "./StationChip";
-export { PERIOD_STOPS, WIND_STOPS, periodColor, windColor } from "./scales";
+export {
+  PERIOD_STOPS,
+  WAVE_HEIGHT_STOPS,
+  WIND_STOPS,
+  periodColor,
+  waveHeightColor,
+  windColor,
+} from "./scales";
 export type { ChipUnits, StationChipData, SwellReading, WindReading } from "./types";
 
 /** Basemap the markers were designed against (OpenFreeMap "Bright", no token needed). */

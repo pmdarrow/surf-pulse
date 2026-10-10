@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { LocateFixed, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCompactElapsedTime, formatDegrees, formatDir, formatSource } from "@/lib/formatting";
 import type { MapStation } from "@/lib/station-map";
@@ -14,6 +14,7 @@ import {
   type ChipUnits,
 } from "./index";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
+import { labelAppearance, visibleStationLabels, type ScreenRect } from "./label-placement";
 
 interface Props {
   stations: MapStation[];
@@ -106,8 +107,9 @@ function StationDetails({
 
 export function StationMap({ stations, units, currentTime }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const fitRef = useRef<(() => void) | null>(null);
+  const updateLabelsRef = useRef<((selectedId: string | null) => void) | null>(null);
   const [mounted, setMounted] = useState<{ station: MapStation; element: HTMLDivElement }[]>([]);
+  const [visibleLabels, setVisibleLabels] = useState<Set<string>>(() => new Set());
   const [bearing, setBearing] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -138,14 +140,8 @@ export function StationMap({ stations, units, currentTime }: Props) {
         });
         dispose = () => {
           map.remove();
-          fitRef.current = null;
         };
-        fitRef.current = () => {
-          if (!bounds.isEmpty())
-            map.fitBounds(bounds, { padding, maxZoom: 9, bearing: 0, pitch: 0 });
-        };
-        map.addControl(new maplibre.NavigationControl(), "top-right");
-        map.addControl(new maplibre.ScaleControl({ unit: "nautical" }), "bottom-right");
+        map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
         map.on("rotate", () => setBearing(map.getBearing()));
         map.on("click", () => setSelectedId(null));
         map.on("load", () => {
@@ -168,11 +164,68 @@ export function StationMap({ stations, units, currentTime }: Props) {
             .addTo(map);
           return { station, element, marker };
         });
+        let frame = 0;
+        let activeId: string | null = null;
+        const updateLabels = () => {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (cancelled) return;
+            const zoom = map.getZoom();
+            const appearance = labelAppearance(zoom);
+            // Update before measuring so collision checks use the scaled label sizes.
+            container.style.setProperty("--station-label-scale", String(appearance.scale));
+            container.style.setProperty("--station-label-opacity", String(appearance.opacity));
+            const mapRect = container.getBoundingClientRect();
+            const relativeRect = (rect: DOMRect): ScreenRect => ({
+              left: rect.left - mapRect.left,
+              top: rect.top - mapRect.top,
+              right: rect.right - mapRect.left,
+              bottom: rect.bottom - mapRect.top,
+            });
+            const candidates = markers.flatMap(({ station, element }) => {
+              const label = element.querySelector<HTMLElement>("[data-station-label]");
+              if (!label) return [];
+              return [
+                {
+                  id: station.id,
+                  label: relativeRect(label.getBoundingClientRect()),
+                  position: relativeRect(element.getBoundingClientRect()),
+                  priority: (station.stale ? 2 : 0) + (station.kind === "buoy" ? 0 : 1),
+                },
+              ];
+            });
+            const obstacles = Array.from(
+              container.querySelectorAll<HTMLElement>(".maplibregl-ctrl")
+            ).map((control) => relativeRect(control.getBoundingClientRect()));
+            const next = visibleStationLabels(candidates, {
+              zoom,
+              viewport: { left: 4, top: 4, right: mapRect.width - 4, bottom: mapRect.height - 4 },
+              selectedId: activeId,
+              obstacles,
+            });
+            setVisibleLabels((previous) =>
+              previous.size === next.size && [...next].every((id) => previous.has(id))
+                ? previous
+                : next
+            );
+          });
+        };
+        updateLabelsRef.current = (id) => {
+          activeId = id;
+          updateLabels();
+        };
+        map.on("move", updateLabels);
+        map.on("resize", updateLabels);
+        const observer = new ResizeObserver(updateLabels);
+        observer.observe(container);
         setMounted(markers);
         dispose = () => {
+          cancelAnimationFrame(frame);
+          observer.disconnect();
           markers.forEach(({ marker }) => marker.remove());
           map.remove();
-          fitRef.current = null;
+          updateLabelsRef.current = null;
         };
       } catch {
         if (!cancelled) {
@@ -193,7 +246,8 @@ export function StationMap({ stations, units, currentTime }: Props) {
     for (const { station, element } of mounted) {
       element.style.zIndex = station.id === selectedId ? "10" : station.kind === "buoy" ? "2" : "1";
     }
-  }, [mounted, selectedId]);
+    updateLabelsRef.current?.(selectedId);
+  }, [mounted, selectedId, units]);
 
   return (
     <div className="relative isolate min-h-0 flex-1">
@@ -221,6 +275,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
               station={station}
               units={units}
               selected={station.id === selectedId}
+              labelVisible={visibleLabels.has(station.id)}
               mapBearing={bearing}
             />
           </button>,
@@ -228,20 +283,10 @@ export function StationMap({ stations, units, currentTime }: Props) {
           station.id
         )
       )}
-      <Button
-        variant="outline"
-        size="sm"
-        className="absolute top-3 left-3 z-10 bg-card/95"
-        onClick={() => fitRef.current?.()}
-        disabled={mounted.length === 0}
-      >
-        <LocateFixed className="size-4" />
-        All stations
-      </Button>
       {(loading || error) && (
         <p
           role="status"
-          className="absolute top-14 right-14 left-3 z-10 w-fit max-w-[calc(100%-4rem)] rounded-md border bg-card/95 px-3 py-2 text-sm shadow-sm"
+          className="absolute top-3 right-14 left-3 z-10 w-fit max-w-[calc(100%-4rem)] rounded-md border bg-card/95 px-3 py-2 text-sm shadow-sm"
         >
           {error ?? "Loading map…"}
         </p>
