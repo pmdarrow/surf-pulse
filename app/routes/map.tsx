@@ -99,14 +99,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export default function MapPage({ loaderData }: Route.ComponentProps) {
   const [preferences, setPrefs] = useState<UserPreferences>(loaderData.preferences);
+
   const handlePreferencesChange = (next: UserPreferences) => {
     setPrefs(next);
     setPreferences(next);
   };
 
   return (
-    <main className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
+    <main className="station-map-page flex flex-col overflow-hidden bg-background text-foreground select-none [-webkit-touch-callout:none]">
+      <header className="station-map-header flex shrink-0 flex-wrap items-center justify-between gap-2 border-b py-3">
         <div className="flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="size-8" />
           <div>

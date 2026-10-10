@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./map-controls.css";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCompactElapsedTime, formatDegrees, formatDir, formatSource } from "@/lib/formatting";
@@ -15,6 +17,7 @@ import {
 } from "./index";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
 import { labelAppearance, visibleStationLabels, type ScreenRect } from "./label-placement";
+import { MapCompass } from "./MapCompass";
 
 interface Props {
   stations: MapStation[];
@@ -64,7 +67,7 @@ function StationDetails({
   return (
     <section
       aria-label={`${station.name} details`}
-      className="absolute right-3 bottom-10 left-3 z-20 max-h-[50%] overflow-y-auto rounded-lg border bg-card/95 p-4 shadow-lg backdrop-blur-sm sm:right-auto sm:w-72"
+      className="absolute right-3 bottom-[calc(2.5rem+var(--map-bottom-inset,0px))] left-3 z-20 max-h-[50%] overflow-y-auto rounded-lg border bg-card/95 p-4 shadow-lg backdrop-blur-sm sm:right-auto sm:w-72"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -111,6 +114,9 @@ export function StationMap({ stations, units, currentTime }: Props) {
   const [mounted, setMounted] = useState<{ station: MapStation; element: HTMLDivElement }[]>([]);
   const [visibleLabels, setVisibleLabels] = useState<Set<string>>(() => new Set());
   const [bearing, setBearing] = useState(0);
+  const [compass, setCompass] = useState<{ map: MapLibreMap; element: HTMLDivElement } | null>(
+    null
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -141,7 +147,18 @@ export function StationMap({ stations, units, currentTime }: Props) {
         dispose = () => {
           map.remove();
         };
+        const compassElement = document.createElement("div");
+        compassElement.className = "maplibregl-ctrl station-compass-control";
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+        map.addControl(
+          {
+            onAdd: () => compassElement,
+            onRemove: () => compassElement.remove(),
+          },
+          "top-right"
+        );
+        setCompass({ map, element: compassElement });
+        setBearing(map.getBearing());
         map.on("rotate", () => setBearing(map.getBearing()));
         map.on("click", () => setSelectedId(null));
         map.on("load", () => {
@@ -217,7 +234,10 @@ export function StationMap({ stations, units, currentTime }: Props) {
         };
         map.on("move", updateLabels);
         map.on("resize", updateLabels);
-        const observer = new ResizeObserver(updateLabels);
+        const observer = new ResizeObserver(() => {
+          map.resize();
+          updateLabels();
+        });
         observer.observe(container);
         setMounted(markers);
         dispose = () => {
@@ -253,9 +273,10 @@ export function StationMap({ stations, units, currentTime }: Props) {
     <div className="relative isolate min-h-0 flex-1">
       <div
         ref={containerRef}
-        className="h-full w-full bg-muted"
+        className="station-map h-full w-full bg-muted"
         aria-label="Wind and buoy station map"
       />
+      {compass && createPortal(<MapCompass map={compass.map} bearing={bearing} />, compass.element)}
       {mounted.map(({ station, element }) =>
         createPortal(
           <button

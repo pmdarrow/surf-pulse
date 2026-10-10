@@ -1,0 +1,68 @@
+@reference "../../app.css";
+
+.station-map .maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin-top: 8px;
+  margin-right: 16px;
+}
+
+.station-map .maplibregl-ctrl button.station-compass-button,
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+  background-color: color-mix(in srgb, var(--card) 70%, transparent);
+}
+
+.station-map .maplibregl-ctrl button.station-compass-button:hover,
+.station-map .maplibregl-ctrl button.station-compass-button:active {
+  background-color: color-mix(in srgb, var(--card) 85%, transparent);
+}
+
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+  @apply overflow-hidden rounded-full border border-white/60 shadow-md backdrop-blur-md;
+  width: 36px;
+}
+
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) button {
+  width: 100%;
+  height: 36px;
+  border: 0;
+}
+
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) button:first-child {
+  border-radius: 18px 18px 0 0;
+}
+
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) button:last-child {
+  border-radius: 0 0 18px 18px;
+}
+
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) .maplibregl-ctrl-icon {
+  position: relative;
+  background-image: none;
+}
+
+.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) .maplibregl-ctrl-icon::before,
+.station-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--foreground);
+  transform: translate(-50%, -50%);
+}
+
+.station-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::after {
+  width: 1.5px;
+  height: 12px;
+}
+
+@media (width < 40rem) {
+  .station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+    display: none;
+  }
+}

@@ -103,3 +103,22 @@
     @apply rounded-sm outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px];
   }
 }
+
+.station-map-page {
+  height: 100lvh;
+  /* Keep details above the toolbar while the map fills the large viewport. */
+  --map-bottom-inset: max(env(safe-area-inset-bottom, 0px), calc(100lvh - 100dvh));
+}
+
+.station-map-header {
+  --map-header-gutter: 1rem;
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  padding-left: max(var(--map-header-gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--map-header-gutter), env(safe-area-inset-right, 0px));
+}
+
+@media (width >= 40rem) {
+  .station-map-header {
+    --map-header-gutter: 1.5rem;
+  }
+}
