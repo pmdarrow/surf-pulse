@@ -54,8 +54,126 @@ export function waveHeightColor(heightM: number | null): string {
   return heightM === null || !Number.isFinite(heightM) ? MISSING : pick(WAVE_HEIGHT_STOPS, heightM);
 }
 
+/** Chip background strength: enough to read the colour at a glance; much higher and yellow/orange get heavy. */
+const READING_TINT_SHARE = 0.3;
+
 function readingTint(color: string): string {
-  return `color-mix(in srgb, ${color} 16%, var(--card))`;
+  return `color-mix(in srgb, ${color} ${READING_TINT_SHARE * 100}%, var(--card))`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ink: readable versions of the reading colours                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Arrows and coloured numbers sit on their own tint, where bright colours like
+ * yellow or sky only reach ~1.5–2:1. "Ink" keeps the hue but darkens it just
+ * enough to meet WCAG AA for text (4.5:1) on that tint. Assumes the light
+ * theme's white card, which is what the tint mixes with.
+ */
+const MIN_INK_CONTRAST = 4.5;
+const FALLBACK_INK = "#0f172a"; // slate-900
+
+type Rgb = [number, number, number];
+
+const WHITE: Rgb = [1, 1, 1];
+
+function hexToRgb(hex: string): Rgb {
+  const digits = hex.replace("#", "");
+  const full = digits.length === 3 ? [...digits].map((d) => d + d).join("") : digits;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255) as Rgb;
+}
+
+function rgbToHex(rgb: Rgb): string {
+  return `#${rgb
+    .map((v) =>
+      Math.round(v * 255)
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("")}`;
+}
+
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toGamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+
+function luminance(rgb: Rgb): number {
+  const [r, g, b] = rgb.map(toLinear);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two sRGB colours. */
+export function contrastRatio(a: string | Rgb, b: string | Rgb): number {
+  const [la, lb] = [a, b].map((c) => luminance(typeof c === "string" ? hexToRgb(c) : c));
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+function rgbToOklch(rgb: Rgb): [number, number, number] {
+  const [r, g, b] = rgb.map(toLinear);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B), Math.atan2(B, A)];
+}
+
+/** OKLCH (hue in radians) to sRGB, or null when the colour is outside sRGB. */
+function oklchToRgb(L: number, C: number, h: number): Rgb | null {
+  const A = C * Math.cos(h);
+  const B = C * Math.sin(h);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const linear = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  if (linear.some((v) => v < -1e-4 || v > 1 + 1e-4)) return null;
+  return linear.map((v) => toGamma(Math.min(1, Math.max(0, v)))) as Rgb;
+}
+
+const inkCache = new Map<string, string>();
+
+/** Same hue as `color`, darkened (and desaturated only to stay in sRGB) until it reads on `background`. */
+function inkOn(color: string, background: Rgb): string {
+  const key = `${color}|${background.join(",")}`;
+  const cached = inkCache.get(key);
+  if (cached) return cached;
+  let ink = FALLBACK_INK;
+  const [l0, c0, h] = rgbToOklch(hexToRgb(color));
+  for (let L = l0; L > 0; L -= 0.005) {
+    let C = c0;
+    let rgb = oklchToRgb(L, C, h);
+    while (!rgb && C > 0) {
+      C = Math.max(0, C - 0.002);
+      rgb = oklchToRgb(L, C, h);
+    }
+    if (rgb && contrastRatio(rgb, background) >= MIN_INK_CONTRAST) {
+      ink = rgbToHex(rgb);
+      break;
+    }
+  }
+  inkCache.set(key, ink);
+  return ink;
+}
+
+/** Ink for a reading colour drawn on its own chip tint. */
+export function readingInk(color: string): string {
+  const tint = hexToRgb(color).map((v) => v * READING_TINT_SHARE + (1 - READING_TINT_SHARE)) as Rgb;
+  return inkOn(color, tint);
+}
+
+export function windInk(speedKmh: number | null): string {
+  if (speedKmh === null || !Number.isFinite(speedKmh)) return inkOn(MISSING, WHITE);
+  return readingInk(windColor(speedKmh));
+}
+
+export function waveHeightInk(heightM: number | null): string {
+  if (heightM === null || !Number.isFinite(heightM)) return inkOn(MISSING, WHITE);
+  return readingInk(waveHeightColor(heightM));
 }
 
 export function windTint(speedKmh: number | null): string {

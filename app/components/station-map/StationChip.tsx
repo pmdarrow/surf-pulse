@@ -19,9 +19,9 @@ import {
   fmtWind,
   heightUnit,
   screenTo,
-  waveHeightColor,
+  waveHeightInk,
   waveHeightTint,
-  windColor,
+  windInk,
   windTint,
   windUnit,
 } from "./scales";
@@ -112,7 +112,7 @@ function WindPart({
     >
       <WindDart
         deg={w?.dirDeg != null ? screenTo(w.dirDeg, mapBearing) : null}
-        color={windColor(w?.speedKmh ?? null)}
+        color={windInk(w?.speedKmh ?? null)}
       />
       <span>
         <span className={numberClassName}>{fmtWind(w?.speedKmh ?? null, units)}</span>
@@ -124,7 +124,7 @@ function WindPart({
 
 function SwellPart({ station, units, mapBearing }: StationChipProps) {
   const s = station.swell;
-  const color = waveHeightColor(s?.heightM ?? null);
+  const color = waveHeightInk(s?.heightM ?? null);
   return (
     <span
       data-station-waves
@@ -227,7 +227,12 @@ function ChipFrame({
             width: labelVisible ? (readingWidth ? readingWidth + 2 : "100%") : dotSize + 1,
             height: labelVisible ? height + 2 : dotSize + 1,
             borderRadius: labelVisible ? (height + 2) / 2 : buoy ? HALO_RADIUS + 0.5 : 4,
-            background: dotTint,
+            // Match both reading sections so the backing never exposes wave tint
+            // around the wind half. Dots keep their single station tint.
+            background:
+              labelVisible && splitReadings
+                ? `linear-gradient(to right, ${windBackground} ${seam * 100}%, ${waveBackground} ${seam * 100}%)`
+                : dotTint,
           }}
         />
       )}
@@ -302,8 +307,8 @@ function StationPosition({
   const buoy = station.kind === "buoy";
   const waveReading = buoy && station.swell !== null;
   const color = waveReading
-    ? waveHeightColor(station.swell?.heightM ?? null)
-    : windColor(station.wind?.speedKmh ?? null);
+    ? waveHeightInk(station.swell?.heightM ?? null)
+    : windInk(station.wind?.speedKmh ?? null);
   const tint = waveReading
     ? waveHeightTint(station.swell?.heightM ?? null)
     : windTint(station.wind?.speedKmh ?? null);

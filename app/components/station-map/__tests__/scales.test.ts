@@ -1,4 +1,17 @@
-import { fmtHeight, fmtPeriod, fmtWind, periodColor, screenTo, windColor } from "../scales";
+import {
+  WAVE_HEIGHT_STOPS,
+  WIND_STOPS,
+  contrastRatio,
+  fmtHeight,
+  fmtPeriod,
+  fmtWind,
+  periodColor,
+  readingInk,
+  screenTo,
+  waveHeightInk,
+  windColor,
+  windInk,
+} from "../scales";
 
 const KT = 1 / 0.539957; // 1 knot in km/h
 
@@ -21,6 +34,34 @@ describe("periodColor", () => {
     expect(periodColor(4)).toBe("#94a3b8");
     expect(periodColor(11)).toBe("#0ea5e9");
     expect(periodColor(16)).toBe("#7e22ce");
+  });
+});
+
+describe("reading ink", () => {
+  // The chip tint: the reading colour mixed 30% into the white card (sRGB).
+  const tintOf = (hex: string) =>
+    "#" +
+    [1, 3, 5]
+      .map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.3 + 255 * 0.7))
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("");
+
+  it.each([...WIND_STOPS, ...WAVE_HEIGHT_STOPS].map(([, color]) => color))(
+    "%s ink reads at AA on its own tint",
+    (color) => {
+      expect(contrastRatio(readingInk(color), tintOf(color))).toBeGreaterThanOrEqual(4.5);
+    }
+  );
+
+  it("keeps the hue family but darkens bright colours", () => {
+    const ink = readingInk("#eab308"); // yellow-500
+    expect(ink).not.toBe("#eab308");
+    expect(contrastRatio(ink, "#ffffff")).toBeGreaterThan(contrastRatio("#eab308", "#ffffff"));
+  });
+
+  it("uses ink against the plain card when a reading is missing", () => {
+    expect(contrastRatio(windInk(null), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(waveHeightInk(NaN), "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 });
 
