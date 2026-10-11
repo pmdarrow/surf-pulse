@@ -16,7 +16,13 @@ import {
   type ChipUnits,
 } from "./index";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
-import { labelAppearance, visibleStationLabels, type ScreenRect } from "./label-placement";
+import {
+  labelAppearance,
+  stationLabelPriority,
+  stationLabelLayouts,
+  type StationLabelLayout,
+  type ScreenRect,
+} from "./label-placement";
 import { MapCompass } from "./MapCompass";
 
 interface Props {
@@ -112,7 +118,9 @@ export function StationMap({ stations, units, currentTime }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const updateLabelsRef = useRef<((selectedId: string | null) => void) | null>(null);
   const [mounted, setMounted] = useState<{ station: MapStation; element: HTMLDivElement }[]>([]);
-  const [visibleLabels, setVisibleLabels] = useState<Set<string>>(() => new Set());
+  const [labelLayouts, setLabelLayouts] = useState<Map<string, StationLabelLayout>>(
+    () => new Map()
+  );
   const [bearing, setBearing] = useState(0);
   const [compass, setCompass] = useState<{ map: MapLibreMap; element: HTMLDivElement } | null>(
     null
@@ -172,10 +180,12 @@ export function StationMap({ stations, units, currentTime }: Props) {
 
         const markers = stations.map((station) => {
           const element = document.createElement("div");
+          element.dataset.stationId = station.id;
           const marker = new maplibre.Marker({
             element,
             anchor: STATION_CHIP_ANCHOR,
             offset: STATION_CHIP_OFFSET,
+            subpixelPositioning: true,
           })
             .setLngLat([station.longitude, station.latitude])
             .addTo(map);
@@ -183,16 +193,22 @@ export function StationMap({ stations, units, currentTime }: Props) {
         });
         let frame = 0;
         let activeId: string | null = null;
+        let previousLayouts: Map<string, StationLabelLayout> | undefined;
+        let previousZoom = map.getZoom();
+        let zoomDirection: "in" | "out" | "none" = "none";
         const updateLabels = () => {
           if (frame) return;
           frame = requestAnimationFrame(() => {
             frame = 0;
             if (cancelled) return;
             const zoom = map.getZoom();
+            if (Math.abs(zoom - previousZoom) > 0.000001) {
+              zoomDirection = zoom < previousZoom ? "out" : "in";
+            }
+            previousZoom = zoom;
             const appearance = labelAppearance(zoom);
             // Update before measuring so collision checks use the scaled label sizes.
             container.style.setProperty("--station-label-scale", String(appearance.scale));
-            container.style.setProperty("--station-label-opacity", String(appearance.opacity));
             const mapRect = container.getBoundingClientRect();
             const relativeRect = (rect: DOMRect): ScreenRect => ({
               left: rect.left - mapRect.left,
@@ -203,37 +219,74 @@ export function StationMap({ stations, units, currentTime }: Props) {
             const candidates = markers.flatMap(({ station, element }) => {
               const label = element.querySelector<HTMLElement>("[data-station-label]");
               if (!label) return [];
+              const anchor = element.querySelector<HTMLElement>("[data-station-chip]");
+              const labelRect = relativeRect(label.getBoundingClientRect());
+              const wind = label.querySelector<HTMLElement>("[data-station-wind]");
+              const waves = label.querySelector<HTMLElement>("[data-station-waves]");
+              let fullLabel: ScreenRect | undefined;
+              if (station.kind === "buoy" && wind && waves) {
+                const center = (labelRect.left + labelRect.right) / 2;
+                const waveWidth = waves.getBoundingClientRect().width;
+                const fullWidth = waveWidth + wind.getBoundingClientRect().width;
+                labelRect.left = center - waveWidth / 2;
+                labelRect.right = center + waveWidth / 2;
+                fullLabel = {
+                  ...labelRect,
+                  left: center - fullWidth / 2,
+                  right: center + fullWidth / 2,
+                };
+              }
+              const name = element.querySelector<HTMLElement>("[data-station-name]");
+              if (name) {
+                const nameRect = relativeRect(name.getBoundingClientRect());
+                for (const rect of fullLabel ? [labelRect, fullLabel] : [labelRect]) {
+                  rect.left = Math.min(rect.left, nameRect.left);
+                  rect.right = Math.max(rect.right, nameRect.right);
+                  rect.top = Math.min(rect.top, nameRect.top);
+                }
+              }
               return [
                 {
                   id: station.id,
-                  label: relativeRect(label.getBoundingClientRect()),
-                  position: relativeRect(element.getBoundingClientRect()),
-                  priority: (station.stale ? 2 : 0) + (station.kind === "buoy" ? 0 : 1),
+                  kind: station.kind,
+                  label: labelRect,
+                  fullLabel,
+                  // Reserve the selected station's position independently of its chip.
+                  position: anchor ? relativeRect(anchor.getBoundingClientRect()) : undefined,
+                  priority: stationLabelPriority(station),
                 },
               ];
             });
-            const obstacles = Array.from(
-              container.querySelectorAll<HTMLElement>(".maplibregl-ctrl")
-            ).map((control) => relativeRect(control.getBoundingClientRect()));
-            const next = visibleStationLabels(candidates, {
-              zoom,
-              viewport: { left: 4, top: 4, right: mapRect.width - 4, bottom: mapRect.height - 4 },
+            // Seed layout history only once all marker portals are mounted.
+            if (candidates.length !== markers.length) return;
+            const next = stationLabelLayouts(candidates, {
               selectedId: activeId,
-              obstacles,
+              previousLayouts,
+              zoomDirection,
             });
-            setVisibleLabels((previous) =>
-              previous.size === next.size && [...next].every((id) => previous.has(id))
+            previousLayouts = next;
+            setLabelLayouts((previous) =>
+              previous.size === next.size &&
+              [...next].every(([id, layout]) => previous.get(id) === layout)
                 ? previous
                 : next
             );
           });
         };
-        updateLabelsRef.current = (id) => {
-          activeId = id;
+        const resetZoomDirection = () => {
+          zoomDirection = "none";
+          previousZoom = map.getZoom();
           updateLabels();
         };
+        updateLabelsRef.current = (id) => {
+          activeId = id;
+          resetZoomDirection();
+        };
+        // Keep direction through the final zoom move and subsequent pans.
+        // Panning must not reveal detail removed while zooming out.
         map.on("move", updateLabels);
-        map.on("resize", updateLabels);
+        map.on("moveend", updateLabels);
+        map.on("resize", resetZoomDirection);
         const observer = new ResizeObserver(() => {
           map.resize();
           updateLabels();
@@ -264,8 +317,18 @@ export function StationMap({ stations, units, currentTime }: Props) {
 
   useEffect(() => {
     for (const { station, element } of mounted) {
-      element.style.zIndex = station.id === selectedId ? "10" : station.kind === "buoy" ? "2" : "1";
+      element.style.zIndex =
+        station.id === selectedId
+          ? "10"
+          : !labelLayouts.has(station.id)
+            ? "0"
+            : station.kind === "buoy"
+              ? "2"
+              : "1";
     }
+  }, [mounted, selectedId, labelLayouts]);
+
+  useEffect(() => {
     updateLabelsRef.current?.(selectedId);
   }, [mounted, selectedId, units]);
 
@@ -296,7 +359,8 @@ export function StationMap({ stations, units, currentTime }: Props) {
               station={station}
               units={units}
               selected={station.id === selectedId}
-              labelVisible={visibleLabels.has(station.id)}
+              labelVisible={labelLayouts.has(station.id)}
+              compact={labelLayouts.get(station.id) !== "full"}
               mapBearing={bearing}
             />
           </button>,

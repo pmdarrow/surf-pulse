@@ -1,5 +1,10 @@
 @reference "../../app.css";
 
+.station-map .maplibregl-ctrl-top-right {
+  /* Controls float above station chips, including the selected station. */
+  z-index: 11;
+}
+
 .station-map .maplibregl-ctrl-top-right .maplibregl-ctrl {
   margin-top: 8px;
   margin-right: 16px;
