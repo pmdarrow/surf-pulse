@@ -5,10 +5,22 @@
   --font-sans:
     ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
     "Noto Color Emoji";
-  --drop-shadow-station-chip: 0 1px 1.5px color-mix(in srgb, var(--foreground) 30%, transparent);
-  --drop-shadow-station-chip-selected: 0 2px 3px
-    color-mix(in srgb, var(--foreground) 30%, transparent);
   --drop-shadow-station-position: 0 1px 2px color-mix(in srgb, var(--foreground) 30%, transparent);
+}
+
+/*
+ * Station chips: a tight contact shadow plus a soft, offset ambient one, so they
+ * lift off the map. Plain utilities because a drop-shadow-* theme key can only
+ * hold one shadow (Tailwind wraps the whole value in a single drop-shadow()).
+ */
+@utility drop-shadow-station-chip {
+  filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--foreground) 30%, transparent))
+    drop-shadow(0 4px 6px color-mix(in srgb, var(--foreground) 18%, transparent));
+}
+
+@utility drop-shadow-station-chip-selected {
+  filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--foreground) 30%, transparent))
+    drop-shadow(0 6px 10px color-mix(in srgb, var(--foreground) 22%, transparent));
 }
 
 @theme inline {
