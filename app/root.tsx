@@ -26,7 +26,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
 
   return (
-    <html lang="en" className="bg-background">
+    <html
+      lang="en"
+      className={pathname === "/map" ? "station-map-document bg-background" : "bg-background"}
+    >
       <head>
         <meta charSet="utf-8" />
         <meta

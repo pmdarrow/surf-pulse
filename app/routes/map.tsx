@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { and, eq, max, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { observations, stations, type Observation } from "@db/schema";
@@ -99,6 +99,29 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export default function MapPage({ loaderData }: Route.ComponentProps) {
   const [preferences, setPrefs] = useState<UserPreferences>(loaderData.preferences);
+
+  useEffect(() => {
+    if (!CSS.supports("-webkit-touch-callout", "none") || !matchMedia("(pointer: coarse)").matches)
+      return;
+    const root = document.documentElement;
+    let previousHeight = 0;
+    const update = () => {
+      const portrait = matchMedia("(orientation: portrait)").matches;
+      const { width, height } = window.screen;
+      const screenHeight = portrait ? Math.max(width, height) : Math.min(width, height);
+      if (screenHeight === previousHeight) return;
+      previousHeight = screenHeight;
+      // Safari's large viewport excludes the lower screen strip on iOS.
+      // Extend the canvas through it while the document itself stays stationary.
+      root.style.setProperty("--map-page-height", `${screenHeight}px`);
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      root.style.removeProperty("--map-page-height");
+    };
+  }, []);
 
   const handlePreferencesChange = (next: UserPreferences) => {
     setPrefs(next);

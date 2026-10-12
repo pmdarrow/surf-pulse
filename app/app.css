@@ -10,17 +10,17 @@
 
 /*
  * Station chips: a tight contact shadow plus a soft, offset ambient one, so they
- * lift off the map. Plain utilities because a drop-shadow-* theme key can only
- * hold one shadow (Tailwind wraps the whole value in a single drop-shadow()).
+ * lift off the map. Box shadows follow the resizing surface without Safari's
+ * drop-shadow filter leaving a stale halo during the transition.
  */
-@utility drop-shadow-station-chip {
-  filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--foreground) 30%, transparent))
-    drop-shadow(0 4px 6px color-mix(in srgb, var(--foreground) 18%, transparent));
+@utility shadow-station-chip {
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--foreground) 30%, transparent),
+    0 4px 12px color-mix(in srgb, var(--foreground) 18%, transparent);
 }
 
-@utility drop-shadow-station-chip-selected {
-  filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--foreground) 30%, transparent))
-    drop-shadow(0 6px 10px color-mix(in srgb, var(--foreground) 22%, transparent));
+@utility shadow-station-chip-selected {
+  box-shadow: 0 6px 20px rgb(15 23 42 / 0.35);
 }
 
 @theme inline {
@@ -116,10 +116,18 @@
   }
 }
 
+.station-map-document,
+.station-map-document body {
+  /* The canvas can extend behind Safari's controls without scrolling the page. */
+  overflow: hidden;
+}
+
 .station-map-page {
-  height: 100lvh;
-  /* Keep details above the toolbar while the map fills the large viewport. */
-  --map-bottom-inset: max(env(safe-area-inset-bottom, 0px), calc(100lvh - 100dvh));
+  height: var(--map-page-height, 100lvh);
+  --map-bottom-inset: max(
+    env(safe-area-inset-bottom, 0px),
+    calc(var(--map-page-height, 100lvh) - 100dvh)
+  );
 }
 
 .station-map-header {

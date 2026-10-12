@@ -8,10 +8,11 @@
  * palette, keyed off wave height. Chevrons are omitted when direction is missing.
  *
  * Chips stay centered on the station coordinate, with a Halo dot when a chip
- * cannot fit. Selecting a buoy reveals its pin and attached pointer. Full buoy
- * chips add wind whenever there is room alongside the other station readings.
+ * cannot fit. Selecting a station lifts and enlarges its full reading beneath a
+ * name tag. Unselected buoy chips add wind whenever there is room alongside
+ * the other station readings.
  */
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   fmtHeight,
@@ -32,6 +33,13 @@ const POSITION_SIZE = 24;
 const HALO_RADIUS = 9;
 export const STATION_CHIP_OFFSET: [number, number] = [0, 0];
 
+export interface StationChipMeasurements {
+  width: number;
+  height: number;
+  windWidth: number;
+  waveWidth: number;
+}
+
 export interface StationChipProps {
   station: StationChipData;
   units: ChipUnits;
@@ -42,6 +50,8 @@ export interface StationChipProps {
   compact?: boolean;
   /** Current map bearing (`map.getBearing()`), so arrows stay true when rotated. */
   mapBearing?: number;
+  /** Natural reading dimensions, reported only when they change. */
+  onMeasure?: (size: StationChipMeasurements) => void;
 }
 
 const numberClassName = "text-[13px] font-bold tracking-[-0.2px]";
@@ -151,7 +161,7 @@ function ChipFrame({
   windBackground,
   waveBackground,
   splitReadings,
-  showPointer,
+  onMeasure,
 }: {
   children: ReactNode;
   station: StationChipData;
@@ -160,38 +170,48 @@ function ChipFrame({
   windBackground: string;
   waveBackground: string;
   splitReadings: boolean;
-  showPointer: boolean;
+  onMeasure?: StationChipProps["onMeasure"];
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
-  const gradientId = useId();
-  const [size, setSize] = useState({ width: 0, height: 0, windWidth: 0 });
+  const [size, setSize] = useState<StationChipMeasurements>({
+    width: 0,
+    height: 0,
+    windWidth: 0,
+    waveWidth: 0,
+  });
 
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
     const wind = body.querySelector<HTMLElement>("[data-station-wind]");
-    // Measure the natural widths so the pointer continues the correct tint,
-    // including when the two reading sections have different widths.
+    const waves = body.querySelector<HTMLElement>("[data-station-waves]");
+    let previous: StationChipMeasurements | undefined;
+    // Measure the natural widths so the backing matches both reading sections.
     const measure = () => {
       const next = {
         width: body.offsetWidth,
         height: body.offsetHeight,
         windWidth: wind?.offsetWidth ?? 0,
+        waveWidth: waves?.offsetWidth ?? 0,
       };
-      setSize((previous) =>
-        previous.width === next.width &&
+      if (
+        previous?.width === next.width &&
         previous.height === next.height &&
-        previous.windWidth === next.windWidth
-          ? previous
-          : next
-      );
+        previous.windWidth === next.windWidth &&
+        previous.waveWidth === next.waveWidth
+      )
+        return;
+      previous = next;
+      setSize(next);
+      onMeasure?.(next);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(body);
     if (wind) observer.observe(wind);
+    if (waves) observer.observe(waves);
     return () => observer.disconnect();
-  }, [splitReadings]);
+  }, [onMeasure]);
 
   const { width, height, windWidth } = size;
   const buoy = station.kind === "buoy";
@@ -202,73 +222,29 @@ function ChipFrame({
   const readingWidth = width - windInset;
   const hiddenInset = (readingWidth - dotSize) / 2;
   const radius = height / 2;
-  const center = readingWidth / 2;
   const seam = splitReadings && width ? windWidth / width : 0;
-  const bottomEdge = showPointer
-    ? `H${center + 6} L${center} ${height + 6} L${center - 6} ${height} H${radius}`
-    : `H${radius}`;
 
   return (
-    <div
-      data-station-pointer={showPointer || undefined}
-      className={cn("relative", showPointer && "pb-[6px]")}
-    >
-      {!showPointer && (
-        <div
-          data-station-surface
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border transition-[width,height,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            selected
-              ? "border-foreground drop-shadow-station-chip-selected"
-              : "border-foreground/6 drop-shadow-station-chip"
-          )}
-          style={{
-            width: labelVisible ? (readingWidth ? readingWidth + 2 : "100%") : dotSize + 1,
-            height: labelVisible ? height + 2 : dotSize + 1,
-            borderRadius: labelVisible ? (height + 2) / 2 : buoy ? HALO_RADIUS + 0.5 : 4,
-            // Match both reading sections so the backing never exposes wave tint
-            // around the wind half. Dots keep their single station tint.
-            background:
-              labelVisible && splitReadings
-                ? `linear-gradient(to right, ${windBackground} ${seam * 100}%, ${waveBackground} ${seam * 100}%)`
-                : dotTint,
-          }}
-        />
-      )}
-      {showPointer && width > 0 && (
-        <svg
-          data-station-frame
-          width={readingWidth + 2}
-          height={height + (showPointer ? 8 : 2)}
-          viewBox={`-1 -1 ${readingWidth + 2} ${height + (showPointer ? 8 : 2)}`}
-          preserveAspectRatio="none"
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute -top-px left-1/2 -translate-x-1/2 overflow-visible transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            selected ? "drop-shadow-station-chip-selected" : "drop-shadow-station-chip"
-          )}
-          style={{ width: readingWidth + 2 }}
-        >
-          <defs>
-            <linearGradient id={gradientId}>
-              <stop offset={0} stopColor={windBackground} />
-              <stop offset={seam} stopColor={windBackground} />
-              <stop offset={seam} stopColor={waveBackground} />
-              <stop offset={1} stopColor={waveBackground} />
-            </linearGradient>
-          </defs>
-          <path
-            d={`M${radius} 0 H${readingWidth - radius} A${radius} ${radius} 0 0 1 ${readingWidth - radius} ${height}
-              ${bottomEdge}
-              A${radius} ${radius} 0 0 1 ${radius} 0 Z`}
-            fill={`url(#${gradientId})`}
-            strokeWidth={selected ? 2 : 1}
-            strokeLinejoin="round"
-            className={selected ? "stroke-foreground" : "stroke-foreground/6"}
-          />
-        </svg>
-      )}
+    <div className="relative">
+      <div
+        data-station-surface
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-foreground/6 transition-[width,height,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          selected ? "shadow-station-chip-selected" : "shadow-station-chip"
+        )}
+        style={{
+          width: labelVisible ? (readingWidth ? readingWidth + 2 : "100%") : dotSize + 1,
+          height: labelVisible ? height + 2 : dotSize + 1,
+          borderRadius: labelVisible ? (height + 2) / 2 : buoy ? HALO_RADIUS + 0.5 : 4,
+          // Match both reading sections so the backing never exposes wave tint
+          // around the wind half. Dots keep their single station tint.
+          background:
+            labelVisible && splitReadings
+              ? `linear-gradient(to right, ${windBackground} ${seam * 100}%, ${waveBackground} ${seam * 100}%)`
+              : dotTint,
+        }}
+      />
       {/* Both halves stay at their natural widths for collision checks. Reveal
           wind by moving and unclipping the paint, without resizing the layout. */}
       <div
@@ -288,20 +264,16 @@ function ChipFrame({
       >
         {children}
       </div>
-      {!showPointer && <StationPosition station={station} centerOnly visible={!labelVisible} />}
+      <StationPosition station={station} visible={!labelVisible} />
     </div>
   );
 }
 
 function StationPosition({
   station,
-  selected,
-  centerOnly = false,
   visible = true,
 }: {
   station: StationChipData;
-  selected?: boolean;
-  centerOnly?: boolean;
   visible?: boolean;
 }) {
   const buoy = station.kind === "buoy";
@@ -309,48 +281,23 @@ function StationPosition({
   const color = waveReading
     ? waveHeightInk(station.swell?.heightM ?? null)
     : windInk(station.wind?.speedKmh ?? null);
-  const tint = waveReading
-    ? waveHeightTint(station.swell?.heightM ?? null)
-    : windTint(station.wind?.speedKmh ?? null);
 
   return (
     <svg
       data-station-position={visible || undefined}
-      data-station-dot={centerOnly || undefined}
+      data-station-dot
       width={POSITION_SIZE}
       height={POSITION_SIZE}
       viewBox="-12 -12 24 24"
       aria-hidden
-      className={cn(
-        "absolute block overflow-visible",
-        centerOnly
-          ? "pointer-events-none top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none"
-          : "bottom-0 left-0"
-      )}
-      style={centerOnly ? { opacity: visible ? 1 : 0, scale: visible ? 1 : 0.5 } : undefined}
+      className="pointer-events-none absolute top-1/2 left-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-visible transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none"
+      style={{ opacity: visible ? 1 : 0, scale: visible ? 1 : 0.5 }}
     >
-      {selected && (
-        <circle r={HALO_RADIUS + 2} strokeWidth={1.5} className="fill-card/90 stroke-ring" />
-      )}
-      <g className="drop-shadow-station-position" fill={tint}>
-        {!centerOnly &&
-          (buoy ? (
-            <circle r={HALO_RADIUS} strokeOpacity={0.08} className="stroke-foreground" />
-          ) : (
-            <rect
-              x={-8}
-              y={-8}
-              width={16}
-              height={16}
-              rx={4}
-              strokeOpacity={0.08}
-              className="stroke-foreground"
-            />
-          ))}
+      <g className="drop-shadow-station-position" fill={color}>
         {buoy ? (
-          <circle r={3.2} fill={color} />
+          <circle r={3.2} />
         ) : (
-          <rect x={-2.88} y={-2.88} width={5.76} height={5.76} rx={1.4} fill={color} />
+          <rect x={-2.88} y={-2.88} width={5.76} height={5.76} rx={1.4} />
         )}
       </g>
     </svg>
@@ -361,14 +308,22 @@ function StationPosition({
 /* Chip                                                                 */
 /* ------------------------------------------------------------------ */
 
-export function StationChip(props: StationChipProps) {
-  const { station, selected, labelVisible = true, compact = false } = props;
+export const StationChip = memo(function StationChip(props: StationChipProps) {
+  const {
+    station,
+    selected,
+    labelVisible: normalLabelVisible = true,
+    compact: normalCompact = false,
+    onMeasure,
+  } = props;
+  // Selection always shows the full reading, independently of collision placement.
+  const labelVisible = selected || normalLabelVisible;
+  const compact = !selected && normalCompact;
   const showSwell = station.kind === "buoy";
   const showWind = station.kind === "wind" || (!compact && station.wind !== null);
   // Keep the natural wind width measurable while it is absent from a compact buoy.
   const measureWind = compact && station.kind === "buoy" && station.wind !== null && showSwell;
   const splitReadings = showWind && showSwell;
-  const showPointer = selected === true && station.kind === "buoy";
   const windBackground = windTint(station.wind?.speedKmh ?? null);
   const waveBackground = waveHeightTint(station.swell?.heightM ?? null);
 
@@ -378,22 +333,22 @@ export function StationChip(props: StationChipProps) {
       data-station-layout={compact ? "compact" : "full"}
       data-station-presentation={labelVisible ? "chip" : "dot"}
       title={station.name}
-      style={{ scale: selected ? 1 : "var(--station-label-scale, 1)" }}
       className="relative size-[24px] origin-center cursor-pointer font-sans leading-none whitespace-nowrap text-foreground tabular-nums select-none"
     >
       <div
         data-station-label
         aria-hidden={!labelVisible}
-        className={cn(
-          "pointer-events-none absolute left-1/2 w-max -translate-x-1/2",
-          showPointer ? "bottom-[26px] origin-bottom" : "top-1/2 -translate-y-1/2"
-        )}
+        className="pointer-events-none absolute top-1/2 left-1/2 w-max origin-bottom transition-[scale,translate] duration-200 ease-out motion-reduce:transition-none"
+        style={{
+          scale: selected ? 1.12 : 1,
+          translate: selected ? "-50% calc(-50% - 6px)" : "-50% -50%",
+        }}
       >
         <div className={cn("relative", station.stale && labelVisible && "opacity-50 grayscale")}>
           {selected && (
             <div
               data-station-name
-              className="pointer-events-auto absolute bottom-[calc(100%+3px)] left-1/2 -translate-x-1/2 rounded-sm bg-foreground px-[5px] py-0.5 text-[10px] font-semibold text-card"
+              className="pointer-events-auto absolute bottom-[calc(100%+4px)] left-1/2 -translate-x-1/2 rounded-sm bg-foreground px-[5px] py-0.5 text-[10px] font-semibold text-card"
             >
               {station.name}
             </div>
@@ -405,7 +360,7 @@ export function StationChip(props: StationChipProps) {
             windBackground={showWind ? windBackground : waveBackground}
             waveBackground={showSwell ? waveBackground : windBackground}
             splitReadings={splitReadings}
-            showPointer={showPointer}
+            onMeasure={onMeasure}
           >
             {(showWind || measureWind) && (
               <WindPart {...props} divider={showSwell} measureOnly={measureWind} />
@@ -414,7 +369,6 @@ export function StationChip(props: StationChipProps) {
           </ChipFrame>
         </div>
       </div>
-      {showPointer && <StationPosition station={station} selected={selected} />}
     </div>
   );
-}
+});

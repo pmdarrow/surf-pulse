@@ -46,7 +46,7 @@ describe("StationChip layouts", () => {
     expect(crowded).toContain("data-station-position");
   });
 
-  it("shows both buoy readings and reveals the pin and pointer only when selected", () => {
+  it("shows both buoy readings and highlights the selected chip without a pin or pointer", () => {
     const html = renderToStaticMarkup(<StationChip station={buoy} units={units} />);
     expect(html).toContain('data-station-layout="full"');
     expect(html).toContain('data-station-wind="reading"');
@@ -56,8 +56,43 @@ describe("StationChip layouts", () => {
     const selectedHtml = renderToStaticMarkup(
       <StationChip station={buoy} units={units} selected />
     );
-    expect(selectedHtml).toContain("data-station-position");
-    expect(selectedHtml).toContain('data-station-pointer="true"');
+    expect(selectedHtml).not.toContain("data-station-position");
+    expect(selectedHtml).not.toContain("data-station-pointer");
+    expect(selectedHtml).toContain("data-station-name");
+    expect(selectedHtml).toContain("Test buoy");
+    expect(selectedHtml).toContain("shadow-station-chip-selected");
+  });
+
+  it.each([
+    { compact: true, labelVisible: true },
+    { compact: true, labelVisible: false },
+    { compact: false, labelVisible: false },
+  ])("selects a buoy's full wind and wave readings from %o", (normalLayout) => {
+    const html = renderToStaticMarkup(
+      <StationChip station={buoy} units={units} {...normalLayout} selected />
+    );
+    expect(html).toContain('data-station-layout="full"');
+    expect(html).toContain('data-station-presentation="chip"');
+    expect(html).toContain('data-station-wind="reading"');
+    expect(html).not.toContain('data-station-wind="measurement"');
+    expect(html).toContain("data-station-waves");
+    expect(html).toContain("data-station-name");
+    expect(html).not.toContain("data-station-position");
+  });
+
+  it("reveals a selected wind station even when its normal reading is hidden", () => {
+    const html = renderToStaticMarkup(
+      <StationChip
+        station={{ ...buoy, kind: "wind", swell: null }}
+        units={units}
+        compact
+        labelVisible={false}
+        selected
+      />
+    );
+    expect(html).toContain('data-station-presentation="chip"');
+    expect(html).toContain('data-station-wind="reading"');
+    expect(html).not.toContain("data-station-position");
   });
 
   it("keeps missing wave readings as placeholders rather than substituting wind", () => {

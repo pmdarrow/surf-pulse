@@ -3,6 +3,7 @@ export {
   STATION_CHIP_ANCHOR,
   STATION_CHIP_OFFSET,
   type StationChipProps,
+  type StationChipMeasurements,
 } from "./StationChip";
 export {
   PERIOD_STOPS,

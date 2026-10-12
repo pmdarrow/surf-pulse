@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-controls.css";
@@ -14,6 +13,7 @@ import {
   STATION_CHIP_ANCHOR,
   STATION_CHIP_OFFSET,
   type ChipUnits,
+  type StationChipMeasurements,
 } from "./index";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
 import {
@@ -23,7 +23,9 @@ import {
   type StationLabelLayout,
   type ScreenRect,
 } from "./label-placement";
-import { MapCompass } from "./MapCompass";
+
+// TEMP: keep zoom scaling off during the iOS performance check.
+const STATION_CHIP_ZOOM_SCALING_DISABLED = true;
 
 interface Props {
   stations: MapStation[];
@@ -116,14 +118,16 @@ function StationDetails({
 
 export function StationMap({ stations, units, currentTime }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const updateLabelsRef = useRef<((selectedId: string | null) => void) | null>(null);
-  const [mounted, setMounted] = useState<{ station: MapStation; element: HTMLDivElement }[]>([]);
+  const updateLabelsRef = useRef<(() => void) | null>(null);
+  const [mounted, setMounted] = useState<
+    {
+      station: MapStation;
+      element: HTMLDivElement;
+      onMeasure: (size: StationChipMeasurements) => void;
+    }[]
+  >([]);
   const [labelLayouts, setLabelLayouts] = useState<Map<string, StationLabelLayout>>(
     () => new Map()
-  );
-  const [bearing, setBearing] = useState(0);
-  const [compass, setCompass] = useState<{ map: MapLibreMap; element: HTMLDivElement } | null>(
-    null
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -143,31 +147,32 @@ export function StationMap({ stations, units, currentTime }: Props) {
         maplibre.setWorkerUrl(workerUrl);
         const bounds = new maplibre.LngLatBounds();
         for (const station of stations) bounds.extend([station.longitude, station.latitude]);
-        const padding = { top: 65, bottom: 100, left: 100, right: 100 };
+        const padding = {
+          top: 65,
+          // Keep the initial station bounds within the visible map, even when
+          // the canvas extends behind Safari's bottom controls.
+          bottom: Math.max(100, container.getBoundingClientRect().bottom - window.innerHeight),
+          left: 100,
+          right: 100,
+        };
         const map = new maplibre.Map({
           container,
           style: MAP_STYLE_URL,
           center: [-63.5, 44.5],
           zoom: 5,
+          bearing: 0,
+          dragRotate: false,
+          touchPitch: false,
           attributionControl: false,
           ...(stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {}),
         });
+        // Keep the map north-up while retaining pinch zoom and keyboard pan/zoom.
+        map.touchZoomRotate.disableRotation();
+        map.keyboard.disableRotation();
         dispose = () => {
           map.remove();
         };
-        const compassElement = document.createElement("div");
-        compassElement.className = "maplibregl-ctrl station-compass-control";
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
-        map.addControl(
-          {
-            onAdd: () => compassElement,
-            onRemove: () => compassElement.remove(),
-          },
-          "top-right"
-        );
-        setCompass({ map, element: compassElement });
-        setBearing(map.getBearing());
-        map.on("rotate", () => setBearing(map.getBearing()));
         map.on("click", () => setSelectedId(null));
         map.on("load", () => {
           setLoading(false);
@@ -178,6 +183,11 @@ export function StationMap({ stations, units, currentTime }: Props) {
           setError("Some map tiles could not load. Reload the page to try again.");
         });
 
+        const measurements = new Map<
+          string,
+          { size: StationChipMeasurements; chip: HTMLElement }
+        >();
+        let measurementVersion = 0;
         const markers = stations.map((station) => {
           const element = document.createElement("div");
           element.dataset.stationId = station.id;
@@ -189,99 +199,107 @@ export function StationMap({ stations, units, currentTime }: Props) {
           })
             .setLngLat([station.longitude, station.latitude])
             .addTo(map);
-          return { station, element, marker };
+          const onMeasure = (size: StationChipMeasurements) => {
+            if (cancelled) return;
+            const chip = element.querySelector<HTMLElement>("[data-station-chip]");
+            if (!chip) return;
+            if (previousScale !== undefined && measurements.get(station.id)?.chip !== chip)
+              chip.style.scale = String(previousScale);
+            measurements.set(station.id, { size, chip });
+            measurementVersion++;
+            updateLabels();
+          };
+          return { station, element, marker, onMeasure };
         });
         let frame = 0;
-        let activeId: string | null = null;
         let previousLayouts: Map<string, StationLabelLayout> | undefined;
         let previousZoom = map.getZoom();
         let zoomDirection: "in" | "out" | "none" = "none";
+        let previousScale: number | undefined;
+        let previousView:
+          | { zoom: number; bearing: number; pitch: number; measurements: number }
+          | undefined;
         const updateLabels = () => {
           if (frame) return;
           frame = requestAnimationFrame(() => {
             frame = 0;
             if (cancelled) return;
             const zoom = map.getZoom();
+            const bearing = map.getBearing();
+            const pitch = map.getPitch();
+            // A pan only translates the same collision layout. Reuse it.
+            if (
+              previousView?.zoom === zoom &&
+              previousView.bearing === bearing &&
+              previousView.pitch === pitch &&
+              previousView.measurements === measurementVersion
+            )
+              return;
             if (Math.abs(zoom - previousZoom) > 0.000001) {
               zoomDirection = zoom < previousZoom ? "out" : "in";
             }
             previousZoom = zoom;
-            const appearance = labelAppearance(zoom);
-            // Update before measuring so collision checks use the scaled label sizes.
-            container.style.setProperty("--station-label-scale", String(appearance.scale));
-            const mapRect = container.getBoundingClientRect();
-            const relativeRect = (rect: DOMRect): ScreenRect => ({
-              left: rect.left - mapRect.left,
-              top: rect.top - mapRect.top,
-              right: rect.right - mapRect.left,
-              bottom: rect.bottom - mapRect.top,
-            });
-            const candidates = markers.flatMap(({ station, element }) => {
-              const label = element.querySelector<HTMLElement>("[data-station-label]");
-              if (!label) return [];
-              const anchor = element.querySelector<HTMLElement>("[data-station-chip]");
-              const labelRect = relativeRect(label.getBoundingClientRect());
-              const wind = label.querySelector<HTMLElement>("[data-station-wind]");
-              const waves = label.querySelector<HTMLElement>("[data-station-waves]");
-              let fullLabel: ScreenRect | undefined;
-              if (station.kind === "buoy" && wind && waves) {
-                const center = (labelRect.left + labelRect.right) / 2;
-                const waveWidth = waves.getBoundingClientRect().width;
-                const fullWidth = waveWidth + wind.getBoundingClientRect().width;
-                labelRect.left = center - waveWidth / 2;
-                labelRect.right = center + waveWidth / 2;
-                fullLabel = {
-                  ...labelRect,
-                  left: center - fullWidth / 2,
-                  right: center + fullWidth / 2,
-                };
-              }
-              const name = element.querySelector<HTMLElement>("[data-station-name]");
-              if (name) {
-                const nameRect = relativeRect(name.getBoundingClientRect());
-                for (const rect of fullLabel ? [labelRect, fullLabel] : [labelRect]) {
-                  rect.left = Math.min(rect.left, nameRect.left);
-                  rect.right = Math.max(rect.right, nameRect.right);
-                  rect.top = Math.min(rect.top, nameRect.top);
-                }
-              }
+            const appearance = STATION_CHIP_ZOOM_SCALING_DISABLED
+              ? { scale: 1 }
+              : labelAppearance(zoom);
+            if (previousScale !== appearance.scale) {
+              const scale = String(appearance.scale);
+              // Scale only each marker root, avoiding an inherited variable that
+              // invalidates styles throughout every chip on each zoom frame.
+              for (const { chip } of measurements.values()) chip.style.scale = scale;
+              previousScale = appearance.scale;
+            }
+            const candidates = markers.flatMap(({ station, marker }) => {
+              const measured = measurements.get(station.id);
+              if (!measured) return [];
+              const { size } = measured;
+              const position = map.project(marker.getLngLat());
+              // Cached natural sizes and projected coordinates need no DOM reads
+              // during zoom. Selection remains a visual overlay.
+              const height = size.height * appearance.scale;
+              const rectForWidth = (width: number): ScreenRect => ({
+                left: position.x - (width * appearance.scale) / 2,
+                right: position.x + (width * appearance.scale) / 2,
+                top: position.y - height / 2,
+                bottom: position.y + height / 2,
+              });
+              const labelRect = rectForWidth(station.kind === "buoy" ? size.waveWidth : size.width);
+              const fullLabel =
+                station.kind === "buoy" && size.windWidth && size.waveWidth
+                  ? rectForWidth(size.width)
+                  : undefined;
               return [
                 {
                   id: station.id,
                   kind: station.kind,
                   label: labelRect,
                   fullLabel,
-                  // Reserve the selected station's position independently of its chip.
-                  position: anchor ? relativeRect(anchor.getBoundingClientRect()) : undefined,
                   priority: stationLabelPriority(station),
                 },
               ];
             });
             // Seed layout history only once all marker portals are mounted.
             if (candidates.length !== markers.length) return;
+            previousView = { zoom, bearing, pitch, measurements: measurementVersion };
             const next = stationLabelLayouts(candidates, {
-              selectedId: activeId,
+              selectedId: null,
               previousLayouts,
               zoomDirection,
             });
+            const unchanged =
+              previousLayouts?.size === next.size &&
+              [...next].every(([id, layout]) => previousLayouts?.get(id) === layout);
             previousLayouts = next;
-            setLabelLayouts((previous) =>
-              previous.size === next.size &&
-              [...next].every(([id, layout]) => previous.get(id) === layout)
-                ? previous
-                : next
-            );
+            if (!unchanged) setLabelLayouts(next);
           });
         };
         const resetZoomDirection = () => {
           zoomDirection = "none";
           previousZoom = map.getZoom();
+          previousView = undefined;
           updateLabels();
         };
-        updateLabelsRef.current = (id) => {
-          activeId = id;
-          resetZoomDirection();
-        };
+        updateLabelsRef.current = resetZoomDirection;
         // Keep direction through the final zoom move and subsequent pans.
         // Panning must not reveal detail removed while zooming out.
         map.on("move", updateLabels);
@@ -329,8 +347,8 @@ export function StationMap({ stations, units, currentTime }: Props) {
   }, [mounted, selectedId, labelLayouts]);
 
   useEffect(() => {
-    updateLabelsRef.current?.(selectedId);
-  }, [mounted, selectedId, units]);
+    updateLabelsRef.current?.();
+  }, [mounted, units]);
 
   return (
     <div className="relative isolate min-h-0 flex-1">
@@ -339,8 +357,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
         className="station-map h-full w-full bg-muted"
         aria-label="Wind and buoy station map"
       />
-      {compass && createPortal(<MapCompass map={compass.map} bearing={bearing} />, compass.element)}
-      {mounted.map(({ station, element }) =>
+      {mounted.map(({ station, element, onMeasure }) =>
         createPortal(
           <button
             type="button"
@@ -361,7 +378,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
               selected={station.id === selectedId}
               labelVisible={labelLayouts.has(station.id)}
               compact={labelLayouts.get(station.id) !== "full"}
-              mapBearing={bearing}
+              onMeasure={onMeasure}
             />
           </button>,
           element,
