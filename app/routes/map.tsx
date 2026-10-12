@@ -133,14 +133,7 @@ export default function MapPage({ loaderData }: Route.ComponentProps) {
       <header className="station-map-header flex shrink-0 flex-wrap items-center justify-between gap-2 border-b py-3">
         <div className="flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="size-8" />
-          <div>
-            <h1 className="text-xl font-bold text-primary">Surf Pulse</h1>
-            <p className="text-xs text-muted-foreground">
-              {loaderData.stations.length} stations · wind &amp; waves
-              {loaderData.missingLocations > 0 &&
-                ` · ${loaderData.missingLocations} awaiting coordinates`}
-            </p>
-          </div>
+          <h1 className="text-xl font-bold text-primary">Surf Pulse</h1>
         </div>
         <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
       </header>

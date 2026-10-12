@@ -126,8 +126,17 @@
   height: var(--map-page-height, 100lvh);
   --map-bottom-inset: max(
     env(safe-area-inset-bottom, 0px),
-    calc(var(--map-page-height, 100lvh) - 100dvh)
+    calc(var(--map-page-height, 100lvh) - 100dvh - var(--map-toolbar-clearance, 0px))
   );
+}
+
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) and (orientation: portrait) {
+    .station-map-page {
+      /* Include Safari's existing toolbar clearance in the card's bottom gutter. */
+      --map-toolbar-clearance: 1rem;
+    }
+  }
 }
 
 .station-map-header {

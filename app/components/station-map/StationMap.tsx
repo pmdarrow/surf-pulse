@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-controls.css";
@@ -24,6 +25,7 @@ import {
   type ScreenRect,
 } from "./label-placement";
 import { FrameRateIndicator } from "./FrameRateIndicator";
+import { minimumStationPan } from "./selection-pan";
 
 // TEMP: keep zoom scaling off during the iOS performance check.
 const STATION_CHIP_ZOOM_SCALING_DISABLED = true;
@@ -43,11 +45,13 @@ function StationDetails({
   units,
   currentTime,
   onClose,
+  detailsRef,
 }: {
   station: MapStation;
   units: ChipUnits;
   currentTime: string;
   onClose: () => void;
+  detailsRef: RefObject<HTMLElement | null>;
 }) {
   const observedAt = (label: string, timestamp: string | null) => {
     if (!timestamp) return `${label}: no readings yet`;
@@ -75,8 +79,9 @@ function StationDetails({
 
   return (
     <section
+      ref={detailsRef}
       aria-label={`${station.name} details`}
-      className="absolute right-3 bottom-[calc(2.5rem+var(--map-bottom-inset,0px))] left-3 z-20 max-h-[50%] overflow-y-auto rounded-lg border bg-card/95 p-4 shadow-lg backdrop-blur-sm sm:right-auto sm:w-72"
+      className="absolute right-3 bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] left-3 z-20 max-h-[50%] overflow-y-auto rounded-lg border bg-card/95 p-4 shadow-lg backdrop-blur-sm sm:right-auto sm:w-72"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -119,7 +124,14 @@ function StationDetails({
 
 export function StationMap({ stations, units, currentTime }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const detailsRef = useRef<HTMLElement>(null);
   const updateLabelsRef = useRef<(() => void) | null>(null);
+  const lastStationClickRef = useRef<{
+    timeStamp: number;
+    clientX: number;
+    clientY: number;
+  } | null>(null);
   const [mounted, setMounted] = useState<
     {
       station: MapStation;
@@ -167,14 +179,53 @@ export function StationMap({ stations, units, currentTime }: Props) {
           attributionControl: false,
           ...(stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {}),
         });
+        mapRef.current = map;
         // Keep the map north-up while retaining pinch zoom and keyboard pan/zoom.
         map.touchZoomRotate.disableRotation();
         map.keyboard.disableRotation();
         dispose = () => {
+          mapRef.current = null;
           map.remove();
         };
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
         map.on("click", () => setSelectedId(null));
+        const isStationTarget = (target: EventTarget | null) =>
+          target instanceof Element && target.closest("[data-station-id]") !== null;
+        map.on("dblclick", (event) => {
+          const original = event.originalEvent;
+          const lastClick = lastStationClickRef.current;
+          // Lift can move the chip away from the second click; that still belongs
+          // to the station interaction, rather than starting a map zoom.
+          const repeatsStationClick =
+            lastClick &&
+            original.timeStamp >= lastClick.timeStamp &&
+            original.timeStamp - lastClick.timeStamp < 500 &&
+            Math.hypot(original.clientX - lastClick.clientX, original.clientY - lastClick.clientY) <
+              30;
+          if (isStationTarget(original.target) || repeatsStationClick) event.preventDefault();
+        });
+        let stationTouch = false;
+        map.on("touchstart", (event) => {
+          // Reset double-tap recognition for station touches while leaving pan
+          // and pinch handlers active.
+          if (
+            event.originalEvent.touches.length === 1 &&
+            isStationTarget(event.originalEvent.target) &&
+            map.doubleClickZoom.isEnabled()
+          ) {
+            map.doubleClickZoom.disable();
+            stationTouch = true;
+          }
+        });
+        const restoreDoubleClickZoom = () => {
+          if (!stationTouch) return;
+          map.doubleClickZoom.enable();
+          stationTouch = false;
+        };
+        map.on("touchend", (event) => {
+          if (event.originalEvent.touches.length === 0) restoreDoubleClickZoom();
+        });
+        map.on("touchcancel", restoreDoubleClickZoom);
         map.on("load", () => {
           setLoading(false);
           setError(null);
@@ -317,6 +368,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
           observer.disconnect();
           markers.forEach(({ marker }) => marker.remove());
           map.remove();
+          mapRef.current = null;
           updateLabelsRef.current = null;
         };
       } catch {
@@ -351,6 +403,72 @@ export function StationMap({ stations, units, currentTime }: Props) {
     updateLabelsRef.current?.();
   }, [mounted, units]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    const details = detailsRef.current;
+    const marker = mounted.find(({ station }) => station.id === selectedId);
+    const label = marker?.element.querySelector<HTMLElement>("[data-station-label]");
+    const name = label?.querySelector<HTMLElement>("[data-station-name]");
+    if (!map || !container || !details || !label || !name) return;
+
+    let cancelled = false;
+    let frame = 0;
+    let revision = 0;
+    const revealStation = () => {
+      const request = ++revision;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(async () => {
+        frame = 0;
+        // Selection lifts and enlarges the chip. Measure its final position so
+        // that the pan doesn't overshoot or leave its name behind the popover.
+        await Promise.allSettled(
+          label.getAnimations({ subtree: true }).map((animation) => animation.finished)
+        );
+        if (cancelled || request !== revision) return;
+
+        const chipRect = label.getBoundingClientRect();
+        const nameRect = name.getBoundingClientRect();
+        const mapRect = container.getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const left = viewport?.offsetLeft ?? 0;
+        const top = viewport?.offsetTop ?? 0;
+        const [dx, dy] = minimumStationPan(
+          {
+            left: Math.min(chipRect.left, nameRect.left),
+            right: Math.max(chipRect.right, nameRect.right),
+            top: Math.min(chipRect.top, nameRect.top),
+            bottom: Math.max(chipRect.bottom, nameRect.bottom),
+          },
+          details.getBoundingClientRect(),
+          {
+            left: Math.max(mapRect.left, left),
+            right: Math.min(mapRect.right, left + (viewport?.width ?? window.innerWidth)),
+            top: Math.max(mapRect.top, top),
+            bottom: Math.min(mapRect.bottom, top + (viewport?.height ?? window.innerHeight)),
+          }
+        );
+        // panBy moves the camera; the marker moves in the opposite direction.
+        if (dx || dy) map.panBy([-dx, -dy], { duration: 200 });
+      });
+    };
+    const observer = new ResizeObserver(revealStation);
+    observer.observe(details);
+    observer.observe(container);
+    observer.observe(label);
+    observer.observe(name);
+    window.addEventListener("resize", revealStation);
+    window.visualViewport?.addEventListener("resize", revealStation);
+    revealStation();
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", revealStation);
+      window.visualViewport?.removeEventListener("resize", revealStation);
+    };
+  }, [mounted, selectedId, units]);
+
   return (
     <div className="relative isolate min-h-0 flex-1">
       <div
@@ -368,6 +486,13 @@ export function StationMap({ stations, units, currentTime }: Props) {
             className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             onClick={(event) => {
               event.stopPropagation();
+              if (event.detail > 0) {
+                lastStationClickRef.current = {
+                  timeStamp: event.timeStamp,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                };
+              }
               setSelectedId((current) => (current === station.id ? null : station.id));
             }}
             onKeyDown={(event) => {
@@ -397,6 +522,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
       )}
       {selected && (
         <StationDetails
+          detailsRef={detailsRef}
           station={selected}
           units={units}
           currentTime={currentTime}
