@@ -18,7 +18,7 @@ All data is normalized to consistent units (km/h, meters, Celsius, etc.) and sto
 
 - **Runtime:** Cloudflare Workers (2 workers: app + jobs)
 - **Database:** Cloudflare D1 (SQLite)
-- **Frontend:** React Router v7 + TailwindCSS
+- **Frontend:** React Router v8 + TailwindCSS
 - **ORM:** Drizzle
 - **Scraping:** Cron-triggered every 10 minutes via jobs worker
 
@@ -26,7 +26,7 @@ All data is normalized to consistent units (km/h, meters, Celsius, etc.) and sto
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 22.22+ (or Node.js 24 LTS)
 
 ### Setup
 

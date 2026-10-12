@@ -1,4 +1,4 @@
-#!/usr/bin/env npx vite-node
+#!/usr/bin/env npx tsx
 /**
  * REFERENCE ONLY — not currently in use. Kept here in case we revisit the
  * AMQP-based approach for ingesting Environment Canada data.
@@ -11,9 +11,9 @@
  * Documentation: https://eccc-msc.github.io/open-data/msc-datamart/amqp_en/
  *
  * Usage:
- *   npx vite-node scripts/amqp-listener.ts
- *   npx vite-node scripts/amqp-listener.ts --fetch  # Also fetch and parse XML
- *   npx vite-node scripts/amqp-listener.ts --all    # Listen to all SWOB stations
+ *   npm run amqp
+ *   npm run amqp -- --fetch  # Also fetch and parse XML
+ *   npm run amqp -- --all    # Listen to all SWOB stations
  *
  * Monitored stations (default):
  *   - 44258 (Halifax Harbour buoy)

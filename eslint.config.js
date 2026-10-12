@@ -37,6 +37,7 @@ export default tseslint.config(
     ignores: [
       "build/",
       "node_modules/",
+      "app/lab/",
       ".react-router/",
       ".wrangler/",
       "*.config.js",

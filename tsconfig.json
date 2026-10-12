@@ -30,9 +30,6 @@
     // Include Cloudflare Workers types
     "types": ["./worker-configuration.d.ts"],
 
-    // Base directory for resolving non-relative imports (needed for shadcn)
-    "baseUrl": ".",
-
     // Path aliases for cleaner imports
     "paths": {
       "@/*": ["./app/*"],

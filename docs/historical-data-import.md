@@ -75,5 +75,5 @@ Units are already in our standard (km/h, metres, °C, hPa, degrees).
   existing rows via `onConflictDoNothing` on `(station_id, source, timestamp)`.
 - ERDDAP supports pagination via `orderBy("time")` with time range constraints.
   Chunk by month to keep response sizes manageable.
-- Run as a local `vite-node` script (like `scripts/pull-db.ts`), not inside a Worker.
+- Run as a local `tsx` script (like `scripts/pull-db.ts`), not inside a Worker.
 - Rate limiting is not a concern — ERDDAP is designed for bulk scientific data access.

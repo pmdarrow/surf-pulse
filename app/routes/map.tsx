@@ -7,6 +7,7 @@ import { StationMap } from "@/components/station-map/StationMap";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
 import { toMapStation } from "@/lib/station-map";
 import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
+import { cloudflareContext } from "@/lib/cloudflare-context";
 import type { Route } from "./+types/map";
 
 export function meta() {
@@ -14,7 +15,7 @@ export function meta() {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const db = drizzle(context.cloudflare.env.DB);
+  const db = drizzle(context.get(cloudflareContext).env.DB);
   const now = new Date();
   const latestTimes = db
     .select({

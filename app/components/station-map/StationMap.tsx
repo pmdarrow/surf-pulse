@@ -269,8 +269,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
         let zoomDirection: "in" | "out" | "none" = "none";
         let previousScale: number | undefined;
         let previousView:
-          | { zoom: number; bearing: number; pitch: number; measurements: number }
-          | undefined;
+          { zoom: number; bearing: number; pitch: number; measurements: number } | undefined;
         const updateLabels = () => {
           if (frame) return;
           frame = requestAnimationFrame(() => {
@@ -388,14 +387,16 @@ export function StationMap({ stations, units, currentTime }: Props) {
 
   useEffect(() => {
     for (const { station, element } of mounted) {
-      element.style.zIndex =
+      element.style.setProperty(
+        "z-index",
         station.id === selectedId
           ? "10"
           : !labelLayouts.has(station.id)
             ? "0"
             : station.kind === "buoy"
               ? "2"
-              : "1";
+              : "1"
+      );
     }
   }, [mounted, selectedId, labelLayouts]);
 

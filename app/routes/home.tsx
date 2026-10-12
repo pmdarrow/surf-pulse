@@ -6,6 +6,7 @@ import { ObservationsTable } from "@/components/ObservationsTable";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
 import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
+import { cloudflareContext } from "@/lib/cloudflare-context";
 import { mergeWithExpectedSlots, type ObservationSlot } from "@/lib/time-slots";
 import type { Route } from "./+types/home";
 
@@ -32,7 +33,7 @@ export function meta() {
 const OBSERVATIONS_PER_STATION = 12;
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const db = drizzle(context.cloudflare.env.DB);
+  const db = drizzle(context.get(cloudflareContext).env.DB);
   const preferences = parsePreferences(request.headers.get("Cookie"));
   const now = new Date();
 
