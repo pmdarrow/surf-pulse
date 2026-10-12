@@ -12,7 +12,7 @@
  * name tag. Unselected buoy chips add wind whenever there is room alongside
  * the other station readings.
  */
-import { memo, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   fmtHeight,
@@ -114,7 +114,7 @@ function WindPart({
       data-station-wind={measureOnly ? "measurement" : "reading"}
       aria-hidden={measureOnly || undefined}
       className={cn(
-        "flex min-h-[23px] items-center gap-[5px] py-1 pr-[9px] pl-[7px] transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+        "flex min-h-[23px] items-center gap-[5px] py-1 pr-[9px] pl-[7px] transition-opacity duration-[var(--station-focus-duration,300ms)] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
         divider && "border-r border-foreground/10",
         measureOnly && "pointer-events-none opacity-0"
       )}
@@ -230,7 +230,7 @@ function ChipFrame({
         data-station-surface
         aria-hidden
         className={cn(
-          "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-foreground/6 transition-[width,height,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-foreground/6 transition-[width,height,border-radius] duration-[var(--station-focus-duration,300ms)] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           selected ? "shadow-station-chip-selected" : "shadow-station-chip"
         )}
         style={{
@@ -251,7 +251,7 @@ function ChipFrame({
         ref={bodyRef}
         data-station-readings
         className={cn(
-          "relative flex items-stretch overflow-hidden rounded-full transition-[clip-path,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "relative flex items-stretch overflow-hidden rounded-full transition-[clip-path,opacity,transform] duration-[var(--station-focus-duration,300ms)] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           labelVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
         style={{
@@ -290,7 +290,7 @@ function StationPosition({
       height={POSITION_SIZE}
       viewBox="-12 -12 24 24"
       aria-hidden
-      className="pointer-events-none absolute top-1/2 left-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-visible transition-[opacity,scale] duration-200 ease-out motion-reduce:transition-none"
+      className="pointer-events-none absolute top-1/2 left-1/2 block -translate-x-1/2 -translate-y-1/2 overflow-visible transition-[opacity,scale] duration-[var(--station-focus-duration,200ms)] ease-out motion-reduce:transition-none"
       style={{ opacity: visible ? 1 : 0, scale: visible ? 1 : 0.5 }}
     >
       <g className="drop-shadow-station-position" fill={color}>
@@ -333,18 +333,19 @@ export const StationChip = memo(function StationChip(props: StationChipProps) {
       data-station-layout={compact ? "compact" : "full"}
       data-station-presentation={labelVisible ? "chip" : "dot"}
       title={station.name}
+      style={{ "--station-focus-duration": selected ? "100ms" : undefined } as CSSProperties}
       className="relative size-[24px] origin-center cursor-pointer font-sans leading-none whitespace-nowrap text-foreground tabular-nums select-none"
     >
       <div
         data-station-label
         aria-hidden={!labelVisible}
-        className="pointer-events-none absolute top-1/2 left-1/2 w-max origin-bottom transition-[scale,translate] duration-200 ease-out motion-reduce:transition-none"
+        className="pointer-events-none absolute top-1/2 left-1/2 w-max origin-bottom transition-[scale,translate] duration-[var(--station-focus-duration,200ms)] ease-out motion-reduce:transition-none"
         style={{
           scale: selected ? 1.12 : 1,
           translate: selected ? "-50% calc(-50% - 6px)" : "-50% -50%",
         }}
       >
-        <div className={cn("relative", station.stale && labelVisible && "opacity-50 grayscale")}>
+        <div className={cn("relative", station.stale && "opacity-50 grayscale")}>
           {selected && (
             <div
               data-station-name
