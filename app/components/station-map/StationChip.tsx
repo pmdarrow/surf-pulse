@@ -173,6 +173,9 @@ function ChipFrame({
   onMeasure?: StationChipProps["onMeasure"];
 }) {
   const bodyRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const surfaceSizeRef = useRef<{ width: number; height: number } | null>(null);
+  const surfaceAnimationRef = useRef<Animation | null>(null);
   const [size, setSize] = useState<StationChipMeasurements>({
     width: 0,
     height: 0,
@@ -223,19 +226,56 @@ function ChipFrame({
   const hiddenInset = (readingWidth - dotSize) / 2;
   const radius = height / 2;
   const seam = splitReadings && width ? windWidth / width : 0;
+  const surfaceWidth = labelVisible ? readingWidth + 2 : dotSize + 1;
+  const surfaceHeight = labelVisible ? height + 2 : dotSize + 1;
+
+  useLayoutEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface || !width || !height) return;
+    const previous = surfaceSizeRef.current;
+    surfaceSizeRef.current = { width: surfaceWidth, height: surfaceHeight };
+    if (previous?.width === surfaceWidth && previous.height === surfaceHeight) return;
+
+    // Paint the new size once, then morph its rasterized surface with a transform.
+    // Animating width/height repaints the blurred shadow on every map frame.
+    if (!previous) return;
+    const animation = surfaceAnimationRef.current;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      animation?.cancel();
+      return;
+    }
+    // When zoom reverses mid-morph, continue from the currently displayed size.
+    const matrix =
+      animation?.playState === "running"
+        ? new DOMMatrixReadOnly(getComputedStyle(surface).transform)
+        : null;
+    animation?.cancel();
+    surfaceAnimationRef.current = surface.animate(
+      [
+        {
+          transform: `scale(${(previous.width * (matrix?.a ?? 1)) / surfaceWidth}, ${(previous.height * (matrix?.d ?? 1)) / surfaceHeight})`,
+        },
+        { transform: "scale(1, 1)" },
+      ],
+      { duration: selected ? 100 : 300, easing: "cubic-bezier(0.22,1,0.36,1)" }
+    );
+  }, [width, height, surfaceWidth, surfaceHeight, selected]);
+
+  useLayoutEffect(() => () => surfaceAnimationRef.current?.cancel(), []);
 
   return (
     <div className="relative">
       <div
+        ref={surfaceRef}
         data-station-surface
         aria-hidden
         className={cn(
-          "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-foreground/6 transition-[width,height,border-radius] duration-[var(--station-focus-duration,300ms)] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border border-foreground/6",
           selected ? "shadow-station-chip-selected" : "shadow-station-chip"
         )}
         style={{
-          width: labelVisible ? (readingWidth ? readingWidth + 2 : "100%") : dotSize + 1,
-          height: labelVisible ? height + 2 : dotSize + 1,
+          width: labelVisible && !readingWidth ? "100%" : surfaceWidth,
+          height: surfaceHeight,
           borderRadius: labelVisible ? (height + 2) / 2 : buoy ? HALO_RADIUS + 0.5 : 4,
           // Match both reading sections so the backing never exposes wave tint
           // around the wind half. Dots keep their single station tint.

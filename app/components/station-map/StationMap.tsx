@@ -23,6 +23,7 @@ import {
   type StationLabelLayout,
   type ScreenRect,
 } from "./label-placement";
+import { FrameRateIndicator } from "./FrameRateIndicator";
 
 // TEMP: keep zoom scaling off during the iOS performance check.
 const STATION_CHIP_ZOOM_SCALING_DISABLED = true;
@@ -357,6 +358,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
         className="station-map h-full w-full bg-muted"
         aria-label="Wind and buoy station map"
       />
+      {import.meta.env.DEV && <FrameRateIndicator />}
       {mounted.map(({ station, element, onMeasure }) =>
         createPortal(
           <button
