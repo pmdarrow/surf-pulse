@@ -105,8 +105,9 @@ function WindPart({
   station,
   units,
   mapBearing,
+  divider,
   measureOnly,
-}: StationChipProps & { measureOnly?: boolean }) {
+}: StationChipProps & { divider?: boolean; measureOnly?: boolean }) {
   const w = station.wind;
   return (
     <span
@@ -114,6 +115,7 @@ function WindPart({
       aria-hidden={measureOnly || undefined}
       className={cn(
         "flex min-h-[23px] items-center gap-[5px] py-1 pr-[9px] pl-[7px] transition-opacity duration-[var(--station-focus-duration,300ms)] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+        divider && "border-r border-foreground/10",
         measureOnly && "pointer-events-none opacity-0"
       )}
       style={{ background: windTint(w?.speedKmh ?? null) }}
@@ -401,7 +403,9 @@ export const StationChip = memo(function StationChip(props: StationChipProps) {
             splitReadings={splitReadings}
             onMeasure={onMeasure}
           >
-            {(showWind || measureWind) && <WindPart {...props} measureOnly={measureWind} />}
+            {(showWind || measureWind) && (
+              <WindPart {...props} divider={showSwell} measureOnly={measureWind} />
+            )}
             {showSwell && <SwellPart {...props} />}
           </ChipFrame>
         </div>
