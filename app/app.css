@@ -9,18 +9,20 @@
 }
 
 /*
- * Station chips: a tight contact shadow plus a soft, offset ambient one, so they
- * lift off the map. Box shadows follow the resizing surface without Safari's
- * drop-shadow filter leaving a stale halo during the transition.
+ * Use an inset outline and box shadows so they follow the resizing chip surface
+ * without changing its dimensions or leaving a stale halo during transitions.
  */
 @utility shadow-station-chip {
   box-shadow:
-    0 1px 3px color-mix(in srgb, var(--foreground) 30%, transparent),
-    0 4px 12px color-mix(in srgb, var(--foreground) 18%, transparent);
+    inset 0 0 0 1px #5e7384,
+    0 1px 2px rgb(15 23 42 / 0.21),
+    0 2px 5px rgb(15 23 42 / 0.13);
 }
 
 @utility shadow-station-chip-selected {
-  box-shadow: 0 6px 20px rgb(15 23 42 / 0.35);
+  box-shadow:
+    inset 0 0 0 1px var(--foreground),
+    0 6px 20px rgb(15 23 42 / 0.35);
 }
 
 @theme inline {
