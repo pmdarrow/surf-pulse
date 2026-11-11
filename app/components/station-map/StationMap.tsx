@@ -18,6 +18,7 @@ import {
 import { MAP_STYLE_URL, type ChipUnits } from "./index";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
 import { labelAppearance, visibleStationLabels } from "./label-placement";
+import { enableMacTrackpadZoom } from "./mac-trackpad-zoom";
 import { FrameRateIndicator } from "./FrameRateIndicator";
 import { minimumStationPan } from "./selection-pan";
 
@@ -351,8 +352,10 @@ export function StationMap({
           updateLabels();
         });
         observer.observe(container);
+        const disableMacTrackpadZoom = enableMacTrackpadZoom(map);
         setMounted(markers);
         dispose = () => {
+          disableMacTrackpadZoom();
           cancelAnimationFrame(frame);
           observer.disconnect();
           markers.forEach(({ marker }) => marker.remove());
