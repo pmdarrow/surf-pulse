@@ -27,7 +27,6 @@ describe("StationChip readings", () => {
         <StationChip
           station={{ ...buoy, swell: { heightM: 2, periodS, dirDeg: 180 } }}
           units={units}
-          palette="periwinkle"
           labelVisible={labelVisible}
         />
       );

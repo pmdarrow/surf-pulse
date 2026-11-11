@@ -1,6 +1,6 @@
 import { convertWaveHeight, convertWindSpeed, kmhToKnots } from "@/lib/formatting";
 import { WAVE_HEIGHT_LABELS, WIND_SPEED_LABELS } from "@/lib/preferences";
-import type { ChipUnits, StationPalette, SwellReading } from "./types";
+import type { ChipUnits, SwellReading } from "./types";
 
 /** Wind colour stops, keyed off knots regardless of display unit. */
 export const WIND_STOPS: [number, string][] = [
@@ -35,7 +35,7 @@ export const WAVE_HEIGHT_STOPS: [number, string][] = [
 ];
 
 // Compare the unrounded height in metres against each 3 ft boundary.
-const PERIWINKLE_WAVE_HEIGHT_STOPS: [number, string][] = [
+const PILL_WAVE_HEIGHT_STOPS: [number, string][] = [
   [0, "#94a3b8"],
   [0.9144, "#38bdf8"], // 3 ft
   [1.8288, "#10b981"], // 6 ft
@@ -61,48 +61,25 @@ export function periodColor(periodS: number | null): string {
   return periodS === null ? MISSING : pick(PERIOD_STOPS, periodS);
 }
 
-export function waveHeightColor(heightM: number | null, palette?: StationPalette): string {
+export function waveHeightColor(heightM: number | null): string {
   if (heightM === null || !Number.isFinite(heightM)) return MISSING;
-  const stops = palette === "periwinkle" ? PERIWINKLE_WAVE_HEIGHT_STOPS : WAVE_HEIGHT_STOPS;
-  return pick(stops, heightM);
+  return pick(WAVE_HEIGHT_STOPS, heightM);
 }
 
 /** Chip background strength: enough to read the colour at a glance; much higher and yellow/orange get heavy. */
 const READING_TINT_SHARE = 0.3;
 
-const PALETTE_FILLS: Record<StationPalette, Readonly<Record<string, string | undefined>>> = {
-  classic: {
-    "#94a3b8": "#ffffff",
-    "#38bdf8": "#6cb8f0",
-    "#10b981": "#5fcf8f",
-    "#eab308": "#f5d547",
-    "#f97316": "#fb9a4b",
-    "#ef4444": "#ef5b5b",
-    "#a21caf": "#9b3fb0",
-  },
-  periwinkle: {
-    "#94a3b8": "#a3f2c0",
-    "#38bdf8": "#a8e0ff",
-    "#10b981": "#ffee8f",
-    "#eab308": "#ffc894",
-    "#f97316": "#ffa3a3",
-    "#ef4444": "#ffa3a3",
-    "#a21caf": "#dba6f2",
-  },
-  original: {
-    "#94a3b8": "#fff3b0",
-    "#38bdf8": "#fdd05a",
-    "#10b981": "#fb9a3c",
-    "#eab308": "#ef5a3a",
-    "#f97316": "#c2283c",
-    "#ef4444": "#c2283c", // Share red across the two bands before Extreme.
-    "#a21caf": "#7a1239",
-  },
+const PILL_FILLS: Readonly<Record<string, string | undefined>> = {
+  "#94a3b8": "#a3f2c0",
+  "#38bdf8": "#a8e0ff",
+  "#10b981": "#ffee8f",
+  "#eab308": "#ffc894",
+  "#f97316": "#ffa3a3",
+  "#ef4444": "#ffa3a3",
+  "#a21caf": "#dba6f2",
 };
 
-function readingTint(color: string, palette?: StationPalette): string {
-  const fill = palette ? PALETTE_FILLS[palette][color] : undefined;
-  if (fill) return fill;
+function readingTint(color: string): string {
   return `color-mix(in srgb, ${color} ${READING_TINT_SHARE * 100}%, var(--card))`;
 }
 
@@ -206,33 +183,35 @@ function inkOn(color: string, background: Rgb): string {
 }
 
 /** Ink for a reading colour drawn on its own chip tint. */
-export function readingInk(color: string, palette?: StationPalette): string {
-  const fill = palette ? PALETTE_FILLS[palette][color] : undefined;
-  if (fill) return contrastRatio(FALLBACK_INK, fill) >= MIN_INK_CONTRAST ? FALLBACK_INK : "#ffffff";
+export function readingInk(color: string): string {
   const tint = hexToRgb(color).map((v) => v * READING_TINT_SHARE + (1 - READING_TINT_SHARE)) as Rgb;
   return inkOn(color, tint);
 }
 
-export function windInk(speedKmh: number | null, palette?: StationPalette): string {
-  if (speedKmh === null || !Number.isFinite(speedKmh)) return inkOn(MISSING, WHITE);
-  return readingInk(windColor(speedKmh), palette);
-}
-
-export function windTint(speedKmh: number | null, palette?: StationPalette): string {
+export function windTint(speedKmh: number | null): string {
   if (speedKmh === null || !Number.isFinite(speedKmh)) return "var(--card)";
-  return readingTint(windColor(speedKmh), palette);
+  return readingTint(windColor(speedKmh));
 }
 
-export function waveHeightTint(heightM: number | null, palette?: StationPalette): string {
+export function waveHeightTint(heightM: number | null): string {
   if (heightM === null || !Number.isFinite(heightM)) return "var(--card)";
-  return readingTint(waveHeightColor(heightM, palette), palette);
+  return readingTint(waveHeightColor(heightM));
 }
 
-export function waveAppearance(swell: SwellReading | null, palette?: StationPalette) {
+function pillAppearance(color: string) {
+  const tint = PILL_FILLS[color];
+  return tint ? { ink: FALLBACK_INK, tint } : { ink: inkOn(MISSING, WHITE), tint: "var(--card)" };
+}
+
+export function windAppearance(speedKmh: number | null) {
+  return pillAppearance(Number.isFinite(speedKmh) ? windColor(speedKmh) : MISSING);
+}
+
+export function waveAppearance(swell: SwellReading | null) {
   const heightM = swell?.heightM ?? null;
   const periodS = swell?.periodS ?? null;
   if (heightM === null || !Number.isFinite(heightM) || heightM < 0) {
-    return { ink: inkOn(MISSING, WHITE), tint: "var(--card)" };
+    return pillAppearance(MISSING);
   }
 
   // Wave power scales with height² × period. Convert to the height with the same
@@ -241,8 +220,7 @@ export function waveAppearance(swell: SwellReading | null, palette?: StationPale
     periodS !== null && Number.isFinite(periodS) && periodS > 0
       ? heightM * Math.sqrt(periodS / REFERENCE_WAVE_PERIOD_S)
       : heightM;
-  const color = waveHeightColor(equivalentHeightM, palette);
-  return { ink: readingInk(color, palette), tint: readingTint(color, palette) };
+  return pillAppearance(pick(PILL_WAVE_HEIGHT_STOPS, equivalentHeightM));
 }
 
 export function periodTint(periodS: number | null): string {

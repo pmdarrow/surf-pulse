@@ -27,4 +27,3 @@ export interface StationChipData {
 }
 
 export type ChipUnits = Pick<UserPreferences, "windSpeed" | "waveHeight">;
-export type StationPalette = "classic" | "original" | "periwinkle";

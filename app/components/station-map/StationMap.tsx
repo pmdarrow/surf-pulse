@@ -16,9 +16,8 @@ import {
   type StationChipMeasurements,
 } from "./StationChip";
 import { MAP_STYLE_URL, type ChipUnits } from "./index";
-import type { StationPalette } from "./types";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
-import { labelAppearance, visibleStationLabels } from "./label-placement";
+import { labelAppearance, labelZoomState, visibleStationLabels } from "./label-placement";
 import { enableMacTrackpadZoom } from "./mac-trackpad-zoom";
 import { addBathymetry, addLandCover, BATHYMETRY_SOURCE, LAND_COVER_SOURCE } from "./map-relief";
 import { FrameRateIndicator } from "./FrameRateIndicator";
@@ -43,9 +42,6 @@ interface Props {
   stations: MapStation[];
   units: ChipUnits;
   currentTime: string;
-  bathymetry?: boolean;
-  landCover?: boolean;
-  palette?: StationPalette;
   /** Replace the built-in details card (used by the detail-view lab). */
   renderDetails?: ComponentType<StationDetailsProps>;
 }
@@ -128,9 +124,6 @@ export function StationMap({
   stations,
   units,
   currentTime,
-  bathymetry = false,
-  landCover = false,
-  palette,
   renderDetails: Details = StationDetails,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -183,7 +176,7 @@ export function StationMap({
           bearing: 0,
           dragRotate: false,
           touchPitch: false,
-          attributionControl: bathymetry || landCover ? { compact: true } : false,
+          attributionControl: { compact: true },
           ...(stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {}),
         });
         mapRef.current = map;
@@ -236,8 +229,8 @@ export function StationMap({
         map.on("load", () => {
           setLoading(false);
           setError(null);
-          if (landCover) addLandCover(map);
-          if (bathymetry) addBathymetry(map);
+          addLandCover(map);
+          addBathymetry(map);
         });
         map.on("error", (event) => {
           if (
@@ -280,6 +273,7 @@ export function StationMap({
         let frame = 0;
         let previousVisible: Set<string> | undefined;
         let previousScale: number | undefined;
+        let zoomState: ReturnType<typeof labelZoomState> | undefined;
         let previousView:
           { zoom: number; bearing: number; pitch: number; measurements: number } | undefined;
         const updateLabels = () => {
@@ -297,7 +291,6 @@ export function StationMap({
               lastView.measurements === measurementVersion;
             // A pan or pause at the same zoom keeps the current pills.
             if (sameGeometry && lastView.zoom === zoom) return;
-            const zoomDirection = sameGeometry ? (zoom < lastView.zoom ? "out" : "in") : undefined;
             const appearance = STATION_CHIP_ZOOM_SCALING_DISABLED
               ? { scale: 1 }
               : labelAppearance(zoom);
@@ -338,11 +331,15 @@ export function StationMap({
             });
             // Check overlap once all marker portals have reported their sizes.
             if (candidates.length !== markers.length) return;
+            zoomState = labelZoomState(zoom, zoomState);
             const lastVisible = previousVisible;
             const next =
               zoom < MIN_STATION_PILL_ZOOM
                 ? new Set<string>()
-                : visibleStationLabels(candidates, { previousVisible: lastVisible, zoomDirection });
+                : visibleStationLabels(candidates, {
+                    previousVisible: lastVisible,
+                    zoomDirection: zoomState.direction,
+                  });
             previousView = {
               zoom,
               bearing,
@@ -390,7 +387,7 @@ export function StationMap({
       cancelled = true;
       dispose();
     };
-  }, [stations, bathymetry, landCover]);
+  }, [stations]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -491,7 +488,6 @@ export function StationMap({
             <StationChip
               station={station}
               units={units}
-              palette={palette}
               selected={station.id === selectedId}
               labelVisible={visibleLabels.has(station.id)}
               onMeasure={onMeasure}

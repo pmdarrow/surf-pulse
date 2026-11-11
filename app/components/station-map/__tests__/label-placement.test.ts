@@ -3,6 +3,7 @@ import {
   LABEL_FULL_SIZE_ZOOM,
   MIN_LABEL_SCALE,
   labelAppearance,
+  labelZoomState,
   visibleStationLabels,
   type StationLabelCandidate,
 } from "../label-placement";
@@ -104,29 +105,29 @@ describe("visibleStationLabels", () => {
     ).toEqual(new Set(["wind", "buoy"]));
   });
 
-  it("keeps a pill collapsed through further zoom-out until the direction reverses", () => {
-    const candidates = (distance: number) => [
-      station("wind", 0, 0, 62),
-      station("buoy", distance, 0, 156),
-    ];
-    const expanded = visibleStationLabels(candidates(110));
-    expect(expanded).toEqual(new Set(["wind", "buoy"]));
-    const collapsed = visibleStationLabels(candidates(100), {
-      previousVisible: expanded,
-      zoomDirection: "out",
-    });
-    expect(collapsed.size).toBe(0);
-    const fartherOut = visibleStationLabels(candidates(75), {
-      previousVisible: collapsed,
-      zoomDirection: "out",
-    });
-    expect(fartherOut.size).toBe(0);
-    expect(
-      visibleStationLabels(candidates(76), {
-        previousVisible: fartherOut,
-        zoomDirection: "in",
-      })
-    ).toEqual(new Set(["wind"]));
+  it("keeps pills collapsed through a pause and a small bounce during zoom-out", () => {
+    let zoomState: ReturnType<typeof labelZoomState> | undefined;
+    let previousVisible: Set<string> | undefined;
+    const frame = (distance: number) => {
+      zoomState = labelZoomState(6 + Math.log2(distance / 110), zoomState);
+      previousVisible = visibleStationLabels(
+        [station("wind", 0, 0, 62), station("buoy", distance, 0, 156)],
+        { previousVisible, zoomDirection: zoomState.direction }
+      );
+      return previousVisible;
+    };
+
+    expect(frame(110)).toEqual(new Set(["wind", "buoy"]));
+    expect(frame(100).size).toBe(0);
+    expect(frame(70).size).toBe(0);
+    expect(frame(70).size).toBe(0);
+    expect(frame(71).size).toBe(0);
+    expect(frame(73).size).toBe(0);
+    expect(frame(75)).toEqual(new Set(["wind"]));
+
+    expect(frame(110)).toEqual(new Set(["wind", "buoy"]));
+    expect(frame(107)).toEqual(new Set(["wind", "buoy"]));
+    expect(frame(100).size).toBe(0);
   });
 
   it("preserves visibility when panning carries stations offscreen", () => {

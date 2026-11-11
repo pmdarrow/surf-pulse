@@ -4,7 +4,6 @@ import { drizzle } from "drizzle-orm/d1";
 import { observations, stations, type Observation } from "@db/schema";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
 import { StationMap } from "@/components/station-map/StationMap";
-import type { StationPalette } from "@/components/station-map/types";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
 import { toMapStation } from "@/lib/station-map";
 import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
@@ -18,12 +17,6 @@ export function meta() {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const db = drizzle(context.get(cloudflareContext).env.DB);
   const now = new Date();
-  const { searchParams } = new URL(request.url);
-  const contrast = searchParams.get("contrast");
-  const palette: StationPalette | undefined =
-    contrast === "classic" || contrast === "original" || contrast === "periwinkle"
-      ? contrast
-      : undefined;
   const latestTimes = db
     .select({
       source: observations.source,
@@ -102,9 +95,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     missingLocations: TRACKED_STATIONS.length - mapStations.length,
     preferences: parsePreferences(request.headers.get("Cookie")),
     currentTime: now.toISOString(),
-    bathymetry: searchParams.get("bathymetry") !== "0",
-    landCover: searchParams.get("landcover") !== "0",
-    palette,
   };
 }
 
@@ -152,9 +142,6 @@ export default function MapPage({ loaderData }: Route.ComponentProps) {
         stations={loaderData.stations}
         units={preferences}
         currentTime={loaderData.currentTime}
-        bathymetry={loaderData.bathymetry}
-        landCover={loaderData.landCover}
-        palette={loaderData.palette}
       />
     </main>
   );

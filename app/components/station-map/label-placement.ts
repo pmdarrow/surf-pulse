@@ -11,6 +11,27 @@ export interface StationLabelCandidate {
   dot: ScreenRect;
 }
 
+interface LabelZoomState {
+  direction: "in" | "out" | undefined;
+  extreme: number;
+}
+
+// Require about a 6% change in map scale to reverse the placement direction.
+const LABEL_ZOOM_REVERSAL = 0.08;
+
+export function labelZoomState(zoom: number, previous?: LabelZoomState): LabelZoomState {
+  if (!previous) return { direction: undefined, extreme: zoom };
+  const { direction, extreme } = previous;
+  if (direction === "out" && zoom < extreme + LABEL_ZOOM_REVERSAL) {
+    return { direction, extreme: Math.min(extreme, zoom) };
+  }
+  if (direction === "in" && zoom > extreme - LABEL_ZOOM_REVERSAL) {
+    return { direction, extreme: Math.max(extreme, zoom) };
+  }
+  if (zoom === extreme) return previous;
+  return { direction: zoom < extreme ? "out" : "in", extreme: zoom };
+}
+
 export const LABEL_MIN_SIZE_ZOOM = 4.5;
 export const LABEL_FULL_SIZE_ZOOM = 7;
 export const MIN_LABEL_SCALE = 0.7;
@@ -47,7 +68,7 @@ export function visibleStationLabels(
   {
     previousVisible,
     zoomDirection,
-  }: { previousVisible?: ReadonlySet<string>; zoomDirection?: "in" | "out" } = {}
+  }: { previousVisible?: ReadonlySet<string>; zoomDirection?: LabelZoomState["direction"] } = {}
 ): Set<string> {
   // As zoom increases, the distance between stations grows. Keep any pills
   // that already fit and use their bounds when considering new ones.

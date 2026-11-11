@@ -9,8 +9,8 @@ import {
   readingInk,
   screenTo,
   waveAppearance,
+  windAppearance,
   windColor,
-  windInk,
 } from "../scales";
 
 const KT = 1 / 0.539957; // 1 knot in km/h
@@ -39,7 +39,7 @@ describe("periodColor", () => {
 
 describe("waveAppearance", () => {
   const appearance = (heightM: number | null, periodS: number | null) =>
-    waveAppearance({ heightM, periodS, dirDeg: null }, "periwinkle");
+    waveAppearance({ heightM, periodS, dirDeg: null });
 
   it("moves longer waves of the same height into higher power bands", () => {
     expect(appearance(2, 6).tint).toBe("#a8e0ff");
@@ -75,7 +75,7 @@ describe("reading ink", () => {
   });
 
   it("uses ink against the plain card when a reading is missing", () => {
-    expect(contrastRatio(windInk(null), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(windAppearance(null).ink, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     const wave = waveAppearance({ heightM: NaN, periodS: 8, dirDeg: null });
     expect(wave.tint).toBe("var(--card)");
     expect(contrastRatio(wave.ink, "#ffffff")).toBeGreaterThanOrEqual(4.5);
