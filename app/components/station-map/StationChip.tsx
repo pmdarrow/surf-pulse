@@ -247,7 +247,9 @@ function ChipFrame({
         aria-hidden
         className={cn(
           "pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-          selected ? "shadow-station-chip-selected" : "shadow-station-chip"
+          selected
+            ? "shadow-station-chip-selected"
+            : "shadow-station-chip group-hover/station-chip:[--station-outline:var(--foreground)] group-focus-visible/station-button:[--station-outline:var(--foreground)]"
         )}
         style={{
           width: labelVisible && !width ? "100%" : surfaceWidth,
@@ -340,9 +342,8 @@ export const StationChip = memo(function StationChip(props: StationChipProps) {
     <div
       data-station-chip
       data-station-presentation={labelVisible ? "chip" : "dot"}
-      title={station.name}
       style={{ "--station-focus-duration": selected ? "100ms" : undefined } as CSSProperties}
-      className="relative size-[24px] origin-center cursor-pointer font-sans leading-none whitespace-nowrap text-foreground tabular-nums select-none"
+      className="group/station-chip relative size-[24px] origin-center cursor-pointer font-sans leading-none whitespace-nowrap text-foreground tabular-nums select-none"
     >
       <div
         data-station-label
@@ -353,15 +354,19 @@ export const StationChip = memo(function StationChip(props: StationChipProps) {
           translate: selected ? `-50% calc(-50% - ${STATION_CHIP_SELECTED_LIFT}px)` : "-50% -50%",
         }}
       >
-        <div className={cn("relative", station.stale && "opacity-50 grayscale")}>
-          {selected && (
-            <div
-              data-station-name
-              className="pointer-events-auto absolute bottom-[calc(100%+4px)] left-1/2 -translate-x-1/2 rounded-sm bg-foreground px-[5px] py-0.5 text-[10px] font-semibold text-card"
-            >
-              {station.name}
-            </div>
+        <div
+          data-station-name
+          aria-hidden
+          className={cn(
+            "absolute bottom-[calc(100%+4px)] left-1/2 -translate-x-1/2 rounded-sm bg-foreground px-[5px] py-0.5 text-[10px] font-semibold text-card",
+            selected
+              ? "pointer-events-auto"
+              : "hidden group-hover/station-chip:block group-focus-visible/station-button:block"
           )}
+        >
+          {station.name}
+        </div>
+        <div className={cn("relative", station.stale && "opacity-50 grayscale")}>
           <ChipFrame
             station={station}
             labelVisible={labelVisible}

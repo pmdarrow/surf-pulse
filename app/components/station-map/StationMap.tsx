@@ -375,15 +375,6 @@ export function StationMap({
   }, [stations]);
 
   useEffect(() => {
-    for (const { station, element } of mounted) {
-      element.style.setProperty(
-        "z-index",
-        station.id === selectedId ? "10" : visibleLabels.has(station.id) ? "1" : "0"
-      );
-    }
-  }, [mounted, selectedId, visibleLabels]);
-
-  useEffect(() => {
     const map = mapRef.current;
     const container = containerRef.current;
     const details = detailsRef.current;
@@ -463,7 +454,7 @@ export function StationMap({
             type="button"
             aria-label={`${station.name}, ${station.kind === "buoy" ? "buoy" : "wind station"}`}
             aria-pressed={station.id === selectedId}
-            className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="group/station-button block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             onClick={(event) => {
               event.stopPropagation();
               if (event.detail > 0) {

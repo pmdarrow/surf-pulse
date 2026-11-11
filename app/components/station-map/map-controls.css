@@ -1,5 +1,27 @@
 @reference "../../app.css";
 
+.station-map [data-station-id] {
+  z-index: 0;
+}
+
+.station-map [data-station-id]:has([data-station-presentation="chip"]) {
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .station-map [data-station-id]:has([data-station-chip]:hover) {
+    z-index: 2;
+  }
+}
+
+.station-map [data-station-id]:has(> button:focus-visible) {
+  z-index: 2;
+}
+
+.station-map [data-station-id]:has(> button[aria-pressed="true"]) {
+  z-index: 10;
+}
+
 .station-map .maplibregl-ctrl-top-right {
   /* Controls float above station chips, including the selected station. */
   z-index: 11;
