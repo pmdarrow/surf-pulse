@@ -6,6 +6,7 @@ const tracked: TrackedStation = { source: "environment_canada", stationId: "4425
 const now = new Date("2026-10-08T12:00:00Z");
 const metadata = {
   stationName: "HALIFAX HARBOUR",
+  displayName: null,
   stationType: "buoy" as const,
   latitude: 44.5017,
   longitude: -63.4026,
@@ -24,6 +25,13 @@ const reading = {
 };
 
 describe("station map readings", () => {
+  it("uses the curated station name when set and falls back to the provider name", () => {
+    expect(toMapStation(tracked, { ...metadata, displayName: "LaHave Bank" }, [], now)?.name).toBe(
+      "LaHave Bank"
+    );
+    expect(toMapStation(tracked, metadata, [], now)?.name).toBe("Halifax Harbour");
+  });
+
   it("preserves calm readings and from bearings, and uses peak wave period", () => {
     const station = toMapStation(tracked, metadata, [reading], now);
     expect(station?.wind).toEqual({ speedKmh: 0, gustKmh: null, dirDeg: 0 });

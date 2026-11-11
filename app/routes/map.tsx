@@ -140,8 +140,8 @@ export default function MapPage({ loaderData }: Route.ComponentProps) {
   };
 
   return (
-    <main className="station-map-page flex flex-col overflow-hidden bg-background text-foreground select-none [-webkit-touch-callout:none]">
-      <header className="station-map-header flex shrink-0 flex-wrap items-center justify-between gap-2 border-b py-3">
+    <main className="station-map-page flex flex-col overflow-hidden bg-background text-foreground">
+      <header className="station-map-header flex shrink-0 flex-wrap items-center justify-between gap-2 border-b py-3 select-none [-webkit-touch-callout:none]">
         <div className="flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="size-8" />
           <h1 className="text-xl font-bold text-primary">Surf Pulse</h1>

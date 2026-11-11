@@ -80,6 +80,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       stationId: s.stationId,
       source: s.source,
       stationName: null,
+      displayName: null,
       stationType: "buoy",
       latitude: null,
       longitude: null,

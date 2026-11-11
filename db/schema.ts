@@ -16,6 +16,8 @@ export const stations = sqliteTable(
 
     // Metadata
     stationName: text("station_name"),
+    // Curated name for the app. Station imports only update stationName.
+    displayName: text("display_name"),
     stationType: text("station_type", { enum: ["buoy", "land"] }).notNull(),
 
     // Location

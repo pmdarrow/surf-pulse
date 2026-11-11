@@ -232,6 +232,7 @@ function getVisibleGroupsFromAvailableFields(availableFieldsJson: string): Visib
 type Station = {
   stationId: string;
   stationName: string | null;
+  displayName: string | null;
   source: string;
   stationType: "buoy" | "land";
   latitude: number | null;
@@ -310,7 +311,8 @@ export function ObservationsTable({
     .replace(/\s+/g, " ")
     .trim();
   const displayName =
-    withoutBuoy === withoutBuoy.toUpperCase() ? toTitleCase(withoutBuoy) : withoutBuoy;
+    station.displayName?.trim() ||
+    (withoutBuoy === withoutBuoy.toUpperCase() ? toTitleCase(withoutBuoy) : withoutBuoy);
 
   // Flatten columns for rendering rows, tracking group boundaries
   const allColumns = visibleGroups.flatMap((g) => g.columns);

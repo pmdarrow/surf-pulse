@@ -28,7 +28,7 @@ type MapReading = Pick<
 >;
 type MapMetadata = Pick<
   Station,
-  "stationName" | "stationType" | "latitude" | "longitude" | "webUrl"
+  "stationName" | "displayName" | "stationType" | "latitude" | "longitude" | "webUrl"
 >;
 
 /** Adapt stored observations without inventing readings for missing fields. */
@@ -73,9 +73,11 @@ export function toMapStation(
 
   return {
     id: stationKey(tracked),
-    name: station?.stationName
-      ? toTitleCase(station.stationName)
-      : (tracked.fallback?.name ?? tracked.stationId),
+    name:
+      station?.displayName?.trim() ||
+      (station?.stationName
+        ? toTitleCase(station.stationName)
+        : (tracked.fallback?.name ?? tracked.stationId)),
     kind,
     latitude,
     longitude,

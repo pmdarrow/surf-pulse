@@ -83,7 +83,7 @@ function StationDetails({ station, units, currentTime, onClose, detailsRef }: St
     <section
       ref={detailsRef}
       aria-label={`${station.name} details`}
-      className="absolute right-3 bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] left-3 z-20 max-h-[50%] overflow-y-auto rounded-lg border bg-card/95 p-4 shadow-lg backdrop-blur-sm sm:right-auto sm:w-72"
+      className="absolute right-3 bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] left-3 z-20 max-h-[50%] overflow-y-auto rounded-lg border bg-card/95 p-4 shadow-lg backdrop-blur-sm select-text sm:right-auto sm:w-72"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -462,7 +462,7 @@ export function StationMap({
     <div className="relative isolate min-h-0 flex-1">
       <div
         ref={containerRef}
-        className="station-map h-full w-full bg-muted"
+        className="station-map h-full w-full bg-muted select-none [-webkit-touch-callout:none]"
         aria-label="Wind and buoy station map"
       />
       {import.meta.env.DEV && <FrameRateIndicator />}
