@@ -44,6 +44,9 @@ npm run dev
 
 App runs at `http://localhost:5173`
 
+Use that address in the iOS simulator. On an iPhone connected to the same Wi-Fi as your Mac,
+use the `Network` address printed by the dev server.
+
 ### Commands
 
 | Command             | Description                                    |

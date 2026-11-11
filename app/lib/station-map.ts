@@ -96,15 +96,14 @@ export function toMapStation(
         }
       : null,
     swell:
-      kind === "buoy"
+      kind === "buoy" && waveObservation
         ? {
-            heightM: waveObservation?.sigWaveHeightM ?? null,
+            heightM: waveObservation.sigWaveHeightM,
             periodS:
-              waveObservation?.peakWavePeriodS ??
-              waveObservation?.sigWavePeriodS ??
-              waveObservation?.meanWavePeriodS ??
-              null,
-            dirDeg: waveObservation?.waveDirDeg ?? null,
+              waveObservation.peakWavePeriodS ??
+              waveObservation.sigWavePeriodS ??
+              waveObservation.meanWavePeriodS,
+            dirDeg: waveObservation.waveDirDeg,
           }
         : null,
   };

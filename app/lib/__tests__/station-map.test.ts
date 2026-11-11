@@ -48,7 +48,7 @@ describe("station map readings", () => {
   it("keeps a buoy visible with missing readings and flags old observations", () => {
     const missing = toMapStation(tracked, metadata, [], now);
     expect(missing?.wind).toBeNull();
-    expect(missing?.swell).toEqual({ heightM: null, periodS: null, dirDeg: null });
+    expect(missing?.swell).toBeNull();
     expect(missing?.stale).toBe(true);
     expect(
       toMapStation(tracked, metadata, [{ ...reading, timestamp: "2026-10-08T10:29:00Z" }], now)
@@ -75,6 +75,10 @@ describe("station map readings", () => {
       windGustKmh: null,
       windDirDeg: null,
     };
+    expect(toMapStation(tracked, metadata, [latest, wind], now)).toMatchObject({
+      wind: { speedKmh: 24 },
+      swell: null,
+    });
     const station = toMapStation(tracked, metadata, [waves, latest, wind], now);
     expect(station?.wind?.speedKmh).toBe(24);
     expect(station?.windTimestamp).toBe(wind.timestamp);

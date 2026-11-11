@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -9,50 +9,46 @@ import { Button } from "@/components/ui/button";
 import { formatCompactElapsedTime, formatDegrees, formatDir, formatSource } from "@/lib/formatting";
 import type { MapStation } from "@/lib/station-map";
 import {
-  MAP_STYLE_URL,
   StationChip,
   STATION_CHIP_ANCHOR,
+  STATION_CHIP_BORDER,
   STATION_CHIP_OFFSET,
-  type ChipUnits,
   type StationChipMeasurements,
-} from "./index";
+} from "./StationChip";
+import { MAP_STYLE_URL, type ChipUnits } from "./index";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
-import {
-  labelAppearance,
-  stationLabelPriority,
-  stationLabelLayouts,
-  type StationLabelLayout,
-  type ScreenRect,
-} from "./label-placement";
+import { labelAppearance, visibleStationLabels } from "./label-placement";
 import { FrameRateIndicator } from "./FrameRateIndicator";
 import { minimumStationPan } from "./selection-pan";
 
 // TEMP: keep zoom scaling off during the iOS performance check.
 const STATION_CHIP_ZOOM_SCALING_DISABLED = true;
+const MIN_STATION_PILL_ZOOM = 4.5;
+// Keep the station glyph and a little room around it clear of nearby pills.
+const STATION_DOT_CLEARANCE = { x: 6, y: 4 };
+
+export interface StationDetailsProps {
+  station: MapStation;
+  units: ChipUnits;
+  currentTime: string;
+  onClose: () => void;
+  /** Attach to the details surface so the map can pan the selected chip clear of it. */
+  detailsRef: RefObject<HTMLElement | null>;
+}
 
 interface Props {
   stations: MapStation[];
   units: ChipUnits;
   currentTime: string;
+  /** Replace the built-in details card (used by the detail-view lab). */
+  renderDetails?: ComponentType<StationDetailsProps>;
 }
 
 function direction(value: number | null) {
   return value === null ? "—" : `${formatDir(value)} ${formatDegrees(value)}`;
 }
 
-function StationDetails({
-  station,
-  units,
-  currentTime,
-  onClose,
-  detailsRef,
-}: {
-  station: MapStation;
-  units: ChipUnits;
-  currentTime: string;
-  onClose: () => void;
-  detailsRef: RefObject<HTMLElement | null>;
-}) {
+function StationDetails({ station, units, currentTime, onClose, detailsRef }: StationDetailsProps) {
   const observedAt = (label: string, timestamp: string | null) => {
     if (!timestamp) return `${label}: no readings yet`;
     const age = formatCompactElapsedTime(timestamp, currentTime);
@@ -122,11 +118,15 @@ function StationDetails({
   );
 }
 
-export function StationMap({ stations, units, currentTime }: Props) {
+export function StationMap({
+  stations,
+  units,
+  currentTime,
+  renderDetails: Details = StationDetails,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const detailsRef = useRef<HTMLElement>(null);
-  const updateLabelsRef = useRef<(() => void) | null>(null);
   const lastStationClickRef = useRef<{
     timeStamp: number;
     clientX: number;
@@ -139,9 +139,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
       onMeasure: (size: StationChipMeasurements) => void;
     }[]
   >([]);
-  const [labelLayouts, setLabelLayouts] = useState<Map<string, StationLabelLayout>>(
-    () => new Map()
-  );
+  const [visibleLabels, setVisibleLabels] = useState<Set<string>>(() => new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -264,9 +262,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
           return { station, element, marker, onMeasure };
         });
         let frame = 0;
-        let previousLayouts: Map<string, StationLabelLayout> | undefined;
-        let previousZoom = map.getZoom();
-        let zoomDirection: "in" | "out" | "none" = "none";
+        let previousVisible: Set<string> | undefined;
         let previousScale: number | undefined;
         let previousView:
           { zoom: number; bearing: number; pitch: number; measurements: number } | undefined;
@@ -278,18 +274,14 @@ export function StationMap({ stations, units, currentTime }: Props) {
             const zoom = map.getZoom();
             const bearing = map.getBearing();
             const pitch = map.getPitch();
-            // A pan only translates the same collision layout. Reuse it.
-            if (
-              previousView?.zoom === zoom &&
-              previousView.bearing === bearing &&
-              previousView.pitch === pitch &&
-              previousView.measurements === measurementVersion
-            )
-              return;
-            if (Math.abs(zoom - previousZoom) > 0.000001) {
-              zoomDirection = zoom < previousZoom ? "out" : "in";
-            }
-            previousZoom = zoom;
+            const lastView = previousView;
+            const sameGeometry =
+              lastView?.bearing === bearing &&
+              lastView.pitch === pitch &&
+              lastView.measurements === measurementVersion;
+            // A pan or pause at the same zoom keeps the current pills.
+            if (sameGeometry && lastView.zoom === zoom) return;
+            const zoomDirection = sameGeometry ? (zoom < lastView.zoom ? "out" : "in") : undefined;
             const appearance = STATION_CHIP_ZOOM_SCALING_DISABLED
               ? { scale: 1 }
               : labelAppearance(zoom);
@@ -305,57 +297,55 @@ export function StationMap({ stations, units, currentTime }: Props) {
               if (!measured) return [];
               const { size } = measured;
               const position = map.project(marker.getLngLat());
-              // Cached natural sizes and projected coordinates need no DOM reads
-              // during zoom. Selection remains a visual overlay.
-              const height = size.height * appearance.scale;
-              const rectForWidth = (width: number): ScreenRect => ({
-                left: position.x - (width * appearance.scale) / 2,
-                right: position.x + (width * appearance.scale) / 2,
-                top: position.y - height / 2,
-                bottom: position.y + height / 2,
-              });
-              const labelRect = rectForWidth(station.kind === "buoy" ? size.waveWidth : size.width);
-              const fullLabel =
-                station.kind === "buoy" && size.windWidth && size.waveWidth
-                  ? rectForWidth(size.width)
-                  : undefined;
+              // Use the resting pill bounds. Focus is drawn above this layout.
+              const halfWidth = (size.width / 2 + STATION_CHIP_BORDER) * appearance.scale;
+              const halfHeight = (size.height / 2 + STATION_CHIP_BORDER) * appearance.scale;
+              const dotHalfWidth = STATION_DOT_CLEARANCE.x * appearance.scale;
+              const dotHalfHeight = STATION_DOT_CLEARANCE.y * appearance.scale;
               return [
                 {
                   id: station.id,
-                  kind: station.kind,
-                  label: labelRect,
-                  fullLabel,
-                  priority: stationLabelPriority(station),
+                  dot: {
+                    left: position.x - dotHalfWidth,
+                    right: position.x + dotHalfWidth,
+                    top: position.y - dotHalfHeight,
+                    bottom: position.y + dotHalfHeight,
+                  },
+                  label: {
+                    left: position.x - halfWidth,
+                    right: position.x + halfWidth,
+                    top: position.y - halfHeight,
+                    bottom: position.y + halfHeight,
+                  },
                 },
               ];
             });
-            // Seed layout history only once all marker portals are mounted.
+            // Check overlap once all marker portals have reported their sizes.
             if (candidates.length !== markers.length) return;
-            previousView = { zoom, bearing, pitch, measurements: measurementVersion };
-            const next = stationLabelLayouts(candidates, {
-              selectedId: null,
-              previousLayouts,
-              zoomDirection,
-            });
+            const lastVisible = previousVisible;
+            const next =
+              zoom < MIN_STATION_PILL_ZOOM
+                ? new Set<string>()
+                : visibleStationLabels(candidates, { previousVisible: lastVisible, zoomDirection });
+            previousView = {
+              zoom,
+              bearing,
+              pitch,
+              measurements: measurementVersion,
+            };
             const unchanged =
-              previousLayouts?.size === next.size &&
-              [...next].every(([id, layout]) => previousLayouts?.get(id) === layout);
-            previousLayouts = next;
-            if (!unchanged) setLabelLayouts(next);
+              lastVisible?.size === next.size && [...next].every((id) => lastVisible.has(id));
+            previousVisible = next;
+            if (!unchanged) setVisibleLabels(next);
           });
         };
-        const resetZoomDirection = () => {
-          zoomDirection = "none";
-          previousZoom = map.getZoom();
+        const invalidateLabels = () => {
           previousView = undefined;
           updateLabels();
         };
-        updateLabelsRef.current = resetZoomDirection;
-        // Keep direction through the final zoom move and subsequent pans.
-        // Panning must not reveal detail removed while zooming out.
         map.on("move", updateLabels);
         map.on("moveend", updateLabels);
-        map.on("resize", resetZoomDirection);
+        map.on("resize", invalidateLabels);
         const observer = new ResizeObserver(() => {
           map.resize();
           updateLabels();
@@ -368,7 +358,6 @@ export function StationMap({ stations, units, currentTime }: Props) {
           markers.forEach(({ marker }) => marker.remove());
           map.remove();
           mapRef.current = null;
-          updateLabelsRef.current = null;
         };
       } catch {
         if (!cancelled) {
@@ -389,20 +378,10 @@ export function StationMap({ stations, units, currentTime }: Props) {
     for (const { station, element } of mounted) {
       element.style.setProperty(
         "z-index",
-        station.id === selectedId
-          ? "10"
-          : !labelLayouts.has(station.id)
-            ? "0"
-            : station.kind === "buoy"
-              ? "2"
-              : "1"
+        station.id === selectedId ? "10" : visibleLabels.has(station.id) ? "1" : "0"
       );
     }
-  }, [mounted, selectedId, labelLayouts]);
-
-  useEffect(() => {
-    updateLabelsRef.current?.();
-  }, [mounted, units]);
+  }, [mounted, selectedId, visibleLabels]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -504,8 +483,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
               station={station}
               units={units}
               selected={station.id === selectedId}
-              labelVisible={labelLayouts.has(station.id)}
-              compact={labelLayouts.get(station.id) !== "full"}
+              labelVisible={visibleLabels.has(station.id)}
               onMeasure={onMeasure}
             />
           </button>,
@@ -522,7 +500,7 @@ export function StationMap({ stations, units, currentTime }: Props) {
         </p>
       )}
       {selected && (
-        <StationDetails
+        <Details
           detailsRef={detailsRef}
           station={selected}
           units={units}

@@ -51,6 +51,58 @@ describe("minimumStationPan", () => {
     ).toEqual([18, -28]);
   });
 
+  it.each([
+    {
+      edge: "left",
+      station: { left: -10, top: 100, right: 110, bottom: 150 },
+      pan: [18, 0],
+    },
+    {
+      edge: "right",
+      station: { left: 720, top: 100, right: 810, bottom: 150 },
+      pan: [-18, 0],
+    },
+    {
+      edge: "top",
+      station: { left: 400, top: -10, right: 520, bottom: 40 },
+      pan: [0, 18],
+    },
+    {
+      edge: "bottom",
+      station: { left: 400, top: 550, right: 520, bottom: 610 },
+      pan: [0, -18],
+    },
+    {
+      edge: "corner",
+      station: { left: -10, top: -20, right: 110, bottom: 30 },
+      pan: [18, 28],
+    },
+  ])(
+    "brings a station clipped at the $edge into view without popover overlap",
+    ({ station, pan }) => {
+      expect(minimumStationPan(station, details, viewport)).toEqual(pan);
+    }
+  );
+
+  it("avoids the popover if bringing a station onscreen would put it behind the card", () => {
+    expect(
+      minimumStationPan(
+        { left: 798, top: 400, right: 858, bottom: 450 },
+        { ...details, right: 788 },
+        viewport
+      )
+    ).toEqual([-66, -118]);
+  });
+
+  it("keeps the selected name inside a map that starts below the page header", () => {
+    expect(
+      minimumStationPan({ left: 400, top: 40, right: 520, bottom: 90 }, details, {
+        ...viewport,
+        top: 60,
+      })
+    ).toEqual([0, 28]);
+  });
+
   it("avoids a pan when there is no space to display the station", () => {
     expect(
       minimumStationPan({ left: 100, top: 400, right: 220, bottom: 450 }, viewport, viewport)
