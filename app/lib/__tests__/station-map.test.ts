@@ -21,6 +21,7 @@ const reading = {
   peakWavePeriodS: 12,
   sigWavePeriodS: 9,
   meanWavePeriodS: 6,
+  maxWavePeriodS: null,
   waveDirDeg: 270,
 };
 
@@ -51,6 +52,42 @@ describe("station map readings", () => {
         now
       )?.swell?.periodS
     ).toBe(6);
+  });
+
+  it("shows a reported maximum period when the buoy has no peak, significant, or mean period", () => {
+    const station = toMapStation(
+      tracked,
+      metadata,
+      [
+        {
+          ...reading,
+          peakWavePeriodS: null,
+          sigWavePeriodS: null,
+          meanWavePeriodS: null,
+          maxWavePeriodS: 7,
+        },
+      ],
+      now
+    );
+    expect(station?.swell?.periodS).toBe(7);
+  });
+
+  it("shows HKB at its configured location with a clean name and fresh wave-only readings", () => {
+    const hkb = TRACKED_STATIONS.find((s) => s.stationId === "SmartAtlantic_XEOS_hkb_buoy")!;
+    const waves = { ...reading, windSpeedKmh: null, windDirDeg: null };
+    expect(toMapStation(hkb, undefined, [waves], now)).toMatchObject({
+      name: "Meagher's Beach",
+      latitude: 44.5973,
+      longitude: -63.5427,
+      wind: null,
+      waveOnly: true,
+      stale: false,
+    });
+    expect(
+      toMapStation(hkb, { ...metadata, stationName: "XEOS HKB Buoy Wave Sensor" }, [waves], now)
+        ?.name
+    ).toBe("Meagher's Beach");
+    expect(toMapStation(hkb, undefined, [], now)?.stale).toBe(true);
   });
 
   it("keeps a buoy visible with missing readings and flags old observations", () => {

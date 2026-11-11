@@ -30,6 +30,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       waveTimestamp: sql<string>`max(case when
         ${observations.sigWaveHeightM} is not null or ${observations.peakWavePeriodS} is not null
         or ${observations.sigWavePeriodS} is not null or ${observations.meanWavePeriodS} is not null
+        or ${observations.maxWavePeriodS} is not null
         or ${observations.waveDirDeg} is not null then ${observations.timestamp} end)`.as(
         "latest_wave_timestamp"
       ),

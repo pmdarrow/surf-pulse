@@ -107,7 +107,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     );
 
     return {
-      station,
+      station: { ...station, displayName: station.displayName?.trim() || s.displayName || null },
       observations: obs,
       slots,
     };

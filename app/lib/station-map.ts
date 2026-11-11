@@ -11,6 +11,7 @@ export interface MapStation extends StationChipData {
   timestamp: string | null;
   windTimestamp: string | null;
   waveTimestamp: string | null;
+  waveOnly?: boolean;
   webUrl: string | null;
 }
 
@@ -24,6 +25,7 @@ type MapReading = Pick<
   | "peakWavePeriodS"
   | "sigWavePeriodS"
   | "meanWavePeriodS"
+  | "maxWavePeriodS"
   | "waveDirDeg"
 >;
 type MapMetadata = Pick<
@@ -63,6 +65,7 @@ export function toMapStation(
       reading.peakWavePeriodS,
       reading.sigWavePeriodS,
       reading.meanWavePeriodS,
+      reading.maxWavePeriodS,
       reading.waveDirDeg,
     ].some((value) => value != null)
   );
@@ -75,6 +78,7 @@ export function toMapStation(
     id: stationKey(tracked),
     name:
       station?.displayName?.trim() ||
+      tracked.displayName ||
       (station?.stationName
         ? toTitleCase(station.stationName)
         : (tracked.fallback?.name ?? tracked.stationId)),
@@ -86,9 +90,10 @@ export function toMapStation(
     timestamp: observation?.timestamp ?? null,
     windTimestamp: windObservation?.timestamp ?? null,
     waveTimestamp: kind === "buoy" ? (waveObservation?.timestamp ?? null) : null,
+    waveOnly: tracked.waveOnly,
     webUrl: station?.webUrl ?? getStationUrl(tracked.source, tracked.stationId),
     stale:
-      isStale(windObservation?.timestamp) ||
+      (!tracked.waveOnly && isStale(windObservation?.timestamp)) ||
       (kind === "buoy" && isStale(waveObservation?.timestamp)),
     wind: windObservation
       ? {
@@ -104,7 +109,8 @@ export function toMapStation(
             periodS:
               waveObservation.peakWavePeriodS ??
               waveObservation.sigWavePeriodS ??
-              waveObservation.meanWavePeriodS,
+              waveObservation.meanWavePeriodS ??
+              waveObservation.maxWavePeriodS,
             dirDeg: waveObservation.waveDirDeg,
           }
         : null,

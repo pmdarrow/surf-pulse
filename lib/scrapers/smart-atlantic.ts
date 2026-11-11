@@ -11,6 +11,7 @@
  * - SMA_halifax: Halifax Harbour buoy
  * - SMA_st_johns: St. John's buoy
  * - SMA_saint_john: Saint John buoy
+ * - SmartAtlantic_XEOS_hkb_buoy: HKB wave sensor near Meagher's Beach
  * - SMA_bay_of_exploits: Bay of Exploits buoy
  * - SMA_bonavista: Bonavista buoy
  * - Plus many more (wharves, shore stations, etc.)
@@ -33,6 +34,16 @@ import type { ObservationData, StationInfo } from "./base";
 import { mmsToMs, msToKmh, parseFloat, parseInt, parseTimestamp } from "./parsing";
 
 const SOURCE = "smart_atlantic" as const;
+const HKB_DATASET_ID = "SmartAtlantic_XEOS_hkb_buoy";
+
+function isSmartAtlanticDataset(datasetId: string): boolean {
+  return datasetId.startsWith("SMA_") || datasetId === HKB_DATASET_ID;
+}
+
+interface WaveDirectionMetadata {
+  trueBearing: boolean;
+  toDirection: boolean;
+}
 
 /**
  * Calculate magnetic declination for a given location.
@@ -75,9 +86,11 @@ function magneticToTrue(
  * Fetch the available fields and metadata for a dataset.
  *
  * @param datasetId - The dataset ID.
- * @returns Tuple of [field names, long_name or undefined].
+ * @returns Field names and the convention used by wave direction.
  */
-async function getDatasetInfo(datasetId: string): Promise<[string[], string | undefined]> {
+async function getDatasetInfo(
+  datasetId: string
+): Promise<{ fields: string[]; waveDirection: WaveDirectionMetadata }> {
   const infoUrl = `https://www.smartatlantic.ca/erddap/info/${datasetId}/index.json`;
   const response = await fetch(infoUrl);
   if (!response.ok) {
@@ -90,17 +103,20 @@ async function getDatasetInfo(datasetId: string): Promise<[string[], string | un
     };
   };
   const fields: string[] = [];
-  let longName: string | undefined;
+  const waveDirection = { trueBearing: false, toDirection: false };
 
-  for (const row of data.table?.rows ?? []) {
-    if (row[0] === "variable") {
-      fields.push(row[1]);
-    } else if (row[0] === "attribute" && row[1] === "NC_GLOBAL" && row[2] === "title") {
-      longName = row[4];
+  for (const [type, name, attribute, , value] of data.table?.rows ?? []) {
+    if (type === "variable") {
+      fields.push(name);
+    } else if (type === "attribute" && name === "wave_dir_avg") {
+      if (attribute === "bearing") waveDirection.trueBearing = value === "true";
+      if (attribute === "standard_name") {
+        waveDirection.toDirection = value === "sea_surface_wave_to_direction";
+      }
     }
   }
 
-  return [fields, longName];
+  return { fields, waveDirection };
 }
 
 /**
@@ -133,11 +149,13 @@ function buildErddapUrl(datasetId: string, fields: string[]): string {
  *                    "smb_halifax" in station_name, but we use the ERDDAP dataset ID).
  * @param columnNames - Column names from the ERDDAP response.
  * @param row - A single data row from the ERDDAP response.
+ * @param waveDirection - How the dataset expresses wave direction.
  */
 function parseRow(
   datasetId: string,
   columnNames: string[],
-  row: Array<string | number | null>
+  row: Array<string | number | null>,
+  waveDirection: WaveDirectionMetadata
 ): ObservationData {
   const values: Record<string, string | number | null> = {};
   columnNames.forEach((name, index) => {
@@ -150,6 +168,18 @@ function parseRow(
   const currentSpeedMms = parseInt(values.curr_spd_avg);
   const latitude = parseFloat(values.latitude);
   const longitude = parseFloat(values.longitude);
+  const reportedWaveDirection = parseInt(parseFloat(values.wave_dir_avg));
+  const trueWaveDirection = waveDirection.trueBearing
+    ? reportedWaveDirection
+    : magneticToTrue(reportedWaveDirection, latitude, longitude);
+  // Surf Pulse stores the direction waves come from.
+  const waveDirDeg =
+    waveDirection.toDirection && trueWaveDirection !== undefined
+      ? (trueWaveDirection + 180) % 360
+      : trueWaveDirection;
+  const wavePeriod = parseFloat(values.wave_period_max);
+  // HKB's Brizo sensor publishes spectral peak period under wave_period_max.
+  const isHkb = datasetId === HKB_DATASET_ID;
 
   return {
     stationId: datasetId,
@@ -167,8 +197,10 @@ function parseRow(
     pressureHpa: parseFloat(values.air_pressure_avg),
     sigWaveHeightM: parseFloat(values.wave_ht_sig),
     maxWaveHeightM: parseFloat(values.wave_ht_max),
-    maxWavePeriodS: parseFloat(values.wave_period_max),
-    waveDirDeg: magneticToTrue(parseInt(parseFloat(values.wave_dir_avg)), latitude, longitude),
+    peakWavePeriodS: isHkb ? wavePeriod : undefined,
+    meanWavePeriodS: parseFloat(values.sea_surface_wave_mean_period),
+    maxWavePeriodS: isHkb ? undefined : wavePeriod,
+    waveDirDeg,
     waveSpreadDeg: parseFloat(values.wave_spread_avg),
     currentSpeedMs: mmsToMs(parseFloat(currentSpeedMms)),
     currentDirDeg: magneticToTrue(parseInt(values.curr_dir_avg), latitude, longitude),
@@ -181,6 +213,7 @@ function parseRow(
  *
  * @param datasetId - The dataset ID for reference.
  * @param data - The parsed JSON response.
+ * @param waveDirection - How the dataset expresses wave direction.
  * @returns Array of observations (may be empty).
  */
 function parseResponse(
@@ -190,13 +223,14 @@ function parseResponse(
       columnNames?: string[];
       rows?: Array<Array<string | number | null>>;
     };
-  }
+  },
+  waveDirection: WaveDirectionMetadata
 ): ObservationData[] {
   const table = data.table ?? {};
   const columnNames = table.columnNames ?? [];
   const rows = table.rows ?? [];
 
-  return rows.map((row) => parseRow(datasetId, columnNames, row));
+  return rows.map((row) => parseRow(datasetId, columnNames, row, waveDirection));
 }
 
 /**
@@ -206,19 +240,17 @@ function parseResponse(
  * reporting buoy). This enables natural backfill when individual observations
  * initially arrive with empty data fields.
  *
- * @param datasetId - The ERDDAP dataset ID (e.g., "SMA_halifax", "SMA_st_johns").
- *                    Can be with or without "SMA_" prefix.
+ * @param datasetId - A full dataset ID or the suffix of an SMA_ dataset.
  * @returns Array of observations, or null if fetch failed entirely.
  */
 export async function fetchStationData(datasetId: string): Promise<ObservationData[] | null> {
-  // Normalize dataset ID - add SMA_ prefix if not present
-  if (!datasetId.startsWith("SMA_")) {
+  if (!isSmartAtlanticDataset(datasetId)) {
     datasetId = `SMA_${datasetId}`;
   }
 
   try {
     // First, get available fields and metadata for this dataset
-    const [fields] = await getDatasetInfo(datasetId);
+    const { fields, waveDirection } = await getDatasetInfo(datasetId);
 
     if (fields.length === 0) {
       return null;
@@ -238,7 +270,7 @@ export async function fetchStationData(datasetId: string): Promise<ObservationDa
         rows?: Array<Array<string | number | null>>;
       };
     };
-    const results = parseResponse(datasetId, data);
+    const results = parseResponse(datasetId, data, waveDirection);
     return results.length > 0 ? results : null;
   } catch {
     return null;
@@ -249,8 +281,7 @@ export async function fetchStationData(datasetId: string): Promise<ObservationDa
  * Determine station type from dataset ID.
  *
  * SmartAtlantic uses naming conventions:
- * - SMA_* typically indicates a buoy
- * - Names with "wharf", "pier", "harbour" suggest land/dock stations
+ * - Names with "wharf", "pier", "terminal", or "dock" suggest land stations.
  */
 function inferStationType(datasetId: string, title?: string): "buoy" | "land" {
   const lowerTitle = (title ?? "").toLowerCase();
@@ -268,7 +299,7 @@ function inferStationType(datasetId: string, title?: string): "buoy" | "land" {
     return "land";
   }
 
-  // Default to buoy for SMA_ datasets
+  // Default to buoy for supported datasets.
   return "buoy";
 }
 
@@ -278,7 +309,7 @@ function inferStationType(datasetId: string, title?: string): "buoy" | "land" {
  * Uses the ERDDAP allDatasets endpoint to get dataset info including
  * titles and bounding boxes for location.
  *
- * @returns A list of StationInfo objects for each SMA_ dataset.
+ * @returns Station metadata for the supported datasets.
  */
 export async function listStations(): Promise<StationInfo[]> {
   const url =
@@ -313,8 +344,7 @@ export async function listStations(): Promise<StationInfo[]> {
     for (const row of rows) {
       const datasetId = row[idIdx] as string;
 
-      // Only include SMA_ datasets
-      if (!datasetId?.startsWith("SMA_")) {
+      if (!datasetId || !isSmartAtlanticDataset(datasetId)) {
         continue;
       }
 

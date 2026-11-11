@@ -128,12 +128,75 @@ const datasetsWithMetadataJson = {
         44.64,
         44.64,
       ],
+      [
+        "SmartAtlantic_XEOS_hkb_buoy",
+        "XEOS HKB Buoy Wave Sensor",
+        "https://www.smartatlantic.ca/station_alt.html?id=halifax_hk4",
+        -63.5427,
+        -63.5427,
+        44.5973,
+        44.5973,
+      ],
       ["other_dataset", "Other Dataset", null, -70, -60, 40, 50],
     ],
   },
 };
 
 describe("fetchStationData", () => {
+  it("imports HKB's wave data under its full ID and converts its true toward bearing", async () => {
+    const dataset = "SmartAtlantic_XEOS_hkb_buoy";
+    const fields = [
+      "time",
+      "latitude",
+      "longitude",
+      "wave_ht_sig",
+      "wave_period_max",
+      "sea_surface_wave_mean_period",
+      "wave_dir_avg",
+    ];
+    server.use(
+      http.get(`*/erddap/info/${dataset}/index.json`, () =>
+        HttpResponse.json({
+          table: {
+            rows: [
+              ...fields.map((field) => ["variable", field]),
+              ["attribute", "wave_dir_avg", "bearing", "String", "true"],
+              [
+                "attribute",
+                "wave_dir_avg",
+                "standard_name",
+                "String",
+                "sea_surface_wave_to_direction",
+              ],
+            ],
+          },
+        })
+      ),
+      http.get(`*/erddap/tabledap/${dataset}.json*`, () =>
+        HttpResponse.json({
+          table: {
+            columnNames: fields,
+            rows: [["2026-11-11T21:23:00Z", 44.5973, -63.5427, 0.2, 5.11, 3.55, 163]],
+          },
+        })
+      )
+    );
+
+    const result = await fetchStationData(dataset);
+
+    expect(result).toHaveLength(1);
+    expect(result?.[0]).toMatchObject({
+      source: "smart_atlantic",
+      stationId: dataset,
+      sigWaveHeightM: 0.2,
+      peakWavePeriodS: 5.11,
+      meanWavePeriodS: 3.55,
+      waveDirDeg: 343,
+    });
+    expect(result?.[0].windSpeedKmh).toBeUndefined();
+    expect(result?.[0].maxWavePeriodS).toBeUndefined();
+  });
+
   it("fetches and parses data", async () => {
     server.use(
       http.get("*/erddap/info/SMA_halifax/index.json", () => HttpResponse.json(infoJson)),
@@ -362,7 +425,7 @@ describe("hasAnyData", () => {
 });
 
 describe("listStations", () => {
-  it("lists SMA stations with metadata", async () => {
+  it("lists SMA stations and HKB with metadata", async () => {
     server.use(
       http.get("*/erddap/tabledap/allDatasets.json*", () =>
         HttpResponse.json(datasetsWithMetadataJson)
@@ -371,7 +434,7 @@ describe("listStations", () => {
 
     const result = await listStations();
 
-    expect(result).toHaveLength(3);
+    expect(result).toHaveLength(4);
 
     // Check Halifax buoy
     const halifax = result.find((s) => s.stationId === "SMA_halifax");
@@ -398,7 +461,14 @@ describe("listStations", () => {
     expect(wharf!.stationType).toBe("land");
     expect(wharf!.webUrl).toBe("https://www.smartatlantic.ca/station.php?id=halifax_pier21");
 
-    // Should not include non-SMA datasets
+    expect(result.find((s) => s.stationId === "SmartAtlantic_XEOS_hkb_buoy")).toMatchObject({
+      stationType: "buoy",
+      latitude: 44.5973,
+      longitude: -63.5427,
+      webUrl: "https://www.smartatlantic.ca/station.php?id=halifax_hk4",
+    });
+
+    // Unrelated datasets stay excluded.
     expect(result.find((s) => s.stationId === "other_dataset")).toBeUndefined();
     expect(result.find((s) => s.stationId === "allDatasets")).toBeUndefined();
   });

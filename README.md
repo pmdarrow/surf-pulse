@@ -126,7 +126,7 @@ curl http://localhost:8787/api/scrape-stations
 ```
 
 The default table, map, and observation importer use the active list in `app/lib/stations.ts`.
-Herring Cove, Cross Island, and Wine Harbour are paused there and excluded from imports,
+Herring Cove, Red Island Shoal, Cross Island, and Wine Harbour are paused there and excluded from imports,
 including station metadata updates. Their historical data and scraper support are retained.
 Re-enable them explicitly if they return; there is no automatic restart date.
 

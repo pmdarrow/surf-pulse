@@ -58,8 +58,12 @@ function StationDetails({ station, units, currentTime, onClose, detailsRef }: St
     return `${label}: ${age} ago${stale ? " · stale" : ""}`;
   };
   const rows = [
-    ["Wind", `${fmtWind(station.wind?.speedKmh ?? null, units)} ${windUnit(units)}`],
-    ["Wind from", direction(station.wind?.dirDeg ?? null)],
+    ...(station.waveOnly
+      ? []
+      : [
+          ["Wind", `${fmtWind(station.wind?.speedKmh ?? null, units)} ${windUnit(units)}`],
+          ["Wind from", direction(station.wind?.dirDeg ?? null)],
+        ]),
     ...(station.wind?.gustKmh != null
       ? [["Gusts", `${fmtWind(station.wind.gustKmh, units)} ${windUnit(units)}`]]
       : []),
@@ -93,9 +97,11 @@ function StationDetails({ station, units, currentTime, onClose, detailsRef }: St
         </Button>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        {observedAt("Wind", station.windTimestamp)}
+        {!station.waveOnly && observedAt("Wind", station.windTimestamp)}
         {station.kind === "buoy" && (
-          <span className="mt-1 block">{observedAt("Waves", station.waveTimestamp)}</span>
+          <span className={station.waveOnly ? undefined : "mt-1 block"}>
+            {observedAt("Waves", station.waveTimestamp)}
+          </span>
         )}
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">

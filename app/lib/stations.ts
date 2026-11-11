@@ -3,7 +3,9 @@ export type Source = "environment_canada" | "smart_atlantic" | "luna_ocean" | "n
 export interface TrackedStation {
   source: Source;
   stationId: string;
-  fallback?: { name: string; latitude: number; longitude: number; stationType: "buoy" | "land" };
+  displayName?: string;
+  waveOnly?: boolean;
+  fallback?: { name?: string; latitude: number; longitude: number; stationType: "buoy" | "land" };
 }
 
 export const TRACKED_STATIONS: TrackedStation[] = [
@@ -37,15 +39,49 @@ export const TRACKED_STATIONS: TrackedStation[] = [
   { source: "environment_canada", stationId: "44139" },
   { source: "environment_canada", stationId: "4400488" }, // East Chedabucto Bay
   { source: "environment_canada", stationId: "4400489" }, // West Chedabucto Bay
+  {
+    source: "smart_atlantic",
+    stationId: "SmartAtlantic_XEOS_hkb_buoy",
+    displayName: "Meagher's Beach",
+    waveOnly: true,
+    fallback: { latitude: 44.5973, longitude: -63.5427, stationType: "buoy" },
+  },
+  {
+    source: "smart_atlantic",
+    stationId: "SMA_saint_john",
+    displayName: "Saint John",
+    fallback: { latitude: 45.197, longitude: -66.0785, stationType: "buoy" },
+  },
+  {
+    source: "smart_atlantic",
+    stationId: "SMA_st_johns",
+    displayName: "St. John's",
+    fallback: { latitude: 47.56716, longitude: -52.63058, stationType: "buoy" },
+  },
+  {
+    source: "smart_atlantic",
+    stationId: "SMA_Holyrood_Buoy2",
+    displayName: "Holyrood Bay",
+    fallback: { latitude: 47.461835, longitude: -53.108107, stationType: "buoy" },
+  },
+  {
+    source: "smart_atlantic",
+    stationId: "SMA_MAMKA_Buoy",
+    displayName: "Hermitage Bay",
+    fallback: { latitude: 47.5944, longitude: -56.1117, stationType: "buoy" },
+  },
 ];
 
 export const stationKey = (s: { source: string; stationId: string }) =>
   `${s.source}:${s.stationId}`;
 
-// Shut down: keep historical data, but exclude these stations from displays and imports.
+// Keep historical data for paused stations and exclude them from displays and imports.
 // Cross Island and Wine Harbour may return; re-enable them explicitly when that happens.
 export const PAUSED_STATIONS: TrackedStation[] = [
   { source: "smart_atlantic", stationId: "SMA_halifax" }, // Herring Cove
+  // The regular Red Island Shoal feed is stale. The burn-in feed is unsuitable for live display.
+  { source: "smart_atlantic", stationId: "SMA_red_island_shoal" },
+  { source: "smart_atlantic", stationId: "SMA_red_island_shoal_burnin" },
   { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
   { source: "luna_ocean", stationId: "SPOT-1285" }, // Cross Island
 ];
