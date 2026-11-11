@@ -2,6 +2,7 @@
  * Unit conversion and formatting utilities.
  */
 
+import { CANDHIS_STATION } from "@scrapers/candhis";
 import type { WindSpeedUnit, WaveHeightUnit, TemperatureUnit } from "./preferences";
 
 const CARDINAL_DIRECTIONS = [
@@ -139,6 +140,7 @@ export function formatSource(source: string): string {
     smart_atlantic: "Smart Atlantic",
     luna_ocean: "Luna Ocean",
     ndbc: "NDBC",
+    candhis: "Candhis (Cerema)",
   };
   return sourceNames[source] ?? source.replace(/_/g, " ");
 }
@@ -160,6 +162,8 @@ export function getStationUrl(source: string, stationId: string): string | null 
       return null;
     case "ndbc":
       return `https://www.ndbc.noaa.gov/station_page.php?station=${stationId}`;
+    case "candhis":
+      return stationId === CANDHIS_STATION.stationId ? CANDHIS_STATION.webUrl : null;
     default:
       return null;
   }

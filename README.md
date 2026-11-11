@@ -6,11 +6,13 @@ A surf conditions tracker that aggregates wave and wind data from multiple sourc
 
 ## Data Sources
 
-Surf Pulse scrapes and normalizes data from three sources:
+Surf Pulse scrapes and normalizes data from these sources:
 
 - **Environment Canada** — Buoys and land weather stations (NDBC/MEDS format)
-- **Smart Atlantic** — Halifax-area buoy data
+- **Smart Atlantic** — Atlantic Canada buoy data
 - **Luna Ocean** — Sofar Spotter buoys
+- **NDBC** — Gulf of Maine and Georges Bank buoys
+- **Candhis (Cerema / DTAM 975)** — Saint-Pierre and Miquelon wave observations
 
 All data is normalized to consistent units (km/h, meters, Celsius, etc.) and stored in a unified schema.
 
@@ -137,7 +139,12 @@ latest wind and wave reports separately and shows their observation ages in stat
 
 ### Triggering in production
 
+Saint-Pierre and Miquelon (97501) is imported from the
+[public Candhis station page](https://candhis.cerema.fr/_public_/campagne.php?Y2FtcD05NzUwMQ==).
+The page publishes observations from Cerema and DTAM 975 under the
+[Etalab Open Licence](https://candhis.cerema.fr/doc/01_Utilisation.fr.pdf).
+
 ```bash
-curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-observations
 curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-stations
+curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-observations
 ```

@@ -1,4 +1,7 @@
-export type Source = "environment_canada" | "smart_atlantic" | "luna_ocean" | "ndbc";
+import type { DataSource } from "@scrapers/base";
+import { CANDHIS_STATION } from "@scrapers/candhis";
+
+export type Source = DataSource;
 
 export interface TrackedStation {
   source: Source;
@@ -69,6 +72,13 @@ export const TRACKED_STATIONS: TrackedStation[] = [
     stationId: "SMA_MAMKA_Buoy",
     displayName: "Hermitage Bay",
     fallback: { latitude: 47.5944, longitude: -56.1117, stationType: "buoy" },
+  },
+  {
+    source: CANDHIS_STATION.source,
+    stationId: CANDHIS_STATION.stationId,
+    displayName: CANDHIS_STATION.stationName,
+    waveOnly: true,
+    fallback: CANDHIS_STATION,
   },
 ];
 

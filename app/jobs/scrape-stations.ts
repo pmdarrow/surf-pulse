@@ -9,6 +9,7 @@ import { listBuoys, listLandStations } from "@scrapers/environment-canada";
 import { listStations as listLunaOceanStations } from "@scrapers/luna-ocean";
 import { listStations as listNdbcStations } from "@scrapers/ndbc";
 import { listStations as listSmartAtlanticStations } from "@scrapers/smart-atlantic";
+import { CANDHIS_STATION } from "@scrapers/candhis";
 import type { StationInfo } from "@scrapers/base";
 import { isPausedStation } from "@/lib/stations";
 
@@ -19,6 +20,7 @@ export interface ScrapeStationsResult {
     environment_canada_land: number;
     luna_ocean: number;
     smart_atlantic: number;
+    candhis: number;
     ndbc: number;
   };
 }
@@ -110,7 +112,8 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
     `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}, NDBC=${ndbc.length}`
   );
 
-  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic, ...ndbc];
+  const candhis = isPausedStation(CANDHIS_STATION) ? [] : [CANDHIS_STATION];
+  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic, ...ndbc, ...candhis];
   const now = new Date().toISOString();
 
   console.log(
@@ -128,6 +131,7 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
       environment_canada_land: ecLand.length,
       luna_ocean: lunaOcean.length,
       smart_atlantic: smartAtlantic.length,
+      candhis: candhis.length,
       ndbc: ndbc.length,
     },
   };
