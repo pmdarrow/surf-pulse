@@ -124,11 +124,22 @@
   overflow: hidden;
 }
 
+@supports not (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    .station-map-document,
+    .station-map-document body {
+      /* Android Chrome uses the page background for its gesture bar on older versions. */
+      background-color: #79aac7;
+    }
+  }
+}
+
 .station-map-page {
   height: var(--map-page-height, 100lvh);
+  --map-viewport-overlap: calc(var(--map-page-height, 100lvh) - 100dvh);
   --map-bottom-inset: max(
     env(safe-area-inset-bottom, 0px),
-    calc(var(--map-page-height, 100lvh) - 100dvh - var(--map-toolbar-clearance, 0px))
+    var(--map-viewport-overlap) - var(--map-toolbar-clearance, 0px)
   );
 }
 

@@ -176,7 +176,7 @@ export function StationMap({
           bearing: 0,
           dragRotate: false,
           touchPitch: false,
-          attributionControl: { compact: true },
+          attributionControl: false,
           ...(stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {}),
         });
         mapRef.current = map;
@@ -188,6 +188,19 @@ export function StationMap({
           map.remove();
         };
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+        class StationAttributionControl extends maplibre.AttributionControl {
+          onAdd(map: MapLibreMap) {
+            const control = super.onAdd(map);
+            if (matchMedia("(pointer: coarse)").matches && control instanceof HTMLDetailsElement) {
+              // Set compact mode before the first source loads so MapLibre leaves it closed.
+              control.classList.add("maplibregl-compact");
+              control.classList.remove("maplibregl-compact-show");
+              control.open = false;
+            }
+            return control;
+          }
+        }
+        map.addControl(new StationAttributionControl({ compact: true }));
         map.on("click", () => setSelectedId(null));
         const isStationTarget = (target: EventTarget | null) =>
           target instanceof Element && target.closest("[data-station-id]") !== null;
