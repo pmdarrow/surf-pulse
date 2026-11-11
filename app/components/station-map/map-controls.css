@@ -38,80 +38,77 @@
 
 .station-map .maplibregl-ctrl-attrib-button:focus-visible {
   outline: 2px solid var(--foreground);
-  outline-offset: var(--attribution-focus-offset, -2px);
+  outline-offset: -0.5rem;
 }
 
-@media (pointer: coarse) {
-  .station-map .maplibregl-ctrl-bottom-right {
-    z-index: 11;
-    right: max(0.5rem, env(safe-area-inset-right, 0px));
-    bottom: calc(0.5rem + max(env(safe-area-inset-bottom, 0px), var(--map-viewport-overlap, 0px)));
-    left: max(0.5rem, env(safe-area-inset-left, 0px));
-  }
+.station-map .maplibregl-ctrl-bottom-right {
+  z-index: 11;
+  right: max(0.5rem, env(safe-area-inset-right, 0px));
+  bottom: calc(0.5rem + max(env(safe-area-inset-bottom, 0px), var(--map-viewport-overlap, 0px)));
+  left: max(0.5rem, env(safe-area-inset-left, 0px));
+}
 
-  .station-map .maplibregl-ctrl-attrib.maplibregl-compact {
-    --attribution-button-size: 2.25rem;
-    --attribution-focus-offset: -0.5rem;
-    box-sizing: border-box;
-    min-width: var(--attribution-button-size);
-    min-height: var(--attribution-button-size);
-    max-width: min(100%, 24rem);
-    margin: 0;
-    padding: 0;
-    background: transparent;
-  }
+.station-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  --attribution-button-size: 2.25rem;
+  box-sizing: border-box;
+  min-width: var(--attribution-button-size);
+  min-height: var(--attribution-button-size);
+  max-width: min(100%, 24rem);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
 
-  .station-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
-    padding: 0.5rem calc(var(--attribution-button-size) + 0.5rem) 0.5rem 0.75rem;
-    background: var(--card);
-    color: var(--muted-foreground);
-    box-shadow: 0 2px 8px rgb(15 23 42 / 0.18);
-  }
+.station-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 0.5rem calc(var(--attribution-button-size) + 0.5rem) 0.5rem 0.75rem;
+  background: var(--card);
+  color: var(--muted-foreground);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.18);
+}
 
-  .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button {
-    top: auto;
-    bottom: 0;
-    width: var(--attribution-button-size);
-    height: var(--attribution-button-size);
-    padding: 0.5rem;
-    border-radius: 50%;
-    background-color: color-mix(in srgb, var(--secondary) 85%, transparent);
-    background-clip: content-box;
-    background-image: none;
-  }
+.station-map .maplibregl-compact .maplibregl-ctrl-attrib-button {
+  top: auto;
+  bottom: 0;
+  width: var(--attribution-button-size);
+  height: var(--attribution-button-size);
+  padding: 0.5rem;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--secondary) 85%, transparent);
+  background-clip: content-box;
+  background-image: none;
+}
 
+.station-map .maplibregl-compact .maplibregl-ctrl-attrib-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: auto;
+  background-color: var(--muted-foreground);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
   .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    width: 1rem;
-    height: 1rem;
-    margin: auto;
-    background-color: var(--muted-foreground);
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E")
-      center / contain no-repeat;
-    pointer-events: none;
+    forced-color-adjust: none;
+    background-color: ButtonText;
   }
+}
 
-  @media (forced-colors: active) {
-    .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button::before {
-      forced-color-adjust: none;
-      background-color: ButtonText;
-    }
-  }
+.station-map .maplibregl-ctrl-attrib-inner {
+  max-height: 30dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
 
-  .station-map .maplibregl-ctrl-attrib-inner {
-    max-height: 30dvh;
-    overflow: auto;
-    overflow-wrap: anywhere;
-    font-size: 0.75rem;
-    line-height: 1.45;
-  }
-
-  .station-map .maplibregl-ctrl-attrib-inner a {
-    color: inherit;
-    text-decoration: underline;
-  }
+.station-map .maplibregl-ctrl-attrib-inner a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .station-map .maplibregl-ctrl button.station-compass-button,

@@ -191,7 +191,7 @@ export function StationMap({
         class StationAttributionControl extends maplibre.AttributionControl {
           onAdd(map: MapLibreMap) {
             const control = super.onAdd(map);
-            if (matchMedia("(pointer: coarse)").matches && control instanceof HTMLDetailsElement) {
+            if (control instanceof HTMLDetailsElement) {
               // Set compact mode before the first source loads so MapLibre leaves it closed.
               control.classList.add("maplibregl-compact");
               control.classList.remove("maplibregl-compact-show");
