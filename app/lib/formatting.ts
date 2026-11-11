@@ -151,7 +151,9 @@ export function getStationUrl(source: string, stationId: string): string | null 
         const code = stationId.replace(/^C/i, "").toLowerCase();
         return `https://weather.gc.ca/past_conditions/index_e.html?station=${code}`;
       }
-      return `https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=${stationId}`;
+      // Public buoy pages use the five-digit WMO ID. The feed inserts two zeros after the prefix.
+      const publicId = stationId.replace(/^(\d{2})00(\d{3})$/, "$1$2");
+      return `https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=${publicId}`;
     }
     case "smart_atlantic":
       // URLs come from the station's webUrl field (populated from ERDDAP infoUrl metadata)

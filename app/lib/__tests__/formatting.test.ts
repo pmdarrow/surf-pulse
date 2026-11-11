@@ -241,9 +241,13 @@ describe("formatSource", () => {
 });
 
 describe("getStationUrl", () => {
-  it("returns Environment Canada buoy URL", () => {
-    expect(getStationUrl("environment_canada", "44258")).toBe(
-      "https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=44258"
+  it.each([
+    ["44258", "44258"],
+    ["4400488", "44488"],
+    ["4400489", "44489"],
+  ])("uses the public buoy ID for Environment Canada station %s", (stationId, publicId) => {
+    expect(getStationUrl("environment_canada", stationId)).toBe(
+      `https://www.weather.gc.ca/marine/weatherConditions-24hrObsHistory_e.html?mapID=15&siteID=06000&stationID=${publicId}`
     );
   });
 
