@@ -16,6 +16,7 @@ import {
   type StationChipMeasurements,
 } from "./StationChip";
 import { MAP_STYLE_URL, type ChipUnits } from "./index";
+import type { StationPalette } from "./types";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
 import { labelAppearance, visibleStationLabels } from "./label-placement";
 import { enableMacTrackpadZoom } from "./mac-trackpad-zoom";
@@ -44,6 +45,7 @@ interface Props {
   currentTime: string;
   bathymetry?: boolean;
   landCover?: boolean;
+  palette?: StationPalette;
   /** Replace the built-in details card (used by the detail-view lab). */
   renderDetails?: ComponentType<StationDetailsProps>;
 }
@@ -128,6 +130,7 @@ export function StationMap({
   currentTime,
   bathymetry = false,
   landCover = false,
+  palette,
   renderDetails: Details = StationDetails,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -488,6 +491,7 @@ export function StationMap({
             <StationChip
               station={station}
               units={units}
+              palette={palette}
               selected={station.id === selectedId}
               labelVisible={visibleLabels.has(station.id)}
               onMeasure={onMeasure}

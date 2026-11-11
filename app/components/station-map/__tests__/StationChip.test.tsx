@@ -21,6 +21,31 @@ describe("StationChip readings", () => {
     expect(html).not.toContain("data-station-position");
   });
 
+  it("uses wave power for both the wave section and the collapsed buoy tint", () => {
+    const render = (periodS: number, labelVisible: boolean) =>
+      renderToStaticMarkup(
+        <StationChip
+          station={{ ...buoy, swell: { heightM: 2, periodS, dirDeg: 180 } }}
+          units={units}
+          palette="periwinkle"
+          labelVisible={labelVisible}
+        />
+      );
+
+    for (const [periodS, tint] of [
+      [6, "#a8e0ff"],
+      [12, "#ffee8f"],
+    ] as const) {
+      const pill = render(periodS, true);
+      expect(pill).toMatch(/data-station-wind="true"[^>]*background:#ffc894/);
+      expect(pill).toMatch(new RegExp(`data-station-waves="true"[^>]*background:${tint}`));
+      expect(pill).toContain(`${periodS}s`);
+      expect(render(periodS, false)).toMatch(
+        new RegExp(`data-station-surface="true"[^>]*background:${tint}`)
+      );
+    }
+  });
+
   it.each(["wind", "buoy"] as const)("shows a wind-only pill when a %s has no waves", (kind) => {
     const html = renderToStaticMarkup(
       <StationChip station={{ ...buoy, kind, swell: null }} units={units} />

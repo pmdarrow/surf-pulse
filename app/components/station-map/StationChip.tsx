@@ -3,9 +3,9 @@
  *
  * Wind always renders the same way: a solid dart pointing where the wind is
  * going, coloured by speed, then wind speed, on a background tinted by speed.
- * Buoys add a section tinted by wave height: double chevrons pointing where the
+ * Buoys add a section tinted by wave power: double chevrons pointing where the
  * swell is going, then height and period. Chevrons and period text use the wind
- * palette, keyed off wave height. Chevrons are omitted when direction is missing.
+ * palette, keyed off wave power. Chevrons are omitted when direction is missing.
  *
  * Chips stay centered on the station coordinate, with a Halo dot when a chip
  * cannot fit. Selecting a station lifts and enlarges its reading beneath a
@@ -19,13 +19,12 @@ import {
   fmtWind,
   heightUnit,
   screenTo,
-  waveHeightInk,
-  waveHeightTint,
+  waveAppearance,
   windInk,
   windTint,
   windUnit,
 } from "./scales";
-import type { ChipUnits, StationChipData } from "./types";
+import type { ChipUnits, StationChipData, StationPalette } from "./types";
 
 export const STATION_CHIP_ANCHOR = "center" as const;
 export const STATION_CHIP_BORDER = 1;
@@ -45,6 +44,7 @@ export interface StationChipProps {
   station: StationChipData;
   units: ChipUnits;
   selected?: boolean;
+  palette?: StationPalette;
   /** Replace the reading with a Halo dot when it overlaps another pill. */
   labelVisible?: boolean;
   /** Current map bearing (`map.getBearing()`), so arrows stay true when rotated. */
@@ -104,9 +104,11 @@ function WindPart({
   station,
   units,
   mapBearing,
+  palette,
   divider,
 }: StationChipProps & { divider: boolean }) {
   const w = station.wind;
+  const color = windInk(w?.speedKmh ?? null, palette);
   return (
     <span
       data-station-wind
@@ -114,33 +116,46 @@ function WindPart({
         "flex min-h-[23px] items-center gap-[5px] py-1 pr-[9px] pl-[7px]",
         divider && "border-r border-foreground/10"
       )}
-      style={{ background: windTint(w?.speedKmh ?? null) }}
+      style={{
+        background: windTint(w?.speedKmh ?? null, palette),
+        color: palette ? color : undefined,
+      }}
     >
-      <WindDart
-        deg={w?.dirDeg != null ? screenTo(w.dirDeg, mapBearing) : null}
-        color={windInk(w?.speedKmh ?? null)}
-      />
+      <WindDart deg={w?.dirDeg != null ? screenTo(w.dirDeg, mapBearing) : null} color={color} />
       <span>
         <span className={numberClassName}>{fmtWind(w?.speedKmh ?? null, units)}</span>
-        <span className={unitClassName}>{windUnit(units)}</span>
+        <span className={unitClassName} style={{ color: palette ? "inherit" : undefined }}>
+          {windUnit(units)}
+        </span>
       </span>
     </span>
   );
 }
 
-function SwellPart({ station, units, mapBearing }: StationChipProps) {
+function SwellPart({
+  station,
+  units,
+  mapBearing,
+  palette,
+  color,
+  background,
+}: StationChipProps & { color: string; background: string }) {
   const s = station.swell;
-  const color = waveHeightInk(s?.heightM ?? null);
   return (
     <span
       data-station-waves
       className="flex min-h-[23px] items-center gap-[5px] py-1 pr-[9px] pl-[7px]"
-      style={{ background: waveHeightTint(s?.heightM ?? null) }}
+      style={{
+        background,
+        color: palette ? color : undefined,
+      }}
     >
       {s?.dirDeg != null && <SwellChevrons deg={screenTo(s.dirDeg, mapBearing)} color={color} />}
       <span>
         <span className={numberClassName}>{fmtHeight(s?.heightM ?? null, units)}</span>
-        <span className={unitClassName}>{heightUnit(units)}</span>
+        <span className={unitClassName} style={{ color: palette ? "inherit" : undefined }}>
+          {heightUnit(units)}
+        </span>
         <span className={cn(numberClassName, "ml-1")} style={{ color }}>
           {fmtPeriod(s?.periodS ?? null)}
         </span>
@@ -156,6 +171,8 @@ function ChipFrame({
   selected,
   windBackground,
   waveBackground,
+  waveInk,
+  palette,
   splitReadings,
   onMeasure,
 }: {
@@ -165,6 +182,8 @@ function ChipFrame({
   selected?: boolean;
   windBackground: string;
   waveBackground: string;
+  waveInk: string;
+  palette?: StationPalette;
   splitReadings: boolean;
   onMeasure?: StationChipProps["onMeasure"];
 }) {
@@ -197,9 +216,10 @@ function ChipFrame({
   }, [onMeasure, splitReadings]);
 
   const { width, height, windWidth } = size;
-  const buoy = station.kind === "buoy";
   const dotSize = HALO_RADIUS * 2;
-  const dotTint = buoy && station.swell !== null ? waveBackground : windBackground;
+  const waveDot = station.kind === "buoy" && station.swell !== null;
+  const dotTint = waveDot ? waveBackground : windBackground;
+  const dotInk = waveDot ? waveInk : windInk(station.wind?.speedKmh ?? null, palette);
   const seam = splitReadings && width ? windWidth / width : 0;
   const surfaceWidth = labelVisible ? width + STATION_CHIP_BORDER * 2 : dotSize + 1;
   const surfaceHeight = labelVisible ? height + STATION_CHIP_BORDER * 2 : dotSize + 1;
@@ -281,7 +301,7 @@ function ChipFrame({
           {children}
         </div>
       </div>
-      <StationPosition station={station} visible={!labelVisible} />
+      <StationPosition station={station} visible={!labelVisible} color={dotInk} />
     </div>
   );
 }
@@ -289,15 +309,13 @@ function ChipFrame({
 function StationPosition({
   station,
   visible = true,
+  color,
 }: {
   station: StationChipData;
   visible?: boolean;
+  color: string;
 }) {
   const buoy = station.kind === "buoy";
-  const waveReading = buoy && station.swell !== null;
-  const color = waveReading
-    ? waveHeightInk(station.swell?.heightM ?? null)
-    : windInk(station.wind?.speedKmh ?? null);
 
   return (
     <svg
@@ -330,13 +348,13 @@ function StationPosition({
 /* ------------------------------------------------------------------ */
 
 export const StationChip = memo(function StationChip(props: StationChipProps) {
-  const { station, selected, labelVisible: normalLabelVisible = true, onMeasure } = props;
+  const { station, selected, labelVisible: normalLabelVisible = true, onMeasure, palette } = props;
   const labelVisible = selected || normalLabelVisible;
   const showSwell = station.swell !== null || (station.kind === "buoy" && station.wind === null);
   const showWind = station.wind !== null || !showSwell;
   const splitReadings = showWind && showSwell;
-  const windBackground = windTint(station.wind?.speedKmh ?? null);
-  const waveBackground = waveHeightTint(station.swell?.heightM ?? null);
+  const windBackground = windTint(station.wind?.speedKmh ?? null, palette);
+  const { ink: waveInk, tint: waveBackground } = waveAppearance(station.swell, palette);
 
   return (
     <div
@@ -373,11 +391,13 @@ export const StationChip = memo(function StationChip(props: StationChipProps) {
             selected={selected}
             windBackground={windBackground}
             waveBackground={waveBackground}
+            waveInk={waveInk}
+            palette={palette}
             splitReadings={splitReadings}
             onMeasure={onMeasure}
           >
             {showWind && <WindPart {...props} divider={showSwell} />}
-            {showSwell && <SwellPart {...props} />}
+            {showSwell && <SwellPart {...props} color={waveInk} background={waveBackground} />}
           </ChipFrame>
         </div>
       </div>

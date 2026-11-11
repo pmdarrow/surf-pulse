@@ -8,7 +8,7 @@ import {
   periodColor,
   readingInk,
   screenTo,
-  waveHeightInk,
+  waveAppearance,
   windColor,
   windInk,
 } from "../scales";
@@ -37,6 +37,21 @@ describe("periodColor", () => {
   });
 });
 
+describe("waveAppearance", () => {
+  const appearance = (heightM: number | null, periodS: number | null) =>
+    waveAppearance({ heightM, periodS, dirDeg: null }, "periwinkle");
+
+  it("moves longer waves of the same height into higher power bands", () => {
+    expect(appearance(2, 6).tint).toBe("#a8e0ff");
+    expect(appearance(2, 12).tint).toBe("#ffee8f");
+  });
+
+  it("preserves the height bands at 8 seconds and when the period is missing", () => {
+    expect(appearance(0.9144, 8).tint).toBe("#a8e0ff");
+    expect(appearance(0.9144, null)).toEqual(appearance(0.9144, 8));
+  });
+});
+
 describe("reading ink", () => {
   // The chip tint: the reading colour mixed 30% into the white card (sRGB).
   const tintOf = (hex: string) =>
@@ -61,7 +76,9 @@ describe("reading ink", () => {
 
   it("uses ink against the plain card when a reading is missing", () => {
     expect(contrastRatio(windInk(null), "#ffffff")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(waveHeightInk(NaN), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    const wave = waveAppearance({ heightM: NaN, periodS: 8, dirDeg: null });
+    expect(wave.tint).toBe("var(--card)");
+    expect(contrastRatio(wave.ink, "#ffffff")).toBeGreaterThanOrEqual(4.5);
   });
 });
 
