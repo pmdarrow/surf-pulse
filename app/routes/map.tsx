@@ -17,6 +17,7 @@ export function meta() {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const db = drizzle(context.get(cloudflareContext).env.DB);
   const now = new Date();
+  const { searchParams } = new URL(request.url);
   const latestTimes = db
     .select({
       source: observations.source,
@@ -95,6 +96,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     missingLocations: TRACKED_STATIONS.length - mapStations.length,
     preferences: parsePreferences(request.headers.get("Cookie")),
     currentTime: now.toISOString(),
+    bathymetry: searchParams.get("bathymetry") !== "0",
+    landCover: searchParams.get("landcover") !== "0",
   };
 }
 
@@ -142,6 +145,8 @@ export default function MapPage({ loaderData }: Route.ComponentProps) {
         stations={loaderData.stations}
         units={preferences}
         currentTime={loaderData.currentTime}
+        bathymetry={loaderData.bathymetry}
+        landCover={loaderData.landCover}
       />
     </main>
   );

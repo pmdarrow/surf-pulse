@@ -19,6 +19,7 @@ import { MAP_STYLE_URL, type ChipUnits } from "./index";
 import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
 import { labelAppearance, visibleStationLabels } from "./label-placement";
 import { enableMacTrackpadZoom } from "./mac-trackpad-zoom";
+import { addBathymetry, addLandCover, BATHYMETRY_SOURCE, LAND_COVER_SOURCE } from "./map-relief";
 import { FrameRateIndicator } from "./FrameRateIndicator";
 import { minimumStationPan } from "./selection-pan";
 
@@ -41,6 +42,8 @@ interface Props {
   stations: MapStation[];
   units: ChipUnits;
   currentTime: string;
+  bathymetry?: boolean;
+  landCover?: boolean;
   /** Replace the built-in details card (used by the detail-view lab). */
   renderDetails?: ComponentType<StationDetailsProps>;
 }
@@ -123,6 +126,8 @@ export function StationMap({
   stations,
   units,
   currentTime,
+  bathymetry = false,
+  landCover = false,
   renderDetails: Details = StationDetails,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -175,7 +180,7 @@ export function StationMap({
           bearing: 0,
           dragRotate: false,
           touchPitch: false,
-          attributionControl: false,
+          attributionControl: bathymetry || landCover ? { compact: true } : false,
           ...(stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {}),
         });
         mapRef.current = map;
@@ -228,8 +233,15 @@ export function StationMap({
         map.on("load", () => {
           setLoading(false);
           setError(null);
+          if (landCover) addLandCover(map);
+          if (bathymetry) addBathymetry(map);
         });
-        map.on("error", () => {
+        map.on("error", (event) => {
+          if (
+            "sourceId" in event &&
+            (event.sourceId === BATHYMETRY_SOURCE || event.sourceId === LAND_COVER_SOURCE)
+          )
+            return;
           setLoading(false);
           setError("Some map tiles could not load. Reload the page to try again.");
         });
@@ -375,7 +387,7 @@ export function StationMap({
       cancelled = true;
       dispose();
     };
-  }, [stations]);
+  }, [stations, bathymetry, landCover]);
 
   useEffect(() => {
     const map = mapRef.current;
