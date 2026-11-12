@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import type { StationHistory } from "@/routes/station-history";
 import { convertWaveHeight, convertWindSpeed, formatDir } from "@/lib/formatting";
 import { historyRangeAt, type HistoryRange } from "@/lib/station-history-range";
+import { cn } from "@/lib/utils";
 import { observeHistoryScroll, traceHistoryScroll } from "./history-scroll-trace";
 import { BLUE_PILL_FILL, heightUnit, screenTo, windUnit } from "./scales";
 import { SwellChevrons } from "./SwellChevrons";
@@ -359,7 +360,7 @@ function historyDays({ start, end }: Window, timelineWidth: number, pixelsPerMs:
   for (let time = start; time <= end;) {
     const midnight = nextMidnight(time);
     const right = midnight <= end ? newestTickX - (end - midnight) * pixelsPerMs : timelineWidth;
-    days.push({ time, width: right - left });
+    days.push({ time, end: midnight, left, width: right - left });
     left = right;
     time = midnight;
   }
@@ -368,16 +369,36 @@ function historyDays({ start, end }: Window, timelineWidth: number, pixelsPerMs:
 
 const HistoryDates = memo(function HistoryDates({
   days,
+  pageEnd,
 }: {
   days: ReturnType<typeof historyDays>;
+  pageEnd: number;
 }) {
+  // Keep nearby days mounted for horizontal momentum. Vertical scrolling leaves this window alone.
+  const start = pageEnd - 4 * HISTORY_VIEW_MS;
+  const end = pageEnd + 2 * HISTORY_VIEW_MS;
+  const visibleDays = days.filter((day) => day.end > start && day.time <= end);
   return (
-    <div data-slot="history-dates" className="flex h-5 text-xs leading-4 text-muted-foreground">
+    <div
+      data-slot="history-dates"
+      className="flex h-5 text-xs leading-4 text-muted-foreground"
+      style={{ paddingLeft: visibleDays[0]?.left }}
+    >
       {/* Each day bounds its sticky label so the next date pushes it off the left edge. */}
-      {days.map(({ time, width }, index) => {
-        const last = index === days.length - 1;
+      {/* Contain paint for complete days. End labels can extend outside a partial day. */}
+      {visibleDays.map((day) => {
+        const { time, width } = day;
+        const last = day === days.at(-1);
         return (
-          <div key={time} className="shrink-0 not-last:pr-2" style={{ width }}>
+          <div
+            key={time}
+            className={cn(
+              "shrink-0",
+              !last && "pr-2",
+              !last && day !== days[0] && "[contain:paint]"
+            )}
+            style={{ width }}
+          >
             <span
               className="sticky left-0 block w-max whitespace-nowrap"
               style={{ translate: last ? `min(0px, calc(${width}px - 100%))` : undefined }}
@@ -850,6 +871,7 @@ export default function StationHistoryCharts({
   const lastPrefetchDistance = useRef<number | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [datePage, setDatePage] = useState(0);
   const initialStart = Date.parse(history.start);
   const oldest = Date.parse(history.oldest ?? "");
   const initialSamples = useMemo(() => historySamples(history.readings), [history.readings]);
@@ -1045,6 +1067,7 @@ export default function StationHistoryCharts({
       (scrollOffset.current * viewPixels) / previous
     );
     scrollOffset.current = distance;
+    setDatePage(Math.floor(distance / viewPixels));
     lastPrefetchDistance.current = null;
     scrollToHistoryDistance(scroller, distance);
   }, [scroller, hasCharts, viewportWidth, viewPixels]);
@@ -1081,6 +1104,8 @@ export default function StationHistoryCharts({
     });
     if (Math.abs(previous - distance) < 1) return;
     scrollOffset.current = distance;
+    const page = Math.floor(distance / viewPixels);
+    if (page !== Math.floor(previous / viewPixels)) setDatePage(page);
     if (!("onscrollend" in source)) {
       clearTimeout(settleTimer.current);
       settleTimer.current = setTimeout(finishScroll, SCROLL_SETTLE_MS);
@@ -1162,7 +1187,10 @@ export default function StationHistoryCharts({
                   >
                     {viewportWidth > 0 && (
                       <>
-                        <HistoryDates days={days} />
+                        <HistoryDates
+                          days={days}
+                          pageEnd={window.end - datePage * HISTORY_VIEW_MS}
+                        />
                         <HistoryChart
                           title={title}
                           lines={lines}

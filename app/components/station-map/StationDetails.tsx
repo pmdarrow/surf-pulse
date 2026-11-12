@@ -322,7 +322,7 @@ export function StationDetails({
           ref={scrollRef}
           data-sheet-drag
           className={cn(
-            "station-details-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+max(var(--map-viewport-overlap,0px),env(safe-area-inset-bottom,0px)))] md:pb-5",
+            "station-details-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+max(var(--map-viewport-overlap,0px),env(safe-area-inset-bottom,0px)))] md:pb-5",
             panelPadding
           )}
         >
@@ -366,7 +366,7 @@ export function StationDetails({
             })}
           </dl>
 
-          <div className="station-history" aria-busy={loadedHistory === undefined}>
+          <div className="station-history mt-3" aria-busy={loadedHistory === undefined}>
             {loadedHistory === null ? (
               <Alert variant="destructive" className="py-1">
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0">
@@ -435,6 +435,7 @@ export function StationDetails({
               </CardDescription>
             )}
           </div>
+          <div className="station-sheet-spacer" aria-hidden="true" />
         </CardContent>
       </Card>
     </div>

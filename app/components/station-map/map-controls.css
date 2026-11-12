@@ -1,19 +1,23 @@
 @reference "../../app.css";
 
-@property --station-sheet-drag-offset {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
 @property --station-sheet-half-height {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
 }
 
+@property --station-sheet-snap-duration {
+  syntax: "<time>";
+  inherits: false;
+  initial-value: 200ms;
+}
+
 .station-details-scroll {
   scrollbar-gutter: stable;
+}
+
+.station-sheet-spacer {
+  display: none;
 }
 
 .station-history:has([data-history-plot="wind"]):not(
@@ -53,7 +57,6 @@
 
 @media (width < 48rem) {
   .station-details {
-    --station-sheet-snap-duration: 200ms;
     --station-sheet-half-height: calc(50dvh + max(0px, var(--map-viewport-overlap, 0px)));
     container-type: size;
     top: var(--map-header-clearance, 0px);
@@ -69,32 +72,27 @@
     transform: translate3d(0, 100%, 0);
   }
 
-  .station-details[data-dragging="true"] {
-    transform: translate3d(0, var(--station-sheet-drag-offset), 0);
-  }
-
   .station-details-scroll {
     --station-sheet-covered-height: max(0px, calc(100cqh - var(--station-sheet-half-height)));
   }
 
   /* Extend scroll reach under the clipped portion without resizing the card or its charts. */
-  .station-details-scroll::after {
+  .station-sheet-spacer {
     display: block;
     height: 0;
-    content: "";
   }
 
   .station-details[data-position="half"] .station-details-scroll {
     scroll-padding-bottom: var(--station-sheet-covered-height);
   }
 
-  .station-details[data-position="half"] .station-details-scroll::after {
+  .station-details[data-position="half"] .station-sheet-spacer {
     height: var(--station-sheet-covered-height);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .station-details:not([data-dragging]) {
-      transition: transform var(--station-sheet-snap-duration)
+    .station-details:not([data-dragging], [data-settling]) {
+      transition: transform var(--station-sheet-snap-duration, 200ms)
         var(--station-sheet-snap-easing, cubic-bezier(0.28, 0, 0.53, 1));
     }
 
@@ -105,8 +103,8 @@
     }
 
     /* Adjust the extra scroll space once the sheet has stopped moving. */
-    .station-details-scroll::after {
-      transition: height 0s var(--station-sheet-snap-duration);
+    .station-sheet-spacer {
+      transition: height 0s var(--station-sheet-snap-duration, 200ms);
     }
   }
 }

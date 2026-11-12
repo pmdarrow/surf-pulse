@@ -8,11 +8,14 @@ import {
   type RefObject,
 } from "react";
 import {
+  draggedSheetTop,
   projectedSheetStop,
   sheetSnapMotion,
+  sheetSpringMotion,
   type SheetPosition,
   type SheetStop,
 } from "./station-sheet-motion";
+import { observeSheetSwipe } from "./sheet-swipe-trace";
 
 type Sample = { top: number; time: number };
 type Point = Pick<PointerEvent, "clientX" | "clientY" | "timeStamp">;
@@ -26,10 +29,16 @@ interface Drag {
   samples: Sample[];
   moved: boolean;
   offset: number;
-  frame: number | null;
 }
 
 type PointerDrag = Drag & { pointerId: number; captureTarget: Element; downOnly: boolean };
+type TouchGesture = {
+  area: HTMLElement;
+  origin: Point;
+  touchId: number;
+  downOnly: boolean;
+  drag?: Drag;
+};
 
 const VELOCITY_WINDOW = 72;
 
@@ -66,13 +75,12 @@ function startDrag(sheet: HTMLElement, point: Point): Drag | null {
     samples: [{ top: startTop, time: point.timeStamp }],
     moved: false,
     offset: 0,
-    frame: null,
   };
 }
 
-function dragDirection(drag: Drag, point: Point) {
-  const x = Math.abs(point.clientX - drag.startX);
-  const y = point.clientY - drag.startY;
+function dragDirection(startX: number, startY: number, point: Point, verticalOnly = false) {
+  const x = verticalOnly ? 0 : Math.abs(point.clientX - startX);
+  const y = point.clientY - startY;
   if (Math.max(x, Math.abs(y)) < 5) return null;
   if (x > Math.abs(y)) return "horizontal";
   return y < 0 ? "up" : "down";
@@ -84,11 +92,17 @@ function track(drag: Drag, top: number, time: number) {
 }
 
 function dragTop(drag: Drag, point: Point) {
-  const top = drag.startTop + point.clientY - drag.startY;
-  return Math.max(drag.stops[0].top, Math.min(top, drag.stops[2].top));
+  return draggedSheetTop(
+    drag.startTop,
+    point.clientY - drag.startY,
+    drag.stops[0].top,
+    drag.stops[2].top
+  );
 }
 
-function moveDrag(sheet: HTMLElement, drag: Drag, point: Point) {
+const sheetTransform = (offset: number) => `translate3d(0, ${offset}px, 0)`;
+
+function moveDrag(sheet: HTMLElement, drag: Drag, point: Point, cancelSpring: () => void) {
   if (!drag.moved) {
     const renderedTop = sheet.getBoundingClientRect().top - drag.mapTop;
     if (Math.abs(renderedTop - drag.startTop) > 0.5) {
@@ -97,60 +111,55 @@ function moveDrag(sheet: HTMLElement, drag: Drag, point: Point) {
       drag.startY = point.clientY;
       drag.samples = [];
     }
-    sheet.dataset.dragging = "true";
-    sheet.style.removeProperty("--station-sheet-snap-duration");
-    sheet.style.removeProperty("--station-sheet-snap-easing");
   }
 
   const top = dragTop(drag, point);
   track(drag, top, point.timeStamp);
-  drag.offset = top - drag.stops[0].top;
+  const offset = top - drag.stops[0].top;
 
-  if (!drag.moved) {
+  const starting = !drag.moved;
+  if (starting) {
     drag.moved = true;
-    sheet.style.setProperty("--station-sheet-drag-offset", `${drag.offset}px`);
-    return;
+    sheet.dataset.dragging = "true";
   }
 
-  if (drag.frame !== null) return;
-
-  drag.frame = requestAnimationFrame(() => {
-    drag.frame = null;
-    sheet.style.setProperty("--station-sheet-drag-offset", `${drag.offset}px`);
-  });
+  // Touch input can arrive after a frame callback. Apply its position immediately so
+  // the next callback can't coalesce it with the following sample or discard it on release.
+  if (starting || offset !== drag.offset) {
+    drag.offset = offset;
+    sheet.style.transform = sheetTransform(offset);
+  }
+  if (starting) cancelSpring();
 }
 
-function clearDrag(sheet: HTMLElement, drag: Drag) {
-  if (drag.frame !== null) {
-    cancelAnimationFrame(drag.frame);
-    drag.frame = null;
-  }
+function clearDrag(sheet: HTMLElement) {
   delete sheet.dataset.dragging;
-  sheet.style.removeProperty("--station-sheet-drag-offset");
+  sheet.style.removeProperty("transform");
 }
 
-function configureSnap(sheet: HTMLElement, stop: SheetStop, fromTop: number, velocity: number) {
-  const motion = sheetSnapMotion(stop.position, stop.top - fromTop, velocity);
-  sheet.style.setProperty("--station-sheet-snap-duration", `${motion.duration}ms`);
+function setSnapDuration(sheet: HTMLElement, duration: number) {
+  const time = `${duration}ms`;
+  sheet.style.setProperty("--station-sheet-snap-duration", time);
+  sheet
+    .querySelector<HTMLElement>(".station-sheet-spacer")
+    ?.style.setProperty("--station-sheet-snap-duration", time);
+}
+
+function configureSnap(sheet: HTMLElement, stop: SheetStop, fromTop: number) {
+  const motion = sheetSnapMotion(stop.position, stop.top - fromTop);
+  setSnapDuration(sheet, motion.duration);
   sheet.style.setProperty("--station-sheet-snap-easing", motion.easing);
 }
 
-function releaseDrag(sheet: HTMLElement, drag: Drag, point: Point): SheetPosition {
-  const top = dragTop(drag, point);
-  track(drag, top, point.timeStamp);
+function releaseVelocity(drag: Drag, top: number, time: number) {
+  track(drag, top, time);
   const first = drag.samples[0];
-  const elapsed = point.timeStamp - first.time;
-  const velocity = elapsed >= 8 ? (top - first.top) / elapsed : 0;
-  const stop = projectedSheetStop(drag.stops, top, velocity);
-  // Settle from the last rendered location, even if a drag frame is still queued.
-  const renderedTop = sheet.getBoundingClientRect().top - drag.mapTop;
-  configureSnap(sheet, stop, renderedTop, velocity);
-  return stop.position;
+  const elapsed = time - first.time;
+  return elapsed >= 8 ? (top - first.top) / elapsed : 0;
 }
 
 const isNarrow = () => matchMedia("(width < 48rem)").matches;
-const isInteractive = (target: Element) =>
-  target.closest("button:not([data-sheet-handle]), a, input");
+const isInteractive = (target: Element) => target.closest("button, a, input");
 const hasDirectText = (target: Element) =>
   Array.from(target.childNodes).some(
     (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
@@ -168,43 +177,94 @@ export function useStationSheetDrag(
   setPosition: (position: SheetPosition) => void
 ) {
   const dragRef = useRef<PointerDrag | null>(null);
-  const pendingSnap = useRef<{ sheet: HTMLElement; drag: Drag } | null>(null);
+  const pendingSnap = useRef<HTMLElement | null>(null);
+  const activeSpring = useRef<{ sheet: HTMLElement; animation: Animation } | null>(null);
   const suppressClick = useRef(false);
 
+  const cancelSpring = useCallback(() => {
+    const spring = activeSpring.current;
+    if (!spring) return;
+    activeSpring.current = null;
+    spring.animation.cancel();
+    delete spring.sheet.dataset.settling;
+  }, []);
+
+  useEffect(() => cancelSpring, [cancelSpring]);
+
+  useEffect(() => {
+    const sheet = detailsRef.current;
+    if (sheet) return observeSheetSwipe(sheet);
+  }, [detailsRef]);
+
+  const settle = useCallback(
+    (
+      sheet: HTMLElement,
+      stops: SheetStop[],
+      stop: SheetStop,
+      fromTop: number,
+      velocity: number
+    ) => {
+      cancelSpring();
+      const fullTop = stops[0].top;
+      const motion = matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? null
+        : sheetSpringMotion(stop, fromTop, velocity, fullTop, stops[2].top);
+      setSnapDuration(sheet, motion?.duration ?? 0);
+      if (!motion) return;
+
+      sheet.dataset.settling = "true";
+      const animation = sheet.animate(
+        motion.samples.map(({ top, time }) => ({
+          offset: time / motion.duration,
+          transform: sheetTransform(top - fullTop),
+        })),
+        { duration: motion.duration, fill: "backwards" }
+      );
+      const spring = { sheet, animation };
+      activeSpring.current = spring;
+      const clear = () => {
+        if (activeSpring.current !== spring) return;
+        activeSpring.current = null;
+        delete sheet.dataset.settling;
+      };
+      void animation.finished.then(clear, clear);
+    },
+    [cancelSpring]
+  );
+
   const finishDrag = useCallback(
-    (sheet: HTMLElement, drag: Drag, point: Point) => {
-      const target = releaseDrag(sheet, drag, point);
-      if (target === position) {
-        clearDrag(sheet, drag);
+    (sheet: HTMLElement, drag: Drag, top: number, time: number) => {
+      const velocity = releaseVelocity(drag, top, time);
+      const stop = projectedSheetStop(drag.stops, top, velocity);
+      // The spring starts at the last transform applied during the drag.
+      settle(sheet, drag.stops, stop, drag.stops[0].top + drag.offset, velocity);
+      if (stop.position === position) {
+        clearDrag(sheet);
         return;
       }
-      if (drag.frame !== null) {
-        cancelAnimationFrame(drag.frame);
-        drag.frame = null;
-      }
-      pendingSnap.current = { sheet, drag };
-      setPosition(target);
+      pendingSnap.current = sheet;
+      setPosition(stop.position);
     },
-    [position, setPosition]
+    [position, setPosition, settle]
   );
 
   useLayoutEffect(() => {
-    const snap = pendingSnap.current;
-    if (!snap) return;
+    const sheet = pendingSnap.current;
+    if (!sheet) return;
     // Keep the rendered drag offset until React has committed the new CSS stop.
     pendingSnap.current = null;
-    clearDrag(snap.sheet, snap.drag);
+    clearDrag(sheet);
   }, [position]);
 
   useEffect(() => {
     const sheet = detailsRef.current;
     const content = scrollRef.current;
     if (!sheet || !content) return;
-    let gesture: (Drag & { touchId: number; downOnly: boolean }) | null = null;
+    let gesture: TouchGesture | null = null;
 
     function stopTracking() {
-      sheet?.removeEventListener("touchmove", move);
-      if (gesture?.moved && sheet) clearDrag(sheet, gesture);
+      gesture?.area.removeEventListener("touchmove", move);
+      if (gesture?.drag?.moved && sheet) clearDrag(sheet);
       gesture = null;
     }
 
@@ -213,83 +273,87 @@ export function useStationSheetDrag(
       if (!sheet || !content || position === "closed" || event.touches.length !== 1 || !isNarrow())
         return;
       if (!(event.target instanceof Element) || isInteractive(event.target)) return;
-      const dragArea = event.target.closest("[data-sheet-drag]");
+      const dragArea = event.target.closest<HTMLElement>("[data-sheet-drag]");
       if (!dragArea) return;
       const downOnly = dragArea === content && position === "full";
       if (downOnly && content.scrollTop > 1) return;
       const touch = event.touches[0];
-      const drag = startDrag(sheet, touchPoint(touch, event));
-      if (!drag) return;
-      gesture = { ...drag, touchId: touch.identifier, downOnly };
+      gesture = {
+        area: dragArea,
+        origin: touchPoint(touch, event),
+        touchId: touch.identifier,
+        downOnly,
+      };
       // Only intercept movement for a possible sheet drag. Native scrolling owns
       // the rest of the gesture once its direction is known.
-      sheet.addEventListener("touchmove", move, { passive: false });
+      dragArea.addEventListener("touchmove", move, { passive: false });
     }
 
     function move(event: TouchEvent) {
-      const drag = gesture;
-      if (!drag || !sheet) return;
+      if (!gesture || !sheet) return;
       const touch = event.touches[0];
-      if (event.touches.length !== 1 || touch.identifier !== drag.touchId || !event.cancelable) {
+      if (event.touches.length !== 1 || touch.identifier !== gesture.touchId || !event.cancelable) {
         stopTracking();
         return;
       }
       const point = touchPoint(touch, event);
-      if (!drag.moved) {
+      if (!gesture.drag) {
+        const { origin, downOnly } = gesture;
+        const direction = dragDirection(origin.clientX, origin.clientY, point);
+        if (!direction) return;
+        if (direction === "horizontal" || (downOnly && direction === "up")) {
+          stopTracking();
+          return;
+        }
         // A long press may have selected text before the finger starts moving.
         const selection = sheet.ownerDocument.getSelection();
-        const onHandle =
-          event.target instanceof Element && event.target.closest("[data-sheet-handle]");
-        if (
-          !onHandle &&
-          selection &&
-          !selection.isCollapsed &&
-          sheet.contains(selection.anchorNode)
-        ) {
+        if (selection && !selection.isCollapsed && sheet.contains(selection.anchorNode)) {
           stopTracking();
           return;
         }
-        const direction = dragDirection(drag, point);
-        if (!direction) return;
-        if (direction === "horizontal" || (drag.downOnly && direction === "up")) {
+        // Measure the sheet only after ruling out native vertical and horizontal scrolling.
+        const drag = startDrag(sheet, activeSpring.current ? point : origin);
+        if (!drag) {
           stopTracking();
           return;
         }
+        gesture.drag = drag;
       }
       event.preventDefault();
       suppressClick.current = true;
-      moveDrag(sheet, drag, point);
+      moveDrag(sheet, gesture.drag, point, cancelSpring);
     }
 
     function end(event: TouchEvent) {
-      const drag = gesture;
-      if (!drag || !sheet) return;
+      if (!gesture || !sheet) return;
+      const { area, drag, touchId } = gesture;
       const touch = Array.from(event.changedTouches).find(
-        ({ identifier }) => identifier === drag.touchId
+        ({ identifier }) => identifier === touchId
       );
       if (!touch) return;
+      area.removeEventListener("touchmove", move);
       gesture = null;
-      stopTracking();
-      if (drag.moved) finishDrag(sheet, drag, touchPoint(touch, event));
+      if (drag?.moved)
+        finishDrag(sheet, drag, dragTop(drag, touchPoint(touch, event)), event.timeStamp);
     }
 
     sheet.addEventListener("touchstart", start, { passive: true });
-    sheet.addEventListener("touchend", end);
+    sheet.addEventListener("touchend", end, { passive: true });
     sheet.addEventListener("touchcancel", stopTracking);
     return () => {
       stopTracking();
       if (dragRef.current) {
-        clearDrag(sheet, dragRef.current);
+        if (dragRef.current.moved) clearDrag(sheet);
         dragRef.current = null;
       }
       sheet.removeEventListener("touchstart", start);
       sheet.removeEventListener("touchend", end);
       sheet.removeEventListener("touchcancel", stopTracking);
     };
-  }, [detailsRef, scrollRef, position, finishDrag]);
+  }, [detailsRef, scrollRef, position, finishDrag, cancelSpring]);
 
   function reset(sheet: HTMLElement) {
-    if (dragRef.current?.moved) clearDrag(sheet, dragRef.current);
+    if (dragRef.current?.moved) clearDrag(sheet);
     dragRef.current = null;
   }
 
@@ -299,15 +363,15 @@ export function useStationSheetDrag(
       suppressClick.current = false;
       const sheet = event.currentTarget;
       const target = event.target;
+      if (position === "closed" || !(target instanceof Element)) return;
+      // The handle already disables touch scrolling via touch-action.
+      const handle = target.closest("[data-sheet-handle]");
       if (
-        event.pointerType === "touch" ||
-        position === "closed" ||
-        !isNarrow() ||
-        !(target instanceof Element) ||
-        isInteractive(target) ||
-        hasDirectText(target)
+        !handle &&
+        (event.pointerType === "touch" || isInteractive(target) || hasDirectText(target))
       )
         return;
+      if (!isNarrow()) return;
       const dragArea = target.closest("[data-sheet-drag]");
       if (!dragArea) return;
       const fromContent = dragArea === scrollRef.current;
@@ -315,7 +379,7 @@ export function useStationSheetDrag(
       if (downOnly && dragArea.scrollTop > 1) return;
       const drag = startDrag(sheet, event);
       if (!drag) return;
-      const captureTarget = target.closest("[data-sheet-handle]") ?? dragArea;
+      const captureTarget = handle ?? dragArea;
       dragRef.current = {
         ...drag,
         pointerId: event.pointerId,
@@ -329,7 +393,12 @@ export function useStationSheetDrag(
       if (!drag || drag.pointerId !== event.pointerId) return;
       const sheet = event.currentTarget;
       if (!drag.moved) {
-        const direction = dragDirection(drag, event);
+        const direction = dragDirection(
+          drag.startX,
+          drag.startY,
+          event,
+          drag.captureTarget.hasAttribute("data-sheet-handle")
+        );
         if (!direction) return;
         if (direction === "horizontal" || (drag.downOnly && direction === "up")) {
           reset(sheet);
@@ -337,13 +406,18 @@ export function useStationSheetDrag(
         }
         suppressClick.current = true;
       }
-      moveDrag(sheet, drag, event);
+      moveDrag(sheet, drag, event, cancelSpring);
     },
     onPointerUp(event: PointerEvent<HTMLDivElement>) {
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
       dragRef.current = null;
-      if (drag.moved) finishDrag(event.currentTarget, drag, event);
+      if (drag.moved) {
+        // Safari can report stale coordinates on a touch pointerup.
+        const top =
+          event.pointerType === "touch" ? drag.stops[0].top + drag.offset : dragTop(drag, event);
+        finishDrag(event.currentTarget, drag, top, event.timeStamp);
+      }
     },
     onPointerCancel(event: PointerEvent<HTMLDivElement>) {
       if (dragRef.current?.pointerId === event.pointerId) reset(event.currentTarget);
@@ -368,13 +442,17 @@ export function useStationSheetDrag(
       const sheet = detailsRef.current;
       const mapRect = isNarrow() ? sheet?.parentElement?.getBoundingClientRect() : undefined;
       if (sheet && mapRect) {
-        const stop = measureStops(sheet, mapRect).find((stop) => stop.position === nextPosition);
-        const renderedTop = sheet.getBoundingClientRect().top - mapRect.top;
-        if (stop) configureSnap(sheet, stop, renderedTop, 0);
+        const stops = measureStops(sheet, mapRect);
+        const stop = stops.find((stop) => stop.position === nextPosition);
+        if (stop) {
+          const renderedTop = sheet.getBoundingClientRect().top - mapRect.top;
+          if (activeSpring.current) settle(sheet, stops, stop, renderedTop, 0);
+          else configureSnap(sheet, stop, renderedTop);
+        }
       }
       setPosition(nextPosition);
     },
-    [detailsRef, position, setPosition]
+    [detailsRef, position, setPosition, settle]
   );
 
   return { handlers, snapTo };
