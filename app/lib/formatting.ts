@@ -93,7 +93,8 @@ export function formatTime(timestamp: string, timeZone?: string): string {
 
 export function formatCompactElapsedTime(
   fromTimestamp: string,
-  toTimestamp: string
+  toTimestamp: string,
+  { includeMinutes = false }: { includeMinutes?: boolean } = {}
 ): string | null {
   const fromTime = new Date(fromTimestamp).getTime();
   const toTime = new Date(toTimestamp).getTime();
@@ -109,15 +110,18 @@ export function formatCompactElapsedTime(
   }
 
   const totalHours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const minuteSuffix = includeMinutes && minutes > 0 ? ` ${minutes}min` : "";
 
   if (totalHours < 24) {
-    return `${totalHours}hr`;
+    return `${totalHours}hr${minuteSuffix}`;
   }
 
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
 
-  return hours > 0 ? `${days}d ${hours}hr` : `${days}d`;
+  const hourSuffix = hours > 0 ? ` ${hours}hr` : "";
+  return `${days}d${hourSuffix}${minuteSuffix}`;
 }
 
 export function formatDir(degrees: number | null): string {

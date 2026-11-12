@@ -16,5 +16,6 @@ const labRoutes = isProduction ? [] : Object.values(labModules).flatMap((m) => m
 export default [
   index("routes/home.tsx"),
   route("map", "routes/map.tsx"),
+  route("map/stations/:source/:stationId", "routes/station-history.ts"),
   ...labRoutes,
 ] satisfies RouteConfig;

@@ -23,6 +23,7 @@ import {
   windAppearance,
   windUnit,
 } from "./scales";
+import { SwellChevrons } from "./SwellChevrons";
 import type { ChipUnits, StationChipData } from "./types";
 
 export const STATION_CHIP_ANCHOR = "center" as const;
@@ -84,17 +85,6 @@ function WindDart({ deg, color }: { deg: number | null; color: string }) {
   );
 }
 
-function SwellChevrons({ deg, color }: { deg: number; color: string }) {
-  return (
-    <Glyph deg={deg}>
-      <g fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M-3.4 -1 L0 -6.5 L3.4 -1" />
-        <path d="M-3.4 5 L0 -0.5 L3.4 5" />
-      </g>
-    </Glyph>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /* Parts                                                                */
 /* ------------------------------------------------------------------ */
@@ -138,7 +128,13 @@ function SwellPart({
       className="flex min-h-[23px] items-center gap-[5px] py-1 pr-[9px] pl-[7px]"
       style={{ background: tint, color: ink }}
     >
-      {s?.dirDeg != null && <SwellChevrons deg={screenTo(s.dirDeg, mapBearing)} color={ink} />}
+      {s?.dirDeg != null && (
+        <SwellChevrons
+          deg={screenTo(s.dirDeg, mapBearing)}
+          aria-hidden
+          className="block flex-none overflow-visible"
+        />
+      )}
       <span>
         <span className={numberClassName}>{fmtHeight(s?.heightM ?? null, units)}</span>
         <span className={unitClassName}>{heightUnit(units)}</span>

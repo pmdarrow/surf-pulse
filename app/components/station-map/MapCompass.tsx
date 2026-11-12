@@ -87,7 +87,7 @@ export function MapCompass({ map, bearing }: Props) {
       type="button"
       aria-label="Reset map to north"
       title="Drag to rotate the map. Click to reset north."
-      className={`station-compass-button relative grid size-9 touch-none place-items-center rounded-full border border-white/60 text-foreground shadow-md backdrop-blur-md outline-none select-none focus-visible:ring-2 focus-visible:ring-ring ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
+      className={`station-compass-button relative grid size-9 touch-none place-items-center select-none ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}

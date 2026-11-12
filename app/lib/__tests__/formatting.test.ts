@@ -194,7 +194,15 @@ describe("formatCompactElapsedTime", () => {
   });
 
   it("formats elapsed hours", () => {
-    expect(formatCompactElapsedTime("2026-04-25T01:30:00.000Z", now)).toBe("14hr");
+    expect(formatCompactElapsedTime("2026-04-25T01:16:00.000Z", now)).toBe("14hr");
+  });
+
+  it.each([
+    ["2026-04-25T14:07:00.000Z", "1hr 23min"],
+    ["2026-04-25T14:30:00.000Z", "1hr"],
+    ["2026-04-24T15:07:00.000Z", "1d 23min"],
+  ])("formats %s with minute precision when requested", (timestamp, expected) => {
+    expect(formatCompactElapsedTime(timestamp, now, { includeMinutes: true })).toBe(expected);
   });
 
   it("formats elapsed days and hours", () => {

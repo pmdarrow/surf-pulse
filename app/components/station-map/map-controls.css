@@ -1,5 +1,116 @@
 @reference "../../app.css";
 
+@property --station-sheet-drag-offset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --station-sheet-half-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.station-details-scroll {
+  scrollbar-gutter: stable;
+}
+
+.station-history:has([data-history-plot="wind"]):not(
+    :has([data-history-plot="wind"] [data-history-axes])
+  ),
+.station-history:has([data-history-plot="waves"]):not(
+    :has([data-history-plot="waves"] [data-history-axes])
+  ) {
+  visibility: hidden;
+}
+
+@media (width >= 48rem) {
+  .station-details[data-position="closed"] {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .station-details {
+      transition:
+        transform 120ms ease-out,
+        opacity 120ms ease-out;
+    }
+
+    .station-details[data-position="closed"] {
+      transition-timing-function: ease-in;
+    }
+
+    @starting-style {
+      .station-details[data-animate-entrance] {
+        transform: translateY(0.75rem);
+        opacity: 0;
+      }
+    }
+  }
+}
+
+@media (width < 48rem) {
+  .station-details {
+    --station-sheet-snap-duration: 200ms;
+    --station-sheet-half-height: calc(50dvh + max(0px, var(--map-viewport-overlap, 0px)));
+    container-type: size;
+    top: var(--map-header-clearance, 0px);
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+  }
+
+  .station-details[data-position="half"] {
+    transform: translate3d(0, max(0px, calc(100% - var(--station-sheet-half-height))), 0);
+  }
+
+  .station-details[data-position="closed"] {
+    transform: translate3d(0, 100%, 0);
+  }
+
+  .station-details[data-dragging="true"] {
+    transform: translate3d(0, var(--station-sheet-drag-offset), 0);
+  }
+
+  .station-details-scroll {
+    --station-sheet-covered-height: max(0px, calc(100cqh - var(--station-sheet-half-height)));
+  }
+
+  /* Extend scroll reach under the clipped portion without resizing the card or its charts. */
+  .station-details-scroll::after {
+    display: block;
+    height: 0;
+    content: "";
+  }
+
+  .station-details[data-position="half"] .station-details-scroll {
+    scroll-padding-bottom: var(--station-sheet-covered-height);
+  }
+
+  .station-details[data-position="half"] .station-details-scroll::after {
+    height: var(--station-sheet-covered-height);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .station-details:not([data-dragging]) {
+      transition: transform var(--station-sheet-snap-duration)
+        var(--station-sheet-snap-easing, cubic-bezier(0.28, 0, 0.53, 1));
+    }
+
+    @starting-style {
+      .station-details[data-position="half"][data-animate-entrance] {
+        transform: translate3d(0, 100%, 0);
+      }
+    }
+
+    /* Adjust the extra scroll space once the sheet has stopped moving. */
+    .station-details-scroll::after {
+      transition: height 0s var(--station-sheet-snap-duration);
+    }
+  }
+}
+
 .station-map [data-station-id] {
   z-index: 0;
 }
@@ -32,15 +143,6 @@
   margin-right: 16px;
 }
 
-.station-map .maplibregl-ctrl-attrib-button:focus {
-  box-shadow: none;
-}
-
-.station-map .maplibregl-ctrl-attrib-button:focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: -0.5rem;
-}
-
 .station-map .maplibregl-ctrl-bottom-right {
   z-index: 11;
   right: max(0.5rem, env(safe-area-inset-right, 0px));
@@ -60,22 +162,26 @@
 }
 
 .station-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
-  padding: 0.5rem calc(var(--attribution-button-size) + 0.5rem) 0.5rem 0.75rem;
+  padding: 0.5rem calc(var(--attribution-button-size) + 0.75rem) 0.5rem 0.75rem;
+  min-height: calc(var(--attribution-button-size) + 0.5rem);
   background: var(--card);
   color: var(--muted-foreground);
   box-shadow: 0 2px 8px rgb(15 23 42 / 0.18);
 }
 
 .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button {
+  @apply control-surface control-interaction control-focus;
+  --control-focus-offset: -3px;
   top: auto;
   bottom: 0;
   width: var(--attribution-button-size);
   height: var(--attribution-button-size);
-  padding: 0.5rem;
-  border-radius: 50%;
-  background-color: color-mix(in srgb, var(--secondary) 85%, transparent);
-  background-clip: content-box;
   background-image: none;
+}
+
+.station-map .maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+  right: 0.25rem;
+  bottom: 0.25rem;
 }
 
 .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button::before {
@@ -85,17 +191,10 @@
   width: 1rem;
   height: 1rem;
   margin: auto;
-  background-color: var(--muted-foreground);
+  background-color: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E")
     center / contain no-repeat;
   pointer-events: none;
-}
-
-@media (forced-colors: active) {
-  .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button::before {
-    forced-color-adjust: none;
-    background-color: ButtonText;
-  }
 }
 
 .station-map .maplibregl-ctrl-attrib-inner {
@@ -111,22 +210,20 @@
   text-decoration: underline;
 }
 
-.station-map .maplibregl-ctrl button.station-compass-button,
-.station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
-  background-color: color-mix(in srgb, var(--card) 70%, transparent);
-}
-
-.station-map .maplibregl-ctrl button.station-compass-button:hover,
-.station-map .maplibregl-ctrl button.station-compass-button:active {
-  background-color: color-mix(in srgb, var(--card) 85%, transparent);
+.station-map .maplibregl-ctrl button.station-compass-button {
+  @apply control-surface control-interaction control-focus;
 }
 
 .station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
-  @apply overflow-hidden rounded-full border border-white/60 shadow-md backdrop-blur-md;
+  @apply control-surface;
+  overflow: hidden;
   width: 36px;
 }
 
 .station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) button {
+  @apply control-interaction control-focus;
+  --control-fill: transparent;
+  --control-focus-offset: -3px;
   width: 100%;
   height: 36px;
   border: 0;
@@ -141,12 +238,19 @@
 }
 
 .station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) button:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--ring);
+  box-shadow: none;
 }
 
 .station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) .maplibregl-ctrl-icon {
   position: relative;
   background-image: none;
+}
+
+.station-map
+  .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in)
+  button:disabled
+  .maplibregl-ctrl-icon {
+  opacity: 1;
 }
 
 .station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) .maplibregl-ctrl-icon::before,
@@ -158,8 +262,17 @@
   width: 12px;
   height: 1.5px;
   border-radius: 999px;
-  background: var(--foreground);
+  background: currentColor;
   transform: translate(-50%, -50%);
+}
+
+@media (forced-colors: active) {
+  .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button::before,
+  .station-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) .maplibregl-ctrl-icon::before,
+  .station-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::after {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
 }
 
 .station-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::after {

@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-controls.css";
-import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { formatCompactElapsedTime, formatDegrees, formatDir, formatSource } from "@/lib/formatting";
 import type { MapStation } from "@/lib/station-map";
 import {
   StationChip,
@@ -15,115 +12,82 @@ import {
   STATION_CHIP_OFFSET,
   type StationChipMeasurements,
 } from "./StationChip";
-import { MAP_STYLE_URL, type ChipUnits } from "./index";
-import { fmtHeight, fmtPeriod, fmtWind, heightUnit, windUnit } from "./scales";
+import { MAP_STYLE_URL } from "./index";
 import { labelAppearance, labelZoomState, visibleStationLabels } from "./label-placement";
 import { enableMacTrackpadZoom } from "./mac-trackpad-zoom";
+import { mapHeaderClearance } from "./map-insets";
 import { addBathymetry, addLandCover, BATHYMETRY_SOURCE, LAND_COVER_SOURCE } from "./map-relief";
-import { FrameRateIndicator } from "./FrameRateIndicator";
 import { minimumStationPan } from "./selection-pan";
+import {
+  loadStationHistoryCharts,
+  StationDetails,
+  type StationDetailsProps,
+} from "./StationDetails";
+
+export type { StationDetailsProps } from "./StationDetails";
 
 // TEMP: keep zoom scaling off during the iOS performance check.
 const STATION_CHIP_ZOOM_SCALING_DISABLED = true;
 const MIN_STATION_PILL_ZOOM = 4.5;
 // Keep the station glyph and a little room around it clear of nearby pills.
 const STATION_DOT_CLEARANCE = { x: 6, y: 4 };
+const MAP_VIEW_KEY = "surf-pulse:map-view";
 
-export interface StationDetailsProps {
-  station: MapStation;
-  units: ChipUnits;
-  currentTime: string;
-  onClose: () => void;
-  /** Attach to the details surface so the map can pan the selected chip clear of it. */
-  detailsRef: RefObject<HTMLElement | null>;
+type MapView = { center: [number, number]; zoom: number };
+
+function readSavedMapView(): MapView | undefined {
+  try {
+    const view = JSON.parse(
+      localStorage.getItem(MAP_VIEW_KEY) ?? "null"
+    ) as Partial<MapView> | null;
+    if (!Array.isArray(view?.center) || view.center.length !== 2) return;
+    const [lng, lat] = view.center;
+    const { zoom } = view;
+    if (
+      !Number.isFinite(lng) ||
+      Math.abs(lng) > 180 ||
+      !Number.isFinite(lat) ||
+      Math.abs(lat) > 90 ||
+      typeof zoom !== "number" ||
+      !Number.isFinite(zoom)
+    )
+      return;
+    return { center: [lng, lat], zoom };
+  } catch {
+    // The default view also works when browser storage is unavailable.
+  }
+}
+
+function persistMapView(map: MapLibreMap) {
+  const snapshot = () =>
+    JSON.stringify({ center: map.getCenter().wrap().toArray(), zoom: map.getZoom() });
+  let previous = snapshot();
+  const save = () => {
+    const view = snapshot();
+    if (view === previous) return;
+    try {
+      localStorage.setItem(MAP_VIEW_KEY, view);
+      previous = view;
+    } catch {
+      // Storage restrictions should not interrupt map interaction.
+    }
+  };
+
+  map.on("moveend", save);
+  window.addEventListener("pagehide", save);
+  return () => {
+    map.off("moveend", save);
+    window.removeEventListener("pagehide", save);
+    save();
+  };
 }
 
 interface Props {
   stations: MapStation[];
-  units: ChipUnits;
+  units: StationDetailsProps["units"];
   currentTime: string;
-  /** Replace the built-in details card (used by the detail-view lab). */
+  /** Replace the built-in details view (used by the detail-view lab). */
   renderDetails?: ComponentType<StationDetailsProps>;
-}
-
-function direction(value: number | null) {
-  return value === null ? "—" : `${formatDir(value)} ${formatDegrees(value)}`;
-}
-
-function StationDetails({ station, units, currentTime, onClose, detailsRef }: StationDetailsProps) {
-  const observedAt = (label: string, timestamp: string | null) => {
-    if (!timestamp) return `${label}: no readings yet`;
-    const age = formatCompactElapsedTime(timestamp, currentTime);
-    const stale = new Date(currentTime).getTime() - new Date(timestamp).getTime() > 90 * 60 * 1000;
-    return `${label}: ${age} ago${stale ? " · stale" : ""}`;
-  };
-  const rows = [
-    ...(station.waveOnly
-      ? []
-      : [
-          ["Wind", `${fmtWind(station.wind?.speedKmh ?? null, units)} ${windUnit(units)}`],
-          ["Wind from", direction(station.wind?.dirDeg ?? null)],
-        ]),
-    ...(station.wind?.gustKmh != null
-      ? [["Gusts", `${fmtWind(station.wind.gustKmh, units)} ${windUnit(units)}`]]
-      : []),
-    ...(station.kind === "buoy"
-      ? [
-          [
-            "Wave height",
-            `${fmtHeight(station.swell?.heightM ?? null, units)} ${heightUnit(units)}`,
-          ],
-          ["Wave period", fmtPeriod(station.swell?.periodS ?? null)],
-          ["Waves from", direction(station.swell?.dirDeg ?? null)],
-        ]
-      : []),
-  ];
-
-  return (
-    <section
-      ref={detailsRef}
-      aria-label={`${station.name} details`}
-      className="absolute right-3 bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] left-3 z-20 max-h-[50%] overflow-y-auto rounded-lg border bg-card/95 p-4 shadow-lg backdrop-blur-sm select-text sm:right-auto sm:w-72"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="font-semibold">{station.name}</h2>
-          <p className="text-xs text-muted-foreground">
-            {formatSource(station.source)} · {station.stationId}
-          </p>
-        </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Close station details" onClick={onClose}>
-          <X className="size-4" />
-        </Button>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {!station.waveOnly && observedAt("Wind", station.windTimestamp)}
-        {station.kind === "buoy" && (
-          <span className={station.waveOnly ? undefined : "mt-1 block"}>
-            {observedAt("Waves", station.waveTimestamp)}
-          </span>
-        )}
-      </p>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-right font-medium tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {station.webUrl && (
-        <a
-          href={station.webUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-3 inline-block text-xs text-primary underline underline-offset-4"
-        >
-          Station source
-        </a>
-      )}
-    </section>
-  );
 }
 
 export function StationMap({
@@ -135,6 +99,7 @@ export function StationMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const detailsRef = useRef<HTMLElement>(null);
+  const dismissDetailsRef = useRef<(() => void) | null>(null);
   const lastStationClickRef = useRef<{
     timeStamp: number;
     clientX: number;
@@ -148,10 +113,28 @@ export function StationMap({
     }[]
   >([]);
   const [visibleLabels, setVisibleLabels] = useState<Set<string>>(() => new Set());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{
+    id: string;
+    animateEntrance: boolean;
+    closing?: boolean;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const selected = stations.find((station) => station.id === selectedId);
+  const selectedId = selection?.closing ? undefined : selection?.id;
+  const detailStation = stations.find((station) => station.id === selection?.id);
+  const requestDetailsClose = useCallback(() => {
+    const dismiss = dismissDetailsRef.current;
+    if (dismiss) dismiss();
+    else setSelection(null);
+  }, []);
+  const startDetailsClose = useCallback(() => {
+    setSelection((current) =>
+      current && current === selection && !current.closing ? { ...current, closing: true } : current
+    );
+  }, [selection]);
+  const finishDetailsClose = useCallback(() => {
+    setSelection((current) => (current === selection ? null : current));
+  }, [selection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -164,10 +147,11 @@ export function StationMap({
         const container = containerRef.current;
         if (cancelled || !container) return;
         maplibre.setWorkerUrl(workerUrl);
+        const savedView = readSavedMapView();
         const bounds = new maplibre.LngLatBounds();
         for (const station of stations) bounds.extend([station.longitude, station.latitude]);
         const padding = {
-          top: 65,
+          top: 65 + mapHeaderClearance(container),
           // Keep the initial station bounds within the visible map, even when
           // the canvas extends behind Safari's bottom controls.
           bottom: Math.max(100, container.getBoundingClientRect().bottom - window.innerHeight),
@@ -183,7 +167,8 @@ export function StationMap({
           dragRotate: false,
           touchPitch: false,
           attributionControl: false,
-          ...(stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {}),
+          ...(savedView ??
+            (stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {})),
         });
         mapRef.current = map;
         // Keep the map north-up while retaining pinch zoom and keyboard pan/zoom.
@@ -207,7 +192,7 @@ export function StationMap({
           }
         }
         map.addControl(new StationAttributionControl({ compact: true }));
-        map.on("click", () => setSelectedId(null));
+        map.on("click", requestDetailsClose);
         const isStationTarget = (target: EventTarget | null) =>
           target instanceof Element && target.closest("[data-station-id]") !== null;
         map.on("dblclick", (event) => {
@@ -384,8 +369,10 @@ export function StationMap({
         });
         observer.observe(container);
         const disableMacTrackpadZoom = enableMacTrackpadZoom(map);
+        const stopPersistingView = persistMapView(map);
         setMounted(markers);
         dispose = () => {
+          stopPersistingView();
           disableMacTrackpadZoom();
           cancelAnimationFrame(frame);
           observer.disconnect();
@@ -406,7 +393,22 @@ export function StationMap({
       cancelled = true;
       dispose();
     };
-  }, [stations]);
+  }, [stations, requestDetailsClose]);
+
+  useEffect(() => {
+    if (loading || error || stations.length === 0 || Details !== StationDetails) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
+      .connection;
+    if (connection?.saveData) return;
+
+    const loadCharts = () => void loadStationHistoryCharts().catch(() => {});
+    if (typeof window.requestIdleCallback === "function") {
+      const idle = window.requestIdleCallback(loadCharts);
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(loadCharts, 500);
+    return () => window.clearTimeout(timer);
+  }, [Details, error, loading, stations.length]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -420,17 +422,19 @@ export function StationMap({
     let cancelled = false;
     let frame = 0;
     let revision = 0;
+    const sheetIsMoving = () =>
+      details.dataset.dragging === "true" || details.dataset.position === "closed";
     const revealStation = () => {
+      if (sheetIsMoving()) return;
       const request = ++revision;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(async () => {
         frame = 0;
         // Selection lifts and enlarges the chip. Measure its final position so
         // that the pan doesn't overshoot or leave its name behind the popover.
-        await Promise.allSettled(
-          label.getAnimations({ subtree: true }).map((animation) => animation.finished)
-        );
-        if (cancelled || request !== revision) return;
+        const animations = [...label.getAnimations({ subtree: true }), ...details.getAnimations()];
+        await Promise.allSettled(animations.map((animation) => animation.finished));
+        if (cancelled || request !== revision || sheetIsMoving()) return;
 
         const chipRect = label.getBoundingClientRect();
         const nameRect = name.getBoundingClientRect();
@@ -449,7 +453,7 @@ export function StationMap({
           {
             left: Math.max(mapRect.left, left),
             right: Math.min(mapRect.right, left + (viewport?.width ?? window.innerWidth)),
-            top: Math.max(mapRect.top, top),
+            top: Math.max(mapRect.top + mapHeaderClearance(container), top),
             bottom: Math.min(mapRect.bottom, top + (viewport?.height ?? window.innerHeight)),
           }
         );
@@ -462,6 +466,11 @@ export function StationMap({
     observer.observe(container);
     observer.observe(label);
     observer.observe(name);
+    // A sheet snap changes its screen position without resizing its outer box.
+    const sheetObserver = new MutationObserver(revealStation);
+    sheetObserver.observe(details, {
+      attributeFilter: ["data-position", "data-dragging"],
+    });
     window.addEventListener("resize", revealStation);
     window.visualViewport?.addEventListener("resize", revealStation);
     revealStation();
@@ -469,26 +478,26 @@ export function StationMap({
       cancelled = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
+      sheetObserver.disconnect();
       window.removeEventListener("resize", revealStation);
       window.visualViewport?.removeEventListener("resize", revealStation);
     };
-  }, [mounted, selectedId, units]);
+  }, [mounted, selectedId, units, Details]);
 
   return (
     <div className="relative isolate min-h-0 flex-1">
       <div
         ref={containerRef}
-        className="station-map h-full w-full bg-muted select-none [-webkit-touch-callout:none]"
+        className="station-map h-full w-full bg-muted select-none [-webkit-touch-callout:none] [&_.maplibregl-ctrl-top-right]:top-[var(--map-header-clearance,0px)]!"
         aria-label="Wind and buoy station map"
       />
-      {import.meta.env.DEV && <FrameRateIndicator />}
       {mounted.map(({ station, element, onMeasure }) =>
         createPortal(
           <button
             type="button"
             aria-label={`${station.name}, ${station.kind === "buoy" ? "buoy" : "wind station"}`}
             aria-pressed={station.id === selectedId}
-            className="group/station-button block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="group/station-button control-focus block rounded-full"
             onClick={(event) => {
               event.stopPropagation();
               if (event.detail > 0) {
@@ -498,10 +507,17 @@ export function StationMap({
                   clientY: event.clientY,
                 };
               }
-              setSelectedId((current) => (current === station.id ? null : station.id));
+              if (station.id === selection?.id) {
+                requestDetailsClose();
+                return;
+              }
+              setSelection((current) => ({
+                id: station.id,
+                animateEntrance: current === null || !stations.some(({ id }) => id === current.id),
+              }));
             }}
             onKeyDown={(event) => {
-              if (event.key === "Escape") setSelectedId(null);
+              if (event.key === "Escape") requestDetailsClose();
             }}
           >
             <StationChip
@@ -519,18 +535,22 @@ export function StationMap({
       {(loading || error) && (
         <p
           role="status"
-          className="absolute top-3 right-14 left-3 z-10 w-fit max-w-[calc(100%-4rem)] rounded-md border bg-card/95 px-3 py-2 text-sm shadow-sm"
+          className="absolute right-14 bottom-[calc(0.75rem+max(env(safe-area-inset-bottom,0px),var(--map-viewport-overlap,0px)))] left-[max(0.75rem,env(safe-area-inset-left,0px))] z-10 w-fit rounded-md border bg-card/95 px-3 py-2 text-sm shadow-sm"
         >
           {error ?? "Loading map…"}
         </p>
       )}
-      {selected && (
+      {selection && detailStation && (
         <Details
+          key={detailStation.id}
+          animateEntrance={selection.animateEntrance}
           detailsRef={detailsRef}
-          station={selected}
+          dismissRef={dismissDetailsRef}
+          station={detailStation}
           units={units}
           currentTime={currentTime}
-          onClose={() => setSelectedId(null)}
+          onCloseStart={startDetailsClose}
+          onClose={finishDetailsClose}
         />
       )}
     </div>

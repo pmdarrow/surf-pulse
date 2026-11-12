@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { and, eq, max, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { observations, stations, type Observation } from "@db/schema";
@@ -101,6 +101,22 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export default function MapPage({ loaderData }: Route.ComponentProps) {
   const [preferences, setPrefs] = useState<UserPreferences>(loaderData.preferences);
+  const headerRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const page = header?.parentElement;
+    if (!header || !page) return;
+    const update = () =>
+      page.style.setProperty("--map-header-clearance", `${header.offsetHeight}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      page.style.removeProperty("--map-header-clearance");
+    };
+  }, []);
 
   useEffect(() => {
     if (!CSS.supports("-webkit-touch-callout", "none") || !matchMedia("(pointer: coarse)").matches)
@@ -131,13 +147,34 @@ export default function MapPage({ loaderData }: Route.ComponentProps) {
   };
 
   return (
-    <main className="station-map-page flex flex-col overflow-hidden bg-background text-foreground">
-      <header className="station-map-header flex shrink-0 flex-wrap items-center justify-between gap-2 border-b py-3 select-none [-webkit-touch-callout:none]">
-        <div className="flex items-center gap-3">
-          <img src="/favicon.svg" alt="" className="size-8" />
-          <h1 className="text-xl font-bold text-primary">Surf Pulse</h1>
+    <main className="station-map-page relative isolate flex flex-col overflow-hidden bg-background text-foreground">
+      <header
+        ref={headerRef}
+        className="station-map-header pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-wrap items-center justify-between gap-2 py-3 select-none [-webkit-touch-callout:none]"
+      >
+        <h1 className="control-surface flex h-8 items-center gap-2 pr-3 pl-1 text-lg leading-none font-bold whitespace-nowrap text-primary">
+          <svg
+            aria-hidden="true"
+            className="size-6 shrink-0"
+            viewBox="0 0 32 32"
+            fill="none"
+            stroke="url(#map-brand-wave)"
+            strokeLinecap="round"
+          >
+            <defs>
+              <linearGradient id="map-brand-wave" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#22d3ee" />
+                <stop offset="100%" stopColor="#0891b2" />
+              </linearGradient>
+            </defs>
+            <path d="M4 18 Q8 12, 12 16 T20 14 T28 16" strokeWidth="3" />
+            <path d="M4 22 Q8 16, 12 20 T20 18 T28 20" strokeWidth="2.5" opacity="0.7" />
+          </svg>
+          Surf Pulse
+        </h1>
+        <div className="pointer-events-auto">
+          <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
         </div>
-        <PreferencesDropdown preferences={preferences} onChange={handlePreferencesChange} />
       </header>
       <StationMap
         stations={loaderData.stations}

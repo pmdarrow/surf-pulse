@@ -1,0 +1,413 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+  type RefObject,
+} from "react";
+import { Bookmark, X } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { formatCompactElapsedTime, formatDir, formatSource } from "@/lib/formatting";
+import type { MapStation } from "@/lib/station-map";
+import { cn } from "@/lib/utils";
+import type { StationHistory } from "@/routes/station-history";
+import { fmtHeight, fmtWind, heightUnit, windUnit } from "./scales";
+import type { ChipUnits } from "./types";
+import type { SheetPosition } from "./station-sheet-motion";
+import { useStationSheetDrag } from "./use-station-sheet-drag";
+
+export function loadStationHistoryCharts() {
+  return import("./StationHistoryCharts");
+}
+
+type LoadedHistory = {
+  data: StationHistory;
+  Charts: typeof import("./StationHistoryCharts").default;
+};
+
+export interface StationDetailsProps {
+  station: MapStation;
+  units: ChipUnits;
+  currentTime: string;
+  onClose: () => void;
+  onCloseStart?: () => void;
+  animateEntrance?: boolean;
+  /** Attach to the details surface so the map can pan the selected chip clear of it. */
+  detailsRef: RefObject<HTMLElement | null>;
+  /** Let the map dismiss the card and wait for the animation before onClose. */
+  dismissRef?: Ref<() => void>;
+}
+
+const panelPadding =
+  "pl-[max(var(--details-padding),env(safe-area-inset-left,0px))] pr-[max(var(--details-padding),env(safe-area-inset-right,0px))] md:px-5";
+const statDetail = "text-xs font-normal text-muted-foreground";
+
+function ageText(timestamp: string, now: string) {
+  return formatCompactElapsedTime(timestamp, now, { includeMinutes: true })?.replace(
+    /(\d+)(min|hr|d)/g,
+    "$1 $2"
+  );
+}
+
+async function fetchHistory(path: string, signal: AbortSignal): Promise<StationHistory> {
+  const response = await fetch(path, { signal });
+  if (!response.ok) throw new Error(`Station history request failed: ${response.status}`);
+  return response.json();
+}
+
+export function StationDetails({
+  station,
+  units,
+  currentTime,
+  onClose,
+  onCloseStart,
+  detailsRef,
+  dismissRef,
+  animateEntrance = true,
+}: StationDetailsProps) {
+  const titleId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<SheetPosition>("half");
+  const changePosition = useCallback(
+    (nextPosition: SheetPosition) => {
+      setPosition(nextPosition);
+      if (nextPosition === "closed") onCloseStart?.();
+    },
+    [onCloseStart]
+  );
+  const { handlers: sheetDrag, snapTo } = useStationSheetDrag(
+    detailsRef,
+    scrollRef,
+    position,
+    changePosition
+  );
+  useImperativeHandle(dismissRef, () => () => snapTo("closed"), [snapTo]);
+  const expanded = position === "full";
+  const [loadedHistory, setLoadedHistory] = useState<LoadedHistory | null>();
+  const history = loadedHistory?.data;
+  const [request, setRequest] = useState(0);
+  const [olderStatus, setOlderStatus] = useState<"loading" | "error" | null>(null);
+  const olderRequest = useRef<AbortController | null>(null);
+  const requestedBefore = useRef<string | null>(null);
+  const historyPath = `/map/stations/${encodeURIComponent(station.source)}/${encodeURIComponent(station.stationId)}`;
+  const bookmarkKey = `surf-pulse:bookmark:${station.id}`;
+  const [saved, setSaved] = useState(() => {
+    try {
+      return localStorage.getItem(bookmarkKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (position !== "closed") return;
+    // Keep the sheet mounted until it finishes sliding off the map.
+    const animations = detailsRef.current?.getAnimations() ?? [];
+    let cancelled = false;
+    void Promise.allSettled(animations.map(({ finished }) => finished)).then(() => {
+      if (!cancelled) onClose();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [detailsRef, onClose, position]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const [data, { default: Charts }] = await Promise.all([
+          fetchHistory(historyPath, controller.signal),
+          loadStationHistoryCharts(),
+        ]);
+        if (!controller.signal.aborted) setLoadedHistory({ data, Charts });
+      } catch {
+        if (!controller.signal.aborted) setLoadedHistory(null);
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      olderRequest.current?.abort();
+      olderRequest.current = null;
+      requestedBefore.current = null;
+    };
+  }, [historyPath, request]);
+
+  async function loadOlderHistory() {
+    const before = history?.nextBefore;
+    if (!before || olderRequest.current || requestedBefore.current === before) return;
+    const controller = new AbortController();
+    olderRequest.current = controller;
+    requestedBefore.current = before;
+    setOlderStatus("loading");
+    try {
+      const page = await fetchHistory(
+        `${historyPath}?before=${encodeURIComponent(before)}`,
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      setLoadedHistory((current) =>
+        current?.data.nextBefore === before
+          ? {
+              ...current,
+              data: {
+                ...current.data,
+                start: page.readings.length ? page.start : current.data.start,
+                nextBefore: page.nextBefore,
+                readings: [...page.readings, ...current.data.readings],
+              },
+            }
+          : current
+      );
+      setOlderStatus(null);
+    } catch {
+      if (controller.signal.aborted) return;
+      requestedBefore.current = null;
+      setOlderStatus("error");
+    } finally {
+      if (olderRequest.current === controller) olderRequest.current = null;
+    }
+  }
+
+  const now = history?.end ?? currentTime;
+  const updated = station.timestamp && ageText(station.timestamp, now);
+  const stale = (timestamp: string | null) =>
+    timestamp != null && Date.parse(now) - Date.parse(timestamp) > 90 * 60_000;
+  const allStale = stale(station.timestamp);
+  const showWaves = station.kind === "buoy";
+  const showWind = !station.waveOnly;
+  const wind = station.wind;
+  const swell = station.swell;
+  const windSpeed = wind?.speedKmh != null ? fmtWind(wind.speedKmh, units) : null;
+  const waveHeight = swell?.heightM != null ? fmtHeight(swell.heightM, units) : null;
+  const stats = [
+    ...(showWind
+      ? [
+          {
+            name: "Wind",
+            value: windSpeed,
+            unit: windUnit(units),
+            direction: wind?.dirDeg != null ? formatDir(wind.dirDeg) : null,
+            period: null,
+            timestamp: station.windTimestamp,
+          },
+          {
+            name: "Gusts",
+            value: wind?.gustKmh != null ? fmtWind(wind.gustKmh, units) : null,
+            unit: windUnit(units),
+            direction: null,
+            period: null,
+            timestamp: station.windTimestamp,
+          },
+        ]
+      : []),
+    ...(showWaves
+      ? [
+          {
+            name: "Waves",
+            value: waveHeight,
+            unit: heightUnit(units),
+            direction: null,
+            period: swell?.periodS != null ? Math.round(swell.periodS) : null,
+            timestamp: station.waveTimestamp,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div
+      ref={(element) => {
+        detailsRef.current = element;
+      }}
+      role="region"
+      aria-labelledby={titleId}
+      className="station-details absolute inset-x-0 bottom-0 z-20 min-w-0 data-[position=closed]:pointer-events-none md:top-[calc(var(--map-header-clearance,0px)+0.75rem)] md:right-auto md:bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] md:left-[max(0.75rem,env(safe-area-inset-left,0px))] md:w-[min(25rem,50%)]"
+      data-position={position}
+      data-animate-entrance={animateEntrance ? "" : undefined}
+      {...sheetDrag}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") snapTo("closed");
+      }}
+    >
+      <Card className="station-details-card h-full gap-0 overflow-hidden rounded-t-[1.25rem] rounded-b-none border-0 py-0 shadow-[0_-8px_30px_rgb(15_23_42/0.18)] select-text [--details-padding:clamp(0.875rem,5vw,1.25rem)] md:rounded-2xl md:border md:shadow-lg">
+        <div data-sheet-drag className="shrink-0 pb-3 md:pt-5">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-[1.625rem] w-full cursor-grab touch-none items-start rounded-none p-0 pt-2 select-none [--control-focus-offset:-2px] active:cursor-grabbing md:hidden"
+            data-sheet-handle
+            aria-label="Resize station details"
+            aria-expanded={expanded}
+            onClick={() => snapTo(expanded ? "half" : "full")}
+          >
+            <span className="pointer-events-none h-1 w-10 rounded-full bg-slate-300" />
+          </Button>
+          <CardHeader className={`gap-x-2 px-0 ${panelPadding}`}>
+            <div className="min-w-0">
+              <h2
+                id={titleId}
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-[1.375rem] leading-7 font-medium wrap-break-word outline-none"
+              >
+                {station.name}
+              </h2>
+              <CardDescription className="text-xs leading-4">
+                {updated
+                  ? `Updated ${updated} ago${allStale ? " · stale" : ""}`
+                  : "No observations yet"}
+              </CardDescription>
+            </div>
+            <CardAction className="flex gap-2">
+              <Button
+                type="button"
+                size="icon-lg"
+                aria-label="Bookmark station"
+                aria-pressed={saved}
+                onClick={() => {
+                  setSaved(!saved);
+                  try {
+                    if (saved) localStorage.removeItem(bookmarkKey);
+                    else localStorage.setItem(bookmarkKey, "1");
+                  } catch {
+                    // The control still works for this visit when storage is disabled.
+                  }
+                }}
+              >
+                <Bookmark className={cn("size-4", saved && "fill-current")} />
+              </Button>
+              <Button
+                type="button"
+                size="icon-lg"
+                aria-label="Close station details"
+                onClick={() => snapTo("closed")}
+              >
+                <X className="size-4" />
+              </Button>
+            </CardAction>
+          </CardHeader>
+        </div>
+
+        <CardContent
+          ref={scrollRef}
+          data-sheet-drag
+          className={cn(
+            "station-details-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+max(var(--map-viewport-overlap,0px),env(safe-area-inset-bottom,0px)))] md:pb-5",
+            panelPadding
+          )}
+        >
+          <dl className="flex flex-wrap gap-2">
+            {stats.map(({ name, value, unit, direction, period, timestamp }) => {
+              const hasReading = value != null || direction != null || period != null;
+              return (
+                <div
+                  key={name}
+                  className="min-w-20 max-w-full rounded-md bg-muted px-2 py-1.5 min-[360px]:px-3"
+                >
+                  <dt className="text-xs text-muted-foreground">{name}</dt>
+                  <dd className="text-base leading-5 font-medium tabular-nums">
+                    {value != null && (
+                      <span className="whitespace-nowrap">
+                        {value} <span className={statDetail}>{unit}</span>
+                      </span>
+                    )}
+                    {direction != null && (
+                      <span className={statDetail}>
+                        {value != null && " "}
+                        {direction}
+                      </span>
+                    )}
+                    {period != null && (
+                      <>
+                        {value != null && " "}
+                        <span className="whitespace-nowrap">
+                          {value != null && <span className={statDetail}>@ </span>}
+                          {period} <span className={statDetail}>s</span>
+                        </span>
+                      </>
+                    )}
+                    {!hasReading && <span className={statDetail}>Not reported</span>}
+                  </dd>
+                  {hasReading && stale(timestamp) && !allStale && (
+                    <dd className="mt-0.5 text-xs text-muted-foreground">Stale</dd>
+                  )}
+                </div>
+              );
+            })}
+          </dl>
+
+          <div className="station-history" aria-busy={loadedHistory === undefined}>
+            {loadedHistory === null ? (
+              <Alert variant="destructive" className="py-1">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0">
+                  <p>Couldn’t load station history.</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setLoadedHistory(undefined);
+                      setRequest((value) => value + 1);
+                    }}
+                  >
+                    Try again
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : loadedHistory ? (
+              <loadedHistory.Charts
+                history={loadedHistory.data}
+                showWind={showWind}
+                showWaves={showWaves}
+                units={units}
+                onLoadOlder={olderStatus ? undefined : loadOlderHistory}
+              />
+            ) : null}
+            {olderStatus === "loading" && (
+              <p role="status" className="sr-only">
+                Loading older readings…
+              </p>
+            )}
+            {olderStatus === "error" && (
+              <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                <p role="alert">Couldn’t load older readings.</p>
+                <Button type="button" size="sm" onClick={loadOlderHistory}>
+                  Try again
+                </Button>
+              </div>
+            )}
+            {loadedHistory !== undefined && (
+              <CardDescription className="mt-3 text-xs leading-4 wrap-break-word">
+                Source: {formatSource(station.source)} ·{" "}
+                {station.webUrl ? (
+                  <a
+                    href={station.webUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Open station page"
+                    className="underline decoration-border underline-offset-2 hover:decoration-current"
+                  >
+                    {station.stationId}
+                  </a>
+                ) : (
+                  station.stationId
+                )}
+              </CardDescription>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

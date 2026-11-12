@@ -69,9 +69,11 @@ export function waveHeightColor(heightM: number | null): string {
 /** Chip background strength: enough to read the colour at a glance; much higher and yellow/orange get heavy. */
 const READING_TINT_SHARE = 0.3;
 
+export const BLUE_PILL_FILL = "#a8e0ff";
+
 const PILL_FILLS: Readonly<Record<string, string | undefined>> = {
   "#94a3b8": "#a3f2c0",
-  "#38bdf8": "#a8e0ff",
+  "#38bdf8": BLUE_PILL_FILL,
   "#10b981": "#ffee8f",
   "#eab308": "#ffc894",
   "#f97316": "#ffa3a3",

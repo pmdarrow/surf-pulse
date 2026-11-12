@@ -5,7 +5,55 @@
   --font-sans:
     ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
     "Noto Color Emoji";
+  --shadow-control: 0 0 0 1px rgb(15 23 42 / 0.06), 0 3px 8px rgb(15 23 42 / 0.13);
   --drop-shadow-station-position: 0 1px 2px color-mix(in srgb, var(--foreground) 30%, transparent);
+}
+
+@utility control-surface {
+  --control-fill: color-mix(in srgb, var(--card) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--card) 75%, transparent);
+  border-radius: 999px;
+  background-color: var(--control-fill);
+  box-shadow: var(--shadow-control);
+  backdrop-filter: blur(12px);
+}
+
+@utility control-focus {
+  &:focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: var(--control-focus-offset, 2px);
+  }
+}
+
+@utility control-interaction {
+  background-color: var(--control-fill, transparent);
+  color: var(--foreground);
+  transition: background-color 150ms ease-out;
+
+  &:where(:not(:disabled, [aria-disabled="true"])) {
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in srgb,
+          var(--foreground) 6%,
+          var(--control-fill, transparent)
+        );
+      }
+    }
+
+    &:is(:active, [aria-pressed="true"], [data-state="open"], details[open] > summary) {
+      background-color: color-mix(in srgb, var(--foreground) 12%, var(--control-fill, transparent));
+    }
+  }
+
+  &:is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 /*
@@ -128,8 +176,14 @@
   @media (pointer: coarse) {
     .station-map-document,
     .station-map-document body {
-      /* Android Chrome uses the page background for its gesture bar on older versions. */
-      background-color: #79aac7;
+      /* Older Android Chrome uses the page background for its opaque gesture bar. */
+      background-color: var(--map-navigation-background, #aecfe2);
+    }
+  }
+
+  @media (pointer: coarse) and (width < 48rem) {
+    .station-map-document:has(.station-details:not([data-position="closed"])) {
+      --map-navigation-background: var(--card);
     }
   }
 }
