@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { formatCompactElapsedTime, formatDir, formatSource } from "@/lib/formatting";
 import type { MapStation } from "@/lib/station-map";
+import type { HistoryRange } from "@/lib/station-history-range";
+import { traceHistory } from "./history-scroll-trace";
 import { cn } from "@/lib/utils";
 import type { StationHistory } from "@/routes/station-history";
 import { fmtHeight, fmtWind, heightUnit, windUnit } from "./scales";
@@ -92,9 +94,11 @@ export function StationDetails({
   const [loadedHistory, setLoadedHistory] = useState<LoadedHistory | null>();
   const history = loadedHistory?.data;
   const [request, setRequest] = useState(0);
-  const [olderStatus, setOlderStatus] = useState<"loading" | "error" | null>(null);
-  const olderRequest = useRef<AbortController | null>(null);
-  const requestedBefore = useRef<string | null>(null);
+  const [olderPages, setOlderPages] = useState<StationHistory[]>([]);
+  const [olderLoading, setOlderLoading] = useState(false);
+  const [failedRanges, setFailedRanges] = useState<HistoryRange[]>([]);
+  const olderRequests = useRef(new Map<string, AbortController>());
+  const requestedRanges = useRef(new Set<string>());
   const historyPath = `/map/stations/${encodeURIComponent(station.source)}/${encodeURIComponent(station.stationId)}`;
   const bookmarkKey = `surf-pulse:bookmark:${station.id}`;
   const [saved, setSaved] = useState(() => {
@@ -124,13 +128,20 @@ export function StationDetails({
 
   useEffect(() => {
     const controller = new AbortController();
+    const requests = olderRequests.current;
+    const requested = requestedRanges.current;
     async function load() {
       try {
         const [data, { default: Charts }] = await Promise.all([
           fetchHistory(historyPath, controller.signal),
           loadStationHistoryCharts(),
         ]);
-        if (!controller.signal.aborted) setLoadedHistory({ data, Charts });
+        if (!controller.signal.aborted) {
+          setOlderPages([]);
+          setOlderLoading(false);
+          setFailedRanges([]);
+          setLoadedHistory({ data, Charts });
+        }
       } catch {
         if (!controller.signal.aborted) setLoadedHistory(null);
       }
@@ -138,47 +149,54 @@ export function StationDetails({
     void load();
     return () => {
       controller.abort();
-      olderRequest.current?.abort();
-      olderRequest.current = null;
-      requestedBefore.current = null;
+      for (const request of requests.values()) request.abort();
+      requests.clear();
+      requested.clear();
     };
   }, [historyPath, request]);
 
-  async function loadOlderHistory() {
-    const before = history?.nextBefore;
-    if (!before || olderRequest.current || requestedBefore.current === before) return;
-    const controller = new AbortController();
-    olderRequest.current = controller;
-    requestedBefore.current = before;
-    setOlderStatus("loading");
-    try {
-      const page = await fetchHistory(
-        `${historyPath}?before=${encodeURIComponent(before)}`,
-        controller.signal
-      );
-      if (controller.signal.aborted) return;
-      setLoadedHistory((current) =>
-        current?.data.nextBefore === before
-          ? {
-              ...current,
-              data: {
-                ...current.data,
-                start: page.readings.length ? page.start : current.data.start,
-                nextBefore: page.nextBefore,
-                readings: [...page.readings, ...current.data.readings],
-              },
-            }
-          : current
-      );
-      setOlderStatus(null);
-    } catch {
-      if (controller.signal.aborted) return;
-      requestedBefore.current = null;
-      setOlderStatus("error");
-    } finally {
-      if (olderRequest.current === controller) olderRequest.current = null;
-    }
-  }
+  const loadOlderHistory = useCallback(
+    async (range: HistoryRange) => {
+      const { start, end } = range;
+      if (requestedRanges.current.has(start)) return;
+      const controller = new AbortController();
+      requestedRanges.current.add(start);
+      olderRequests.current.set(start, controller);
+      setOlderLoading(true);
+      const started = performance.now();
+      traceHistory("page.fetchStart", { station: station.id, start, end });
+      try {
+        const page = await fetchHistory(
+          `${historyPath}?${new URLSearchParams(range)}`,
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        traceHistory("page.fetchDone", {
+          station: station.id,
+          start,
+          end,
+          count: page.readings.length,
+          elapsed: performance.now() - started,
+        });
+        setOlderPages((pages) => [...pages, page]);
+      } catch {
+        if (controller.signal.aborted) return;
+        traceHistory("page.fetchError", {
+          station: station.id,
+          start,
+          end,
+          elapsed: performance.now() - started,
+        });
+        setFailedRanges((ranges) => [...ranges, range]);
+      } finally {
+        if (!controller.signal.aborted) {
+          olderRequests.current.delete(start);
+          setOlderLoading(olderRequests.current.size > 0);
+        }
+      }
+    },
+    [historyPath, station.id]
+  );
 
   const now = history?.end ?? currentTime;
   const updated = station.timestamp && ageText(station.timestamp, now);
@@ -368,21 +386,32 @@ export function StationDetails({
             ) : loadedHistory ? (
               <loadedHistory.Charts
                 history={loadedHistory.data}
+                olderPages={olderPages}
                 showWind={showWind}
                 showWaves={showWaves}
                 units={units}
-                onLoadOlder={olderStatus ? undefined : loadOlderHistory}
+                onLoadOlder={loadOlderHistory}
               />
             ) : null}
-            {olderStatus === "loading" && (
+            {olderLoading && (
               <p role="status" className="sr-only">
                 Loading older readings…
               </p>
             )}
-            {olderStatus === "error" && (
+            {failedRanges.length > 0 && (
               <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                 <p role="alert">Couldn’t load older readings.</p>
-                <Button type="button" size="sm" onClick={loadOlderHistory}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setFailedRanges([]);
+                    for (const range of failedRanges) {
+                      requestedRanges.current.delete(range.start);
+                      void loadOlderHistory(range);
+                    }
+                  }}
+                >
                   Try again
                 </Button>
               </div>
