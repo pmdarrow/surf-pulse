@@ -535,7 +535,7 @@ export function StationMap({
       {(loading || error) && (
         <p
           role="status"
-          className="absolute right-14 bottom-[calc(0.75rem+max(env(safe-area-inset-bottom,0px),var(--map-viewport-overlap,0px)))] left-[max(0.75rem,env(safe-area-inset-left,0px))] z-10 w-fit rounded-md border bg-card/95 px-3 py-2 text-sm shadow-sm"
+          className="absolute right-14 bottom-[calc(0.75rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.75rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] z-10 w-fit rounded-md border bg-card/95 px-3 py-2 text-sm shadow-sm"
         >
           {error ?? "Loading map…"}
         </p>

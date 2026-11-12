@@ -191,6 +191,7 @@
 .station-map-page {
   height: var(--map-page-height, 100lvh);
   --map-viewport-overlap: calc(var(--map-page-height, 100lvh) - 100dvh);
+  --map-content-bottom-inset: max(env(safe-area-inset-bottom, 0px), var(--map-viewport-overlap));
   --map-bottom-inset: max(
     env(safe-area-inset-bottom, 0px),
     var(--map-viewport-overlap) - var(--map-toolbar-clearance, 0px)
@@ -202,6 +203,15 @@
     .station-map-page {
       /* Include Safari's existing toolbar clearance in the card's bottom gutter. */
       --map-toolbar-clearance: 1rem;
+    }
+  }
+
+  @media (display-mode: standalone) and (pointer: coarse) {
+    .station-map-page {
+      height: var(--map-page-height, 100dvh);
+      --map-viewport-overlap: 0px;
+      /* Keep the loading notice inside the display curve. */
+      --map-corner-inset: 0.75rem;
     }
   }
 }

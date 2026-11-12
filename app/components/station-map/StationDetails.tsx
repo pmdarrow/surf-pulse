@@ -322,7 +322,7 @@ export function StationDetails({
           ref={scrollRef}
           data-sheet-drag
           className={cn(
-            "station-details-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+max(var(--map-viewport-overlap,0px),env(safe-area-inset-bottom,0px)))] md:pb-5",
+            "station-details-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+var(--map-content-bottom-inset))] md:pb-5",
             panelPadding
           )}
         >

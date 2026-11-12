@@ -122,16 +122,21 @@ export default function MapPage({ loaderData }: Route.ComponentProps) {
     if (!CSS.supports("-webkit-touch-callout", "none") || !matchMedia("(pointer: coarse)").matches)
       return;
     const root = document.documentElement;
+    const standalone = matchMedia("(display-mode: standalone)").matches;
     let previousHeight = 0;
     const update = () => {
       const portrait = matchMedia("(orientation: portrait)").matches;
       const { width, height } = window.screen;
-      const screenHeight = portrait ? Math.max(width, height) : Math.min(width, height);
-      if (screenHeight === previousHeight) return;
-      previousHeight = screenHeight;
-      // Safari's large viewport excludes the lower screen strip on iOS.
-      // Extend the canvas through it while the document itself stays stationary.
-      root.style.setProperty("--map-page-height", `${screenHeight}px`);
+      // Safari tabs extend the canvas behind their toolbar. Home Screen apps can
+      // have a shorter web view inset by the system status bar.
+      const pageHeight = standalone
+        ? window.innerHeight
+        : portrait
+          ? Math.max(width, height)
+          : Math.min(width, height);
+      if (pageHeight === previousHeight) return;
+      previousHeight = pageHeight;
+      root.style.setProperty("--map-page-height", `${pageHeight}px`);
     };
     update();
     window.addEventListener("resize", update);

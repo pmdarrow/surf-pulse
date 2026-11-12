@@ -144,8 +144,14 @@
 .station-map .maplibregl-ctrl-bottom-right {
   z-index: 11;
   right: max(0.5rem, env(safe-area-inset-right, 0px));
-  bottom: calc(0.5rem + max(env(safe-area-inset-bottom, 0px), var(--map-viewport-overlap, 0px)));
+  bottom: calc(0.5rem + var(--map-content-bottom-inset));
   left: max(0.5rem, env(safe-area-inset-left, 0px));
+
+  @supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) and (pointer: coarse) {
+      bottom: 0.5rem;
+    }
+  }
 }
 
 .station-map .maplibregl-ctrl-attrib.maplibregl-compact {
