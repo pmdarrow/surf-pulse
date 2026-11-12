@@ -291,7 +291,7 @@ export function StationDetails({
             <CardAction className="flex gap-2">
               <Button
                 type="button"
-                size="icon-lg"
+                size="icon"
                 aria-label="Bookmark station"
                 aria-pressed={saved}
                 onClick={() => {
@@ -308,7 +308,7 @@ export function StationDetails({
               </Button>
               <Button
                 type="button"
-                size="icon-lg"
+                size="icon"
                 aria-label="Close station details"
                 onClick={() => snapTo("closed")}
               >
