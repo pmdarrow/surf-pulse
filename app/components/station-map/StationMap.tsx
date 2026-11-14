@@ -32,6 +32,7 @@ const MIN_STATION_PILL_ZOOM = 4.5;
 // Keep the station glyph and a little room around it clear of nearby pills.
 const STATION_DOT_CLEARANCE = { x: 6, y: 4 };
 const MAP_VIEW_KEY = "surf-pulse:map-view";
+const MAP_VIEW_SAVE_DELAY_MS = 150;
 
 type MapView = { center: [number, number]; zoom: number };
 
@@ -62,6 +63,7 @@ function persistMapView(map: MapLibreMap) {
   const snapshot = () =>
     JSON.stringify({ center: map.getCenter().wrap().toArray(), zoom: map.getZoom() });
   let previous = snapshot();
+  let saveTimer: number | undefined;
   const save = () => {
     const view = snapshot();
     if (view === previous) return;
@@ -73,12 +75,26 @@ function persistMapView(map: MapLibreMap) {
     }
   };
 
-  map.on("moveend", save);
-  window.addEventListener("pagehide", save);
-  return () => {
-    map.off("moveend", save);
-    window.removeEventListener("pagehide", save);
+  const scheduleSave = () => {
+    // The custom trackpad zoom emits moveend on each changed frame.
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+      saveTimer = undefined;
+      if (!map.isMoving()) save();
+    }, MAP_VIEW_SAVE_DELAY_MS);
+  };
+  const flushSave = () => {
+    window.clearTimeout(saveTimer);
+    saveTimer = undefined;
     save();
+  };
+
+  map.on("moveend", scheduleSave);
+  window.addEventListener("pagehide", flushSave);
+  return () => {
+    map.off("moveend", scheduleSave);
+    window.removeEventListener("pagehide", flushSave);
+    flushSave();
   };
 }
 
@@ -485,10 +501,10 @@ export function StationMap({
   }, [mounted, selectedId, units, Details]);
 
   return (
-    <div className="relative isolate min-h-0 flex-1">
+    <div className="relative min-h-0 flex-1 md:isolate">
       <div
         ref={containerRef}
-        className="station-map h-full w-full bg-muted select-none [-webkit-touch-callout:none] [&_.maplibregl-ctrl-top-right]:top-[var(--map-header-clearance,0px)]!"
+        className="station-map h-full w-full bg-muted select-none [-webkit-touch-callout:none] max-md:isolate [&_.maplibregl-ctrl-top-right]:top-[var(--map-header-clearance,0px)]!"
         aria-label="Wind and buoy station map"
       />
       {mounted.map(({ station, element, onMeasure }) =>

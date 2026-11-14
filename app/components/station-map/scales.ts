@@ -71,6 +71,12 @@ const READING_TINT_SHARE = 0.3;
 
 export const BLUE_PILL_FILL = "#a8e0ff";
 
+export const HISTORY_COLORS = {
+  speed: "#4836dc",
+  gust: "#c91d62",
+  height: "#396ba2",
+};
+
 const PILL_FILLS: Readonly<Record<string, string | undefined>> = {
   "#94a3b8": "#a3f2c0",
   "#38bdf8": BLUE_PILL_FILL,

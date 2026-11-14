@@ -190,6 +190,7 @@
 
 .station-map-page {
   height: var(--map-page-height, 100lvh);
+  --map-header-top-inset: calc(0.75rem + env(safe-area-inset-top, 0px));
   --map-viewport-overlap: calc(var(--map-page-height, 100lvh) - 100dvh);
   --map-content-bottom-inset: max(env(safe-area-inset-bottom, 0px), var(--map-viewport-overlap));
   --map-bottom-inset: max(
@@ -218,7 +219,7 @@
 
 .station-map-header {
   --map-header-gutter: 1rem;
-  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  padding-top: var(--map-header-top-inset);
   padding-left: max(var(--map-header-gutter), env(safe-area-inset-left, 0px));
   padding-right: max(var(--map-header-gutter), env(safe-area-inset-right, 0px));
 }

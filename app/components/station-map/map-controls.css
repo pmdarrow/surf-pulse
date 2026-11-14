@@ -20,12 +20,7 @@
   display: none;
 }
 
-.station-history:has([data-history-plot="wind"]):not(
-    :has([data-history-plot="wind"] [data-history-axes])
-  ),
-.station-history:has([data-history-plot="waves"]):not(
-    :has([data-history-plot="waves"] [data-history-axes])
-  ) {
+[data-history-plot]:not(:has([data-history-axes])) {
   visibility: hidden;
 }
 
@@ -59,7 +54,9 @@
   .station-details {
     --station-sheet-half-height: calc(50dvh + max(0px, var(--map-viewport-overlap, 0px)));
     container-type: size;
-    top: var(--map-header-clearance, 0px);
+    top: var(--map-header-top-inset);
+    /* Let the sheet cover the logo and preferences as it slides up. */
+    z-index: 31;
     transform: translate3d(0, 0, 0);
     will-change: transform;
   }

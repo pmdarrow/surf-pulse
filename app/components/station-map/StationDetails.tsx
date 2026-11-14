@@ -18,7 +18,7 @@ import type { HistoryRange } from "@/lib/station-history-range";
 import { traceHistory } from "./history-scroll-trace";
 import { cn } from "@/lib/utils";
 import type { StationHistory } from "@/routes/station-history";
-import { fmtHeight, fmtWind, heightUnit, windUnit } from "./scales";
+import { fmtHeight, fmtWind, heightUnit, HISTORY_COLORS, windUnit } from "./scales";
 import type { ChipUnits } from "./types";
 import type { SheetPosition } from "./station-sheet-motion";
 import { useStationSheetDrag } from "./use-station-sheet-drag";
@@ -47,6 +47,8 @@ export interface StationDetailsProps {
 
 const panelPadding =
   "pl-[max(var(--details-padding),env(safe-area-inset-left,0px))] pr-[max(var(--details-padding),env(safe-area-inset-right,0px))] md:px-5";
+const sectionTitle = "text-sm font-medium";
+const statValue = "text-base leading-5 font-semibold tabular-nums";
 const statDetail = "text-xs font-normal text-muted-foreground";
 
 function ageText(timestamp: string, now: string) {
@@ -203,46 +205,88 @@ export function StationDetails({
   const stale = (timestamp: string | null) =>
     timestamp != null && Date.parse(now) - Date.parse(timestamp) > 90 * 60_000;
   const allStale = stale(station.timestamp);
-  const showWaves = station.kind === "buoy";
-  const showWind = !station.waveOnly;
   const wind = station.wind;
   const swell = station.swell;
   const windSpeed = wind?.speedKmh != null ? fmtWind(wind.speedKmh, units) : null;
+  const windDirection = wind?.dirDeg != null ? formatDir(wind.dirDeg) : null;
+  const windGust = wind?.gustKmh != null ? fmtWind(wind.gustKmh, units) : null;
   const waveHeight = swell?.heightM != null ? fmtHeight(swell.heightM, units) : null;
-  const stats = [
-    ...(showWind
-      ? [
-          {
-            name: "Wind",
-            value: windSpeed,
-            unit: windUnit(units),
-            direction: wind?.dirDeg != null ? formatDir(wind.dirDeg) : null,
-            period: null,
-            timestamp: station.windTimestamp,
-          },
-          {
-            name: "Gusts",
-            value: wind?.gustKmh != null ? fmtWind(wind.gustKmh, units) : null,
-            unit: windUnit(units),
-            direction: null,
-            period: null,
-            timestamp: station.windTimestamp,
-          },
-        ]
-      : []),
-    ...(showWaves
-      ? [
-          {
-            name: "Waves",
-            value: waveHeight,
-            unit: heightUnit(units),
-            direction: null,
-            period: swell?.periodS != null ? Math.round(swell.periodS) : null,
-            timestamp: station.waveTimestamp,
-          },
-        ]
-      : []),
-  ];
+  const wavePeriod = swell?.periodS != null ? Math.round(swell.periodS) : null;
+  const hasWind = windSpeed != null || windDirection != null || windGust != null;
+  const hasWaves = waveHeight != null || wavePeriod != null;
+  const windHeading = !station.waveOnly ? (
+    <h3 className={sectionTitle}>
+      Wind
+      {(windSpeed != null || windDirection != null) && (
+        <>
+          {" "}
+          <span className="inline-block whitespace-nowrap">
+            {windSpeed != null && (
+              <>
+                <span className={statValue} style={{ color: HISTORY_COLORS.speed }}>
+                  {windSpeed}
+                </span>{" "}
+                <span className={statDetail}>{windUnit(units)}</span>
+              </>
+            )}
+            {windDirection != null && (
+              <span className={statDetail}>
+                {windSpeed != null && " "}
+                {windDirection}
+              </span>
+            )}
+          </span>
+        </>
+      )}
+      {windGust != null && (
+        <>
+          {" "}
+          <span
+            className="inline-block text-xs font-normal whitespace-nowrap"
+            style={{ color: HISTORY_COLORS.gust }}
+          >
+            {(windSpeed != null || windDirection != null) && "· "}
+            gusts <span className={statValue}>{windGust}</span>
+            {windSpeed == null && <> {windUnit(units)}</>}
+          </span>
+        </>
+      )}
+      {!hasWind && <span className={statDetail}> Not reported</span>}
+      {hasWind && stale(station.windTimestamp) && !allStale && (
+        <span className={statDetail}> · stale</span>
+      )}
+    </h3>
+  ) : null;
+  const waveHeading =
+    station.kind === "buoy" ? (
+      <h3 className={sectionTitle}>
+        Waves
+        {waveHeight != null && (
+          <>
+            {" "}
+            <span className="inline-block whitespace-nowrap">
+              <span className={statValue} style={{ color: HISTORY_COLORS.height }}>
+                {waveHeight}
+              </span>{" "}
+              <span className={statDetail}>{heightUnit(units)}</span>
+            </span>
+          </>
+        )}
+        {wavePeriod != null && (
+          <>
+            {" "}
+            <span className="inline-block whitespace-nowrap">
+              {waveHeight != null && <span className={statDetail}>@ </span>}
+              <span className={statValue}>{wavePeriod}</span> <span className={statDetail}>s</span>
+            </span>
+          </>
+        )}
+        {!hasWaves && <span className={statDetail}> Not reported</span>}
+        {hasWaves && stale(station.waveTimestamp) && !allStale && (
+          <span className={statDetail}> · stale</span>
+        )}
+      </h3>
+    ) : null;
 
   return (
     <div
@@ -326,49 +370,15 @@ export function StationDetails({
             panelPadding
           )}
         >
-          <dl className="flex flex-wrap gap-2">
-            {stats.map(({ name, value, unit, direction, period, timestamp }) => {
-              const hasReading = value != null || direction != null || period != null;
-              return (
-                <div
-                  key={name}
-                  className="min-w-20 max-w-full rounded-md bg-muted px-2 py-1.5 min-[360px]:px-3"
-                >
-                  <dt className="text-xs text-muted-foreground">{name}</dt>
-                  <dd className="text-base leading-5 font-medium tabular-nums">
-                    {value != null && (
-                      <span className="whitespace-nowrap">
-                        {value} <span className={statDetail}>{unit}</span>
-                      </span>
-                    )}
-                    {direction != null && (
-                      <span className={statDetail}>
-                        {value != null && " "}
-                        {direction}
-                      </span>
-                    )}
-                    {period != null && (
-                      <>
-                        {value != null && " "}
-                        <span className="whitespace-nowrap">
-                          {value != null && <span className={statDetail}>@ </span>}
-                          {period} <span className={statDetail}>s</span>
-                        </span>
-                      </>
-                    )}
-                    {!hasReading && <span className={statDetail}>Not reported</span>}
-                  </dd>
-                  {hasReading && stale(timestamp) && !allStale && (
-                    <dd className="mt-0.5 text-xs text-muted-foreground">Stale</dd>
-                  )}
-                </div>
-              );
-            })}
-          </dl>
-
-          <div className="station-history mt-3" aria-busy={loadedHistory === undefined}>
+          <div className="station-history" aria-busy={loadedHistory === undefined}>
+            {!loadedHistory && (
+              <div className="space-y-1.5">
+                {windHeading}
+                {waveHeading}
+              </div>
+            )}
             {loadedHistory === null ? (
-              <Alert variant="destructive" className="py-1">
+              <Alert variant="destructive" className="mt-2 py-1">
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0">
                   <p>Couldn’t load station history.</p>
                   <Button
@@ -387,8 +397,8 @@ export function StationDetails({
               <loadedHistory.Charts
                 history={loadedHistory.data}
                 olderPages={olderPages}
-                showWind={showWind}
-                showWaves={showWaves}
+                windHeading={windHeading}
+                waveHeading={waveHeading}
                 units={units}
                 onLoadOlder={loadOlderHistory}
               />
