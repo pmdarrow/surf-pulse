@@ -1172,7 +1172,7 @@ export default function StationHistoryCharts({
             style={{ gridRow: 2 * index + 1 }}
           >
             {heading}
-            {showWaves && lines.length > 0 && <HistoryLegend lines={lines} unit={unit} />}
+            {lines.length > 0 && <HistoryLegend lines={lines} unit={unit} />}
           </div>
         ))}
         {charts.map(

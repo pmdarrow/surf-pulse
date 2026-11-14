@@ -12,13 +12,12 @@ import { Bookmark, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { formatCompactElapsedTime, formatDir, formatSource } from "@/lib/formatting";
+import { formatCompactElapsedTime, formatSource } from "@/lib/formatting";
 import type { MapStation } from "@/lib/station-map";
 import type { HistoryRange } from "@/lib/station-history-range";
 import { traceHistory } from "./history-scroll-trace";
 import { cn } from "@/lib/utils";
 import type { StationHistory } from "@/routes/station-history";
-import { fmtWind, HISTORY_COLORS, windUnit } from "./scales";
 import type { ChipUnits } from "./types";
 import type { SheetPosition } from "./station-sheet-motion";
 import { useStationSheetDrag } from "./use-station-sheet-drag";
@@ -48,8 +47,6 @@ export interface StationDetailsProps {
 const panelPadding =
   "pl-[max(var(--details-padding),env(safe-area-inset-left,0px))] pr-[max(var(--details-padding),env(safe-area-inset-right,0px))] md:px-5";
 const sectionTitle = "text-sm font-medium";
-const statValue = "text-base leading-5 font-semibold tabular-nums";
-const statDetail = "text-xs font-normal text-muted-foreground";
 
 function ageText(timestamp: string, now: string) {
   return formatCompactElapsedTime(timestamp, now, { includeMinutes: true })?.replace(
@@ -202,61 +199,10 @@ export function StationDetails({
 
   const now = history?.end ?? currentTime;
   const updated = station.timestamp && ageText(station.timestamp, now);
-  const stale = (timestamp: string | null) =>
-    timestamp != null && Date.parse(now) - Date.parse(timestamp) > 90 * 60_000;
-  const allStale = stale(station.timestamp);
-  const isBuoy = station.kind === "buoy";
-  const wind = station.wind;
-  const windSpeed = wind?.speedKmh != null ? fmtWind(wind.speedKmh, units) : null;
-  const windDirection = wind?.dirDeg != null ? formatDir(wind.dirDeg) : null;
-  const windGust = wind?.gustKmh != null ? fmtWind(wind.gustKmh, units) : null;
-  const hasWind = windSpeed != null || windDirection != null || windGust != null;
-  const windHeading = station.waveOnly ? null : isBuoy ? (
-    <h3 className={sectionTitle}>Wind</h3>
-  ) : (
-    <h3 className={sectionTitle}>
-      Wind
-      {(windSpeed != null || windDirection != null) && (
-        <>
-          {" "}
-          <span className="inline-block whitespace-nowrap">
-            {windSpeed != null && (
-              <>
-                <span className={statValue} style={{ color: HISTORY_COLORS.speed }}>
-                  {windSpeed}
-                </span>{" "}
-                <span className={statDetail}>{windUnit(units)}</span>
-              </>
-            )}
-            {windDirection != null && (
-              <span className={statDetail}>
-                {windSpeed != null && " "}
-                {windDirection}
-              </span>
-            )}
-          </span>
-        </>
-      )}
-      {windGust != null && (
-        <>
-          {" "}
-          <span
-            className="inline-block text-xs font-normal whitespace-nowrap"
-            style={{ color: HISTORY_COLORS.gust }}
-          >
-            {(windSpeed != null || windDirection != null) && "· "}
-            gusts <span className={statValue}>{windGust}</span>
-            {windSpeed == null && <> {windUnit(units)}</>}
-          </span>
-        </>
-      )}
-      {!hasWind && <span className={statDetail}> Not reported</span>}
-      {hasWind && stale(station.windTimestamp) && !allStale && (
-        <span className={statDetail}> · stale</span>
-      )}
-    </h3>
-  );
-  const waveHeading = isBuoy ? <h3 className={sectionTitle}>Waves</h3> : null;
+  const allStale =
+    station.timestamp != null && Date.parse(now) - Date.parse(station.timestamp) > 90 * 60_000;
+  const windHeading = station.waveOnly ? null : <h3 className={sectionTitle}>Wind</h3>;
+  const waveHeading = station.kind === "buoy" ? <h3 className={sectionTitle}>Waves</h3> : null;
 
   return (
     <div
