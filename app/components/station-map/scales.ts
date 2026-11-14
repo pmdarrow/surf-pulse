@@ -70,6 +70,7 @@ export function waveHeightColor(heightM: number | null): string {
 const READING_TINT_SHARE = 0.3;
 
 export const BLUE_PILL_FILL = "#a8e0ff";
+export const STATION_PILL_INK = "#334155";
 
 export const HISTORY_COLORS = {
   speed: "#4836dc",
@@ -208,7 +209,9 @@ export function waveHeightTint(heightM: number | null): string {
 
 function pillAppearance(color: string) {
   const tint = PILL_FILLS[color];
-  return tint ? { ink: FALLBACK_INK, tint } : { ink: inkOn(MISSING, WHITE), tint: "var(--card)" };
+  return tint
+    ? { ink: STATION_PILL_INK, tint }
+    : { ink: inkOn(MISSING, WHITE), tint: "var(--card)" };
 }
 
 export function windAppearance(speedKmh: number | null) {

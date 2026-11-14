@@ -120,15 +120,15 @@
   /* Slate-based light theme */
   --radius: 0.625rem;
   --background: #f8fafc; /* slate-50 */
-  --foreground: #0f172a; /* slate-900 */
+  --foreground: #1e293b; /* slate-800 */
   --card: #ffffff; /* white */
-  --card-foreground: #0f172a; /* slate-900 */
+  --card-foreground: var(--foreground);
   --popover: #ffffff; /* white */
-  --popover-foreground: #0f172a; /* slate-900 */
+  --popover-foreground: var(--foreground);
   --primary: #06b6d4; /* cyan-500 */
   --primary-foreground: #f8fafc; /* slate-50 */
   --secondary: #e2e8f0; /* slate-200 */
-  --secondary-foreground: #0f172a; /* slate-900 */
+  --secondary-foreground: var(--foreground);
   --muted: #f1f5f9; /* slate-100 */
   --muted-foreground: #475569; /* slate-600 */
   --accent: #cffafe; /* cyan-100 */
@@ -145,7 +145,7 @@
   --station-buoy: #0284c7; /* sky-600 */
   --station-land: #ea580c; /* orange-600 */
   --sidebar: #f1f5f9; /* slate-100 */
-  --sidebar-foreground: #0f172a; /* slate-900 */
+  --sidebar-foreground: var(--foreground);
   --sidebar-primary: #0891b2; /* cyan-600 */
   --sidebar-primary-foreground: #f8fafc; /* slate-50 */
   --sidebar-accent: #e0f2fe; /* sky-100 */

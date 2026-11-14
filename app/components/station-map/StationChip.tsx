@@ -19,6 +19,7 @@ import {
   fmtWind,
   heightUnit,
   screenTo,
+  STATION_PILL_INK,
   waveAppearance,
   windAppearance,
   windUnit,
@@ -350,8 +351,9 @@ export const StationChip = memo(function StationChip(props: StationChipProps) {
         <div
           data-station-name
           aria-hidden
+          style={{ backgroundColor: STATION_PILL_INK }}
           className={cn(
-            "absolute bottom-[calc(100%+4px)] left-1/2 -translate-x-1/2 rounded-sm bg-foreground px-[5px] py-0.5 text-[10px] font-semibold text-card",
+            "absolute bottom-[calc(100%+4px)] left-1/2 -translate-x-1/2 rounded-sm px-[5px] py-0.5 text-[10px] font-semibold text-card",
             selected
               ? "pointer-events-auto"
               : "hidden group-hover/station-chip:block group-focus-visible/station-button:block"

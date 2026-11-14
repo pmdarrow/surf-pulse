@@ -373,8 +373,8 @@ export function StationDetails({
           <div className="station-history" aria-busy={loadedHistory === undefined}>
             {!loadedHistory && (
               <div className="space-y-1.5">
-                {windHeading}
                 {waveHeading}
+                {windHeading}
               </div>
             )}
             {loadedHistory === null ? (

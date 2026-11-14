@@ -1112,20 +1112,20 @@ export default function StationHistoryCharts({
 
   const charts = [
     {
-      title: "Wind" as const,
-      heading: windHeading,
-      lines: windLines,
-      directions: windDirections,
-      periods: noHourlyValues,
-      scale: windScale,
-    },
-    {
       title: "Waves" as const,
       heading: waveHeading,
       lines: waveLines,
       directions: waveDirections,
       periods: wavePeriods,
       scale: waveScale,
+    },
+    {
+      title: "Wind" as const,
+      heading: windHeading,
+      lines: windLines,
+      directions: windDirections,
+      periods: noHourlyValues,
+      scale: windScale,
     },
   ].filter(({ heading }) => heading != null);
   if (!charts.length) return null;
