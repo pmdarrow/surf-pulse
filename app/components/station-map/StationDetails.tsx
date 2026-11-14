@@ -18,7 +18,7 @@ import type { HistoryRange } from "@/lib/station-history-range";
 import { traceHistory } from "./history-scroll-trace";
 import { cn } from "@/lib/utils";
 import type { StationHistory } from "@/routes/station-history";
-import { fmtHeight, fmtWind, heightUnit, HISTORY_COLORS, windUnit } from "./scales";
+import { fmtWind, HISTORY_COLORS, windUnit } from "./scales";
 import type { ChipUnits } from "./types";
 import type { SheetPosition } from "./station-sheet-motion";
 import { useStationSheetDrag } from "./use-station-sheet-drag";
@@ -205,16 +205,15 @@ export function StationDetails({
   const stale = (timestamp: string | null) =>
     timestamp != null && Date.parse(now) - Date.parse(timestamp) > 90 * 60_000;
   const allStale = stale(station.timestamp);
+  const isBuoy = station.kind === "buoy";
   const wind = station.wind;
-  const swell = station.swell;
   const windSpeed = wind?.speedKmh != null ? fmtWind(wind.speedKmh, units) : null;
   const windDirection = wind?.dirDeg != null ? formatDir(wind.dirDeg) : null;
   const windGust = wind?.gustKmh != null ? fmtWind(wind.gustKmh, units) : null;
-  const waveHeight = swell?.heightM != null ? fmtHeight(swell.heightM, units) : null;
-  const wavePeriod = swell?.periodS != null ? Math.round(swell.periodS) : null;
   const hasWind = windSpeed != null || windDirection != null || windGust != null;
-  const hasWaves = waveHeight != null || wavePeriod != null;
-  const windHeading = !station.waveOnly ? (
+  const windHeading = station.waveOnly ? null : isBuoy ? (
+    <h3 className={sectionTitle}>Wind</h3>
+  ) : (
     <h3 className={sectionTitle}>
       Wind
       {(windSpeed != null || windDirection != null) && (
@@ -256,37 +255,8 @@ export function StationDetails({
         <span className={statDetail}> · stale</span>
       )}
     </h3>
-  ) : null;
-  const waveHeading =
-    station.kind === "buoy" ? (
-      <h3 className={sectionTitle}>
-        Waves
-        {waveHeight != null && (
-          <>
-            {" "}
-            <span className="inline-block whitespace-nowrap">
-              <span className={statValue} style={{ color: HISTORY_COLORS.height }}>
-                {waveHeight}
-              </span>{" "}
-              <span className={statDetail}>{heightUnit(units)}</span>
-            </span>
-          </>
-        )}
-        {wavePeriod != null && (
-          <>
-            {" "}
-            <span className="inline-block whitespace-nowrap">
-              {waveHeight != null && <span className={statDetail}>@ </span>}
-              <span className={statValue}>{wavePeriod}</span> <span className={statDetail}>s</span>
-            </span>
-          </>
-        )}
-        {!hasWaves && <span className={statDetail}> Not reported</span>}
-        {hasWaves && stale(station.waveTimestamp) && !allStale && (
-          <span className={statDetail}> · stale</span>
-        )}
-      </h3>
-    ) : null;
+  );
+  const waveHeading = isBuoy ? <h3 className={sectionTitle}>Waves</h3> : null;
 
   return (
     <div
@@ -305,17 +275,16 @@ export function StationDetails({
     >
       <Card className="station-details-card h-full gap-0 overflow-hidden rounded-t-[1.25rem] rounded-b-none border-0 py-0 shadow-[0_-8px_30px_rgb(15_23_42/0.18)] select-text [--details-padding:clamp(0.875rem,5vw,1.25rem)] md:rounded-2xl md:border md:shadow-lg">
         <div data-sheet-drag className="shrink-0 pb-3 md:pt-5">
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            className="h-[1.625rem] w-full cursor-grab touch-none items-start rounded-none p-0 pt-2 select-none [--control-focus-offset:-2px] active:cursor-grabbing md:hidden"
+            className="control-focus flex h-[1.625rem] w-full cursor-grab touch-none items-start justify-center pt-2 select-none [--control-focus-offset:-2px] [-webkit-tap-highlight-color:transparent] active:cursor-grabbing md:hidden"
             data-sheet-handle
             aria-label="Resize station details"
             aria-expanded={expanded}
             onClick={() => snapTo(expanded ? "half" : "full")}
           >
             <span className="pointer-events-none h-1 w-10 rounded-full bg-slate-300" />
-          </Button>
+          </button>
           <CardHeader className={`gap-x-2 px-0 ${panelPadding}`}>
             <div className="min-w-0">
               <h2
@@ -427,7 +396,7 @@ export function StationDetails({
               </div>
             )}
             {loadedHistory !== undefined && (
-              <CardDescription className="mt-3 text-xs leading-4 wrap-break-word">
+              <CardDescription className="mt-5 text-xs leading-4 wrap-break-word">
                 Source: {formatSource(station.source)} ·{" "}
                 {station.webUrl ? (
                   <a

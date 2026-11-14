@@ -76,6 +76,7 @@ export const HISTORY_COLORS = {
   speed: "#4836dc",
   gust: "#c91d62",
   height: "#396ba2",
+  period: "#cc009c",
 };
 
 const PILL_FILLS: Readonly<Record<string, string | undefined>> = {

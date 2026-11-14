@@ -20,12 +20,22 @@ import { SwellChevrons } from "./SwellChevrons";
 import type { ChipUnits } from "./types";
 
 const HOUR = 60 * 60 * 1000;
-const HISTORY_VIEW_MS = 12 * HOUR;
+const HOUR_WIDTH = 28;
+const PIXELS_PER_MS = HOUR_WIDTH / HOUR;
+const DATE_PAGE_MS = 12 * HOUR;
+const DATE_PAGE_WIDTH = DATE_PAGE_MS * PIXELS_PER_MS;
+const MIN_TIMELINE_MS = 24 * HOUR;
 const INITIAL_SCALE_MS = 24 * HOUR;
 const SCALE_LOOKAHEAD_MS = 24 * HOUR;
 const MIN_WIND_SCALE_KMH = 20 * 1.852; // 20 knots
 const MIN_WAVE_SCALE_FEET = 8;
 const MIN_WAVE_SCALE_METERS = MIN_WAVE_SCALE_FEET * 0.3048;
+const PERIOD_HIGHLIGHT_MIN_SECONDS = 5;
+const PERIOD_HIGHLIGHT_MAX_SECONDS = 12;
+const PERIOD_HIGHLIGHT_MIN_OPACITY = 0.06;
+const PERIOD_HIGHLIGHT_MAX_OPACITY = 0.42;
+const PERIOD_TO_TIME_SPACING = 19;
+const PERIOD_ROW_HEIGHT = 23;
 const PLOT_HOURS = 48;
 const PREFETCH_MS = 48 * HOUR;
 const SCROLL_SETTLE_MS = 150;
@@ -41,18 +51,19 @@ type HourlyValue = { time: number; observedAt: number; value: number };
 type ChartPoint = { time: number; observedAt?: number; value: number };
 type HistoryGap = [ChartPoint, ChartPoint];
 type Window = { start: number; end: number };
-const noHourlyValues: HourlyValue[] = [];
 
 const seriesLabels = {
   speed: "Speed",
   gust: "Gust",
   height: "Height",
+  period: "Period",
 };
 
 const seriesFields = {
   speed: "windSpeedKmh",
   gust: "windGustKmh",
   height: "sigWaveHeightM",
+  period: "wavePeriodS",
 } as const;
 
 type SeriesKey = keyof typeof seriesFields;
@@ -197,6 +208,31 @@ function Direction({
 
 type HistorySeries = ReturnType<typeof plotSeries>;
 
+function HistoryLegend({ lines, unit }: { lines: HistorySeries; unit: string }) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] leading-4 font-medium">
+      {lines.map(({ key }) => (
+        <span
+          key={key}
+          className="inline-flex items-center gap-1"
+          style={{ color: HISTORY_COLORS[key] }}
+        >
+          {key === "period" ? (
+            <span aria-hidden="true" className="h-2.5 w-3 rounded-xs bg-current opacity-20" />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="w-3 border-t-2 border-current"
+              style={{ borderTopStyle: key === "gust" ? "dotted" : "solid" }}
+            />
+          )}
+          {seriesLabels[key]} ({key === "period" ? "s" : unit})
+        </span>
+      ))}
+    </div>
+  );
+}
+
 const emptyChart = (
   <p className="rounded-xl bg-secondary px-3 py-4 text-sm text-muted-foreground">
     No recent readings.
@@ -325,11 +361,11 @@ function scrollToHistoryDistance(scroller: HTMLDivElement, distance: number) {
   }
 }
 
-function historyDays({ start, end }: Window, timelineWidth: number, pixelsPerMs: number) {
+function historyDays({ start, end }: Window, timelineWidth: number) {
   const days = [];
   const labelLeft = (time: number) =>
     Math.min(
-      timelineWidth - chartRightInset - (end - time) * pixelsPerMs + DATE_LABEL_GAP,
+      timelineWidth - chartRightInset - (end - time) * PIXELS_PER_MS + DATE_LABEL_GAP,
       timelineWidth - DATE_LABEL_WIDTH
     );
   let left = nextMidnight(start - 1) === start ? labelLeft(start) : 0;
@@ -351,8 +387,8 @@ const HistoryDates = memo(function HistoryDates({
   pageEnd: number;
 }) {
   // Keep nearby days mounted for horizontal momentum. Vertical scrolling leaves this window alone.
-  const start = pageEnd - 4 * HISTORY_VIEW_MS;
-  const end = pageEnd + 2 * HISTORY_VIEW_MS;
+  const start = pageEnd - 4 * DATE_PAGE_MS;
+  const end = pageEnd + 2 * DATE_PAGE_MS;
   const visibleDays = days.filter((day) => day.end > start && day.time <= end);
   return (
     <div
@@ -389,8 +425,6 @@ function HistoryAnnotations({
   timeOffset,
   oldestTime,
   dataStart,
-  newestTime,
-  labelEvery,
 }: {
   isWave: boolean;
   lines: ReturnType<typeof plotLines>;
@@ -405,8 +439,6 @@ function HistoryAnnotations({
   timeOffset: number;
   oldestTime: number;
   dataStart: number;
-  newestTime: number;
-  labelEvery: number;
 }) {
   const series = lines.map(({ key, points, gaps }) => ({
     key,
@@ -417,7 +449,7 @@ function HistoryAnnotations({
   const directionByHour = new Map(directions.map((point) => [point.time, point]));
   const periodByHour = new Map(periods.map((point) => [point.time, point]));
   const timeY = baseline + timeOffset;
-  const periodY = timeY - 15;
+  const periodY = timeY - PERIOD_TO_TIME_SPACING;
 
   return (
     <g data-history-axes className="text-[0.6875rem] text-foreground tabular-nums">
@@ -438,8 +470,8 @@ function HistoryAnnotations({
         const hour = new Date(time).getHours();
         const direction = directionByHour.get(time);
         const period = periodByHour.get(time);
+        const periodSeconds = period ? Math.round(period.value) : null;
         const isLoadedHour = time >= dataStart;
-        const showLabel = ((newestTime - time) / HOUR) % labelEvery === 0;
         return (
           <g key={time} textAnchor="middle">
             {isLoadedHour &&
@@ -447,7 +479,6 @@ function HistoryAnnotations({
                 const point = values.get(time);
                 const observedAt = point?.observedAt;
                 const value = point?.observedAt == null ? null : point.value;
-                if (value == null && !showLabel) return null;
                 const plotValue = point?.value ?? gapValueAt(gaps, time);
                 const isGust = key === "gust";
                 const color = HISTORY_COLORS[key];
@@ -478,29 +509,27 @@ function HistoryAnnotations({
                       <circle
                         cx={x}
                         cy={baseline}
-                        r={showLabel ? 3.5 : 2}
+                        r={3.5}
                         fill={color}
                         stroke="var(--card)"
                         strokeWidth={1.5}
                       />
                     )}
-                    {showLabel && (
-                      <text
-                        x={x}
-                        y={baseline + labelOffset}
-                        fill={color}
-                        stroke="var(--card)"
-                        strokeWidth={2}
-                        paintOrder="stroke"
-                        className="font-semibold"
-                      >
-                        {value == null
-                          ? "–"
-                          : key === "height"
-                            ? value.toFixed(1)
-                            : Math.round(value)}
-                      </text>
-                    )}
+                    <text
+                      x={x}
+                      y={baseline + labelOffset}
+                      fill={color}
+                      stroke="var(--card)"
+                      strokeWidth={2}
+                      paintOrder="stroke"
+                      className="text-[0.625rem] font-semibold"
+                    >
+                      {value == null
+                        ? "–"
+                        : key === "height"
+                          ? value.toFixed(1)
+                          : Math.round(value)}
+                    </text>
                   </g>
                 );
               })}
@@ -524,11 +553,28 @@ function HistoryAnnotations({
               <g>
                 <title>
                   {period
-                    ? `Period · ${observationTimeFormat.format(period.observedAt)}`
+                    ? `Period: ${period.value} s · ${observationTimeFormat.format(period.observedAt)}`
                     : "Period not reported"}
                 </title>
+                {periodSeconds != null && periodSeconds >= PERIOD_HIGHLIGHT_MIN_SECONDS && (
+                  <rect
+                    x={x - 10}
+                    y={periodY - 11}
+                    width={20}
+                    height={14}
+                    rx={4}
+                    fill={HISTORY_COLORS.period}
+                    fillOpacity={
+                      PERIOD_HIGHLIGHT_MIN_OPACITY +
+                      (PERIOD_HIGHLIGHT_MAX_OPACITY - PERIOD_HIGHLIGHT_MIN_OPACITY) *
+                        ((Math.min(periodSeconds, PERIOD_HIGHLIGHT_MAX_SECONDS) -
+                          PERIOD_HIGHLIGHT_MIN_SECONDS) /
+                          (PERIOD_HIGHLIGHT_MAX_SECONDS - PERIOD_HIGHLIGHT_MIN_SECONDS))
+                    }
+                  />
+                )}
                 <text x={x} y={periodY} fill="currentColor" className="font-medium">
-                  {period == null ? "–" : Math.round(period.value)}
+                  {periodSeconds ?? "–"}
                 </text>
               </g>
             )}
@@ -553,12 +599,9 @@ const HistoryChart = memo(function HistoryChart({
   downloaded,
   undownloaded,
   directions,
-  periods,
   scale,
   window,
   units,
-  pixelsPerMs,
-  labelEvery,
   days,
   pageEnd,
 }: {
@@ -567,12 +610,9 @@ const HistoryChart = memo(function HistoryChart({
   downloaded: Window[];
   undownloaded: Window[];
   directions: HourlyValue[];
-  periods: HourlyValue[];
   scale: { maximum: number; showDirection: boolean; showPeriod: boolean };
   window: Window;
   units: ChipUnits;
-  pixelsPerMs: number;
-  labelEvery: number;
   days: ReturnType<typeof historyDays>;
   pageEnd: number;
 }) {
@@ -600,23 +640,26 @@ const HistoryChart = memo(function HistoryChart({
       : MIN_WAVE_SCALE_METERS
     : (convertWindSpeed(MIN_WIND_SCALE_KMH, units.windSpeed) ?? 0);
   const yMax = Math.max(minimum, convertedMaximum ?? 0);
-  const timeOffset = (showDirection ? 39 : 29) + (showPeriod ? 15 : 0);
+  const timeOffset = (showDirection ? 39 : 29) + (showPeriod ? PERIOD_ROW_HEIGHT : 0);
   const plotData = useMemo(
     () =>
       downloaded.flatMap((range) => {
         const converted = convertSeries(
-          lines.map(({ key, points }) => ({
-            key,
-            points: pointsInPlot(points, range).filter(
-              ({ time }) => time >= range.start && time <= range.end
-            ),
-          })),
+          lines
+            .filter(({ key }) => key !== "period")
+            .map(({ key, points }) => ({
+              key,
+              points: pointsInPlot(points, range).filter(
+                ({ time }) => time >= range.start && time <= range.end
+              ),
+            })),
           (value) =>
             isWave
               ? convertWaveHeight(value, units.waveHeight)
               : convertWindSpeed(value, units.windSpeed),
           range
         );
+        const periods = lines.find(({ key }) => key === "period")?.points ?? [];
         return historyPlots(range, window.end).map((plot) => ({
           plot,
           lines: plotLines(converted, plot),
@@ -624,13 +667,13 @@ const HistoryChart = memo(function HistoryChart({
           periods: pointsInPlot(periods, plot),
         }));
       }),
-    [downloaded, window.end, lines, directions, periods, isWave, units.waveHeight, units.windSpeed]
+    [downloaded, window.end, lines, directions, isWave, units.waveHeight, units.windSpeed]
   );
 
   return (
     <div ref={container} className="relative h-56 overflow-clip min-[360px]:h-62">
       {undownloaded.map((range) => {
-        const { width, rightOffset } = plotGeometry(range, window, pixelsPerMs);
+        const { width, rightOffset } = plotGeometry(range, window);
         return (
           <div
             key={range.start}
@@ -647,7 +690,7 @@ const HistoryChart = memo(function HistoryChart({
           <div
             className="absolute inset-0"
             role="img"
-            aria-label={`${title} chart, hourly ${lines.map(({ key }) => seriesLabels[key].toLowerCase()).join(" and ")} (${unit})`}
+            aria-label={`${title} chart, hourly ${lines.map(({ key }) => `${seriesLabels[key].toLowerCase()} (${key === "period" ? "s" : unit})`).join(" and ")}`}
           >
             {plotData.map(({ plot, lines, directions, periods }) => (
               <HistoryPlot
@@ -661,8 +704,6 @@ const HistoryChart = memo(function HistoryChart({
                 timeOffset={timeOffset}
                 window={window}
                 dataStart={plot.start}
-                pixelsPerMs={pixelsPerMs}
-                labelEvery={labelEvery}
                 isWave={isWave}
                 showDirection={showDirection}
                 showPeriod={showPeriod}
@@ -676,16 +717,16 @@ const HistoryChart = memo(function HistoryChart({
   );
 });
 
-function plotGeometry(plot: Window, window: Window, pixelsPerMs: number) {
-  const halfHour = (HOUR / 2) * pixelsPerMs;
+function plotGeometry(plot: Window, window: Window) {
+  const halfHour = HOUR_WIDTH / 2;
   const oldestPlot = plot.start === window.start;
   const newestPlot = plot.end === window.end;
   const leftInset = oldestPlot ? chartLeftMargin + chartTimePadding.left : halfHour;
   const rightInset = newestPlot ? chartRightInset : halfHour;
-  const width = leftInset + (plot.end - plot.start) * pixelsPerMs + rightInset;
+  const width = leftInset + (plot.end - plot.start) * PIXELS_PER_MS + rightInset;
   const left = oldestPlot ? chartLeftMargin : 0;
   const right = newestPlot ? width - chartRightMargin : width;
-  const rightOffset = chartRightInset + (window.end - plot.end) * pixelsPerMs - rightInset;
+  const rightOffset = chartRightInset + (window.end - plot.end) * PIXELS_PER_MS - rightInset;
   return { width, leftInset, left, right, rightOffset };
 }
 
@@ -699,8 +740,6 @@ const HistoryPlot = memo(function HistoryPlot({
   timeOffset,
   window,
   dataStart,
-  pixelsPerMs,
-  labelEvery,
   isWave,
   showDirection,
   showPeriod,
@@ -714,17 +753,15 @@ const HistoryPlot = memo(function HistoryPlot({
   timeOffset: number;
   window: Window;
   dataStart: number;
-  pixelsPerMs: number;
-  labelEvery: number;
   isWave: boolean;
   showDirection: boolean;
   showPeriod: boolean;
 }) {
   const clipId = useId();
-  const { width, leftInset, left, right, rightOffset } = plotGeometry(plot, window, pixelsPerMs);
+  const { width, leftInset, left, right, rightOffset } = plotGeometry(plot, window);
   const baseline = height - timeOffset - 4;
   const clipTop = PLOT_TOP - 4;
-  const xScale = (time: number) => leftInset + (time - plot.start) * pixelsPerMs;
+  const xScale = (time: number) => leftInset + (time - plot.start) * PIXELS_PER_MS;
   const valueScale = (baseline - PLOT_TOP) / yMax;
   // Draw one SVG unit per reading unit, then animate the scale without rebuilding paths per frame.
   const pathTransform = {
@@ -737,7 +774,10 @@ const HistoryPlot = memo(function HistoryPlot({
     if (!first || !last) return [];
     const line =
       "M" + points.map(({ time, value }) => `${xScale(time)},${baseline - value}`).join("L");
-    const area = `${line}L${xScale(last.time)},${baseline}L${xScale(first.time)},${baseline}Z`;
+    const area =
+      key === "height" || key === "speed"
+        ? `${line}L${xScale(last.time)},${baseline}L${xScale(first.time)},${baseline}Z`
+        : null;
     return [{ key, line, area }];
   });
 
@@ -760,19 +800,20 @@ const HistoryPlot = memo(function HistoryPlot({
         })}
         <g clipPath={`url(#${clipId})`}>
           <g className={scaleTransition} style={pathTransform}>
-            {paths
-              .filter(({ key }) => key !== "gust")
-              .map(({ key, area }) => (
-                <path
-                  key={key}
-                  d={area}
-                  fill={
-                    key === "height"
-                      ? BLUE_PILL_FILL
-                      : `color-mix(in oklab, ${HISTORY_COLORS.speed} 13%, var(--card))`
-                  }
-                />
-              ))}
+            {paths.map(
+              ({ key, area }) =>
+                area && (
+                  <path
+                    key={key}
+                    d={area}
+                    fill={
+                      key === "height"
+                        ? BLUE_PILL_FILL
+                        : `color-mix(in oklab, ${HISTORY_COLORS.speed} 13%, var(--card))`
+                    }
+                  />
+                )
+            )}
           </g>
         </g>
         {plot.midnights.map((time) => (
@@ -788,10 +829,9 @@ const HistoryPlot = memo(function HistoryPlot({
           />
         ))}
         <g clipPath={`url(#${clipId})`}>
-          <g className={scaleTransition} style={pathTransform}>
-            {paths.map(({ key, line }) => (
+          {paths.map(({ key, line }) => (
+            <g key={key} className={scaleTransition} style={pathTransform}>
               <path
-                key={key}
                 data-history-line={key}
                 d={line}
                 fill="none"
@@ -801,8 +841,8 @@ const HistoryPlot = memo(function HistoryPlot({
                 strokeLinecap={key === "gust" ? "round" : undefined}
                 vectorEffect="non-scaling-stroke"
               />
-            ))}
-          </g>
+            </g>
+          ))}
         </g>
         <line
           x1={left}
@@ -826,8 +866,6 @@ const HistoryPlot = memo(function HistoryPlot({
           timeOffset={timeOffset}
           oldestTime={window.start}
           dataStart={dataStart}
-          newestTime={window.end}
-          labelEvery={labelEvery}
         />
       </svg>
     </div>
@@ -860,7 +898,6 @@ export default function StationHistoryCharts({
   const showWaves = waveHeading != null;
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const scrollOffset = useRef(0);
-  const previousViewPixels = useRef<number | null>(null);
   const lastPrefetchDistance = useRef<number | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [viewportWidth, setViewportWidth] = useState(0);
@@ -888,45 +925,47 @@ export default function StationHistoryCharts({
       start: Math.min(
         startOfHour(initialStart),
         Number.isFinite(oldest) ? startOfHour(oldest) : end,
-        end - 2 * HISTORY_VIEW_MS
+        end - MIN_TIMELINE_MS
       ),
       end,
     };
   }, [initialSamples, history.end, initialStart, oldest, showWind, showWaves]);
 
-  const { windLines, waveLines, windDirections, waveDirections, wavePeriods } = useMemo(() => {
-    const samples = [
-      ...olderPages
-        .slice()
-        .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-        .flatMap((page) => historySamples(page.readings)),
-      ...initialSamples,
-    ];
-    const windLines = showWind ? plotSeries(samples, ["speed", "gust"]) : [];
-    const waveLines = showWaves ? plotSeries(samples, ["height"]) : [];
-    return {
-      windLines,
-      waveLines,
-      windDirections: windLines.length ? hourlyValues(samples, (r) => r.windDirDeg) : [],
-      waveDirections: waveLines.length ? hourlyValues(samples, (r) => r.waveDirDeg) : [],
-      wavePeriods: waveLines.length ? hourlyValues(samples, (r) => r.wavePeriodS) : [],
-    };
-  }, [initialSamples, olderPages, showWind, showWaves]);
+  const { windLines, waveLines, heightLines, periodLines, windDirections, waveDirections } =
+    useMemo(() => {
+      const samples = [
+        ...olderPages
+          .slice()
+          .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+          .flatMap((page) => historySamples(page.readings)),
+        ...initialSamples,
+      ];
+      const windLines = showWind ? plotSeries(samples, ["speed", "gust"]) : [];
+      const heightLines = showWaves ? plotSeries(samples, ["height"]) : [];
+      const periodLines = showWaves ? plotSeries(samples, ["period"]) : [];
+      const waveLines = [...heightLines, ...periodLines];
+      return {
+        windLines,
+        waveLines,
+        heightLines,
+        periodLines,
+        windDirections: windLines.length ? hourlyValues(samples, (r) => r.windDirDeg) : [],
+        waveDirections: waveLines.length ? hourlyValues(samples, (r) => r.waveDirDeg) : [],
+      };
+    }, [initialSamples, olderPages, showWind, showWaves]);
 
   const hasCharts = windLines.length > 0 || waveLines.length > 0;
-  const viewPixels = Math.max(1, viewportWidth - chartRightInset);
-  const pixelsPerMs = viewPixels / HISTORY_VIEW_MS;
-  const timelineWidth = Math.ceil(chartGutters + (window.end - window.start) * pixelsPerMs);
-  const days = useMemo(
-    () => historyDays(window, timelineWidth, pixelsPerMs),
-    [window, timelineWidth, pixelsPerMs]
+  const viewPixels = Math.max(0, viewportWidth - chartRightInset);
+  const timelineWidth = Math.max(
+    viewportWidth,
+    Math.ceil(chartGutters + (window.end - window.start) * PIXELS_PER_MS)
   );
+  const days = useMemo(() => historyDays(window, timelineWidth), [window, timelineWidth]);
   const downloaded = useMemo(
     () => downloadedWindows(history, olderPages, window),
     [history, olderPages, window]
   );
   const undownloaded = useMemo(() => undownloadedWindows(window, downloaded), [window, downloaded]);
-  const labelEvery = Math.ceil(24 / (HOUR * pixelsPerMs));
 
   const initialScaleStart = window.end - INITIAL_SCALE_MS;
   const oldestScaledTime = useRef(initialScaleStart);
@@ -934,7 +973,7 @@ export default function StationHistoryCharts({
     wind: Math.max(MIN_WIND_SCALE_KMH, historyMaximum(windLines, initialScaleStart, downloaded)),
     waves: Math.max(
       MIN_WAVE_SCALE_METERS,
-      historyMaximum(waveLines, initialScaleStart, downloaded)
+      historyMaximum(heightLines, initialScaleStart, downloaded)
     ),
   }));
   const currentMaximums = useRef(maximums);
@@ -953,15 +992,15 @@ export default function StationHistoryCharts({
     () => ({
       maximum: maximums.waves,
       showDirection: waveDirections.some(({ time }) => time >= annotationStart),
-      showPeriod: wavePeriods.some(({ time }) => time >= annotationStart),
+      showPeriod: periodLines[0]?.points.some(({ time }) => time >= annotationStart) ?? false,
     }),
-    [maximums.waves, waveDirections, wavePeriods, annotationStart]
+    [maximums.waves, waveDirections, periodLines, annotationStart]
   );
 
   const visibleStart = useCallback(
     (distance: number) =>
-      Math.max(window.start, startOfHour(window.end - (distance + viewPixels) / pixelsPerMs)),
-    [window, viewPixels, pixelsPerMs]
+      Math.max(window.start, startOfHour(window.end - (distance + viewPixels) / PIXELS_PER_MS)),
+    [window, viewPixels]
   );
 
   const updateScale = useCallback(
@@ -973,7 +1012,7 @@ export default function StationHistoryCharts({
 
       const previous = currentMaximums.current;
       const wind = historyMaximum(windLines, checkedStart, downloaded);
-      const waves = historyMaximum(waveLines, checkedStart, downloaded);
+      const waves = historyMaximum(heightLines, checkedStart, downloaded);
       if (wind <= previous.wind && waves <= previous.waves) return;
 
       // Include nearby peaks in the same rescale, even if they span multiple screens.
@@ -981,12 +1020,12 @@ export default function StationHistoryCharts({
       oldestScaledTime.current = lookaheadStart;
       const next = {
         wind: Math.max(previous.wind, historyMaximum(windLines, lookaheadStart, downloaded)),
-        waves: Math.max(previous.waves, historyMaximum(waveLines, lookaheadStart, downloaded)),
+        waves: Math.max(previous.waves, historyMaximum(heightLines, lookaheadStart, downloaded)),
       };
       currentMaximums.current = next;
       setMaximums(next);
     },
-    [visibleStart, window.start, windLines, waveLines, downloaded]
+    [visibleStart, window.start, windLines, heightLines, downloaded]
   );
 
   const prefetch = useCallback(
@@ -1000,24 +1039,15 @@ export default function StationHistoryCharts({
       }
       const towardOlder = distance >= (lastPrefetchDistance.current ?? 0);
       lastPrefetchDistance.current = distance;
-      const right = window.end - Math.max(0, distance - chartRightInset) / pixelsPerMs;
-      const left = window.end - (distance + viewPixels) / pixelsPerMs;
+      const right = window.end - Math.max(0, distance - chartRightInset) / PIXELS_PER_MS;
+      const left = window.end - (distance + viewPixels) / PIXELS_PER_MS;
       // Fetch the visible range first if a jump outruns the prefetch.
       for (const time of [left, right, towardOlder ? left - PREFETCH_MS : right + PREFETCH_MS]) {
         const range = historyRangeAt(time, initialStart, oldest);
         if (range) onLoadOlder(range);
       }
     },
-    [
-      onLoadOlder,
-      hasCharts,
-      viewportWidth,
-      viewPixels,
-      window.end,
-      pixelsPerMs,
-      initialStart,
-      oldest,
-    ]
+    [onLoadOlder, hasCharts, viewportWidth, viewPixels, window.end, initialStart, oldest]
   );
 
   const finishScroll = useCallback(() => {
@@ -1056,17 +1086,13 @@ export default function StationHistoryCharts({
 
   useLayoutEffect(() => {
     if (!scroller || !hasCharts || !viewportWidth) return;
-    const previous = previousViewPixels.current ?? viewPixels;
-    previousViewPixels.current = viewPixels;
-    const distance = Math.min(
-      scroller.scrollWidth - scroller.clientWidth,
-      (scrollOffset.current * viewPixels) / previous
-    );
+    const distance = Math.min(scroller.scrollWidth - scroller.clientWidth, scrollOffset.current);
     scrollOffset.current = distance;
-    setDatePage(Math.floor(distance / viewPixels));
+    setDatePage(Math.floor(distance / DATE_PAGE_WIDTH));
+    setAnnotationStart((start) => Math.min(start, visibleStart(distance)));
     lastPrefetchDistance.current = null;
     scrollToHistoryDistance(scroller, distance);
-  }, [scroller, hasCharts, viewportWidth, viewPixels]);
+  }, [scroller, hasCharts, viewportWidth, timelineWidth, visibleStart]);
 
   useEffect(() => {
     if (scroller) prefetch(historyScrollDistance(scroller));
@@ -1100,8 +1126,8 @@ export default function StationHistoryCharts({
     });
     if (Math.abs(previous - distance) < 1) return;
     scrollOffset.current = distance;
-    const page = Math.floor(distance / viewPixels);
-    if (page !== Math.floor(previous / viewPixels)) setDatePage(page);
+    const page = Math.floor(distance / DATE_PAGE_WIDTH);
+    if (page !== Math.floor(previous / DATE_PAGE_WIDTH)) setDatePage(page);
     if (!("onscrollend" in source)) {
       clearTimeout(settleTimer.current);
       settleTimer.current = setTimeout(finishScroll, SCROLL_SETTLE_MS);
@@ -1115,16 +1141,16 @@ export default function StationHistoryCharts({
       title: "Waves" as const,
       heading: waveHeading,
       lines: waveLines,
+      unit: heightUnit(units),
       directions: waveDirections,
-      periods: wavePeriods,
       scale: waveScale,
     },
     {
       title: "Wind" as const,
       heading: windHeading,
       lines: windLines,
+      unit: windUnit(units),
       directions: windDirections,
-      periods: noHourlyValues,
       scale: windScale,
     },
   ].filter(({ heading }) => heading != null);
@@ -1139,13 +1165,14 @@ export default function StationHistoryCharts({
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-y-1.5">
         {/* The headings stay fixed above the dates and plots in the shared scroller. */}
-        {charts.map(({ title, heading }, index) => (
+        {charts.map(({ title, heading, lines, unit }, index) => (
           <div
             key={title}
-            className={`pointer-events-none z-1 col-start-1 bg-card${index > 0 ? " pt-1" : ""}`}
+            className={`pointer-events-none z-1 col-start-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-card${index > 0 ? " pt-3" : ""}`}
             style={{ gridRow: 2 * index + 1 }}
           >
             {heading}
+            {showWaves && lines.length > 0 && <HistoryLegend lines={lines} unit={unit} />}
           </div>
         ))}
         {charts.map(
@@ -1171,7 +1198,7 @@ export default function StationHistoryCharts({
             style={{ width: hasCharts ? timelineWidth : undefined }}
           >
             {charts.map(
-              ({ title, lines, directions, periods, scale }, index) =>
+              ({ title, lines, directions, scale }, index) =>
                 lines.length > 0 && (
                   <section
                     key={title}
@@ -1186,14 +1213,11 @@ export default function StationHistoryCharts({
                         downloaded={downloaded}
                         undownloaded={undownloaded}
                         directions={directions}
-                        periods={periods}
                         scale={scale}
                         window={window}
                         units={units}
-                        pixelsPerMs={pixelsPerMs}
-                        labelEvery={labelEvery}
                         days={days}
-                        pageEnd={window.end - datePage * HISTORY_VIEW_MS}
+                        pageEnd={window.end - datePage * DATE_PAGE_MS}
                       />
                     )}
                   </section>
