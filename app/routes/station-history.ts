@@ -17,7 +17,7 @@ const historyFields = {
   waveDirDeg: observations.waveDirDeg,
   wavePeriodS: sql<
     number | null
-  >`coalesce(${observations.peakWavePeriodS}, ${observations.sigWavePeriodS}, ${observations.meanWavePeriodS}, ${observations.maxWavePeriodS})`,
+  >`coalesce(${observations.sigWavePeriodS}, ${observations.peakWavePeriodS}, ${observations.meanWavePeriodS}, ${observations.maxWavePeriodS})`,
 };
 
 export interface StationHistory extends HistoryRange {

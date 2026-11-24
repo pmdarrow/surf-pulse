@@ -33,17 +33,17 @@ describe("station map readings", () => {
     expect(toMapStation(tracked, metadata, [], now)?.name).toBe("Halifax Harbour");
   });
 
-  it("preserves calm readings and from bearings, and uses peak wave period", () => {
+  it("preserves calm readings and from bearings, and prefers significant wave period", () => {
     const station = toMapStation(tracked, metadata, [reading], now);
     expect(station?.wind).toEqual({ speedKmh: 0, gustKmh: null, dirDeg: 0 });
-    expect(station?.swell).toEqual({ heightM: 0, periodS: 12, dirDeg: 270 });
+    expect(station?.swell).toEqual({ heightM: 0, periodS: 9, dirDeg: 270 });
     expect(station?.stale).toBe(false);
   });
 
-  it("falls back to significant, then mean period without mixing observations", () => {
+  it("falls back to peak, then mean period without mixing observations", () => {
     expect(
-      toMapStation(tracked, metadata, [{ ...reading, peakWavePeriodS: null }], now)?.swell?.periodS
-    ).toBe(9);
+      toMapStation(tracked, metadata, [{ ...reading, sigWavePeriodS: null }], now)?.swell?.periodS
+    ).toBe(12);
     expect(
       toMapStation(
         tracked,
@@ -127,7 +127,7 @@ describe("station map readings", () => {
     const station = toMapStation(tracked, metadata, [waves, latest, wind], now);
     expect(station?.wind?.speedKmh).toBe(24);
     expect(station?.windTimestamp).toBe(wind.timestamp);
-    expect(station?.swell).toEqual({ heightM: 0, periodS: 12, dirDeg: null });
+    expect(station?.swell).toEqual({ heightM: 0, periodS: 9, dirDeg: null });
     expect(station?.waveTimestamp).toBe(waves.timestamp);
     expect(station?.timestamp).toBe(latest.timestamp);
     expect(station?.stale).toBe(true);

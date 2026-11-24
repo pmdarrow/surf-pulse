@@ -107,8 +107,8 @@ export function toMapStation(
         ? {
             heightM: waveObservation.sigWaveHeightM,
             periodS:
-              waveObservation.peakWavePeriodS ??
               waveObservation.sigWavePeriodS ??
+              waveObservation.peakWavePeriodS ??
               waveObservation.meanWavePeriodS ??
               waveObservation.maxWavePeriodS,
             dirDeg: waveObservation.waveDirDeg,
