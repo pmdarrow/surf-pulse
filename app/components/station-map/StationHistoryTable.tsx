@@ -201,7 +201,9 @@ const timeEdge = "border-r border-r-border/70";
 // higher than the top. The shadow fills any hairline seam between the two header rows.
 const stickyFirst = "sticky -top-px z-20";
 const stickyTop = `${stickyFirst} shadow-[0_1px_0_0_var(--card)]`;
-const stickySecond = "sticky top-[calc(2.375rem-1px)] z-20";
+// The second header row and the day under it pin below the first, which is shorter in a sheet.
+const stickySecond = (fill: boolean) =>
+  cn("sticky z-20", fill ? "top-[calc(2.375rem-1px)]" : "top-[calc(2rem-1px)]");
 const filler = "hidden w-full p-0 md:table-cell";
 const dayCell =
   "border-b border-b-border bg-muted p-0 text-left text-xs font-semibold text-muted-foreground";
@@ -348,10 +350,10 @@ export default function StationHistoryTable({
         ref={scroller}
         className={cn(
           "scrollbar-none [&::-webkit-scrollbar]:hidden",
-          // In a sheet the table scrolls sideways inside its card. On a page it scrolls
-          // inside its card on wide screens, and with the page itself on a phone, where
-          // the pinned header then follows the page's own scrolling.
-          fill ? "md:absolute md:inset-0 md:overflow-auto" : "overflow-x-auto overscroll-x-none"
+          // In a sheet the table scrolls both ways with the sheet's own scroll area, so
+          // the header can pin to it. On a page it scrolls inside its card on wide
+          // screens, and with the page itself on a phone.
+          fill && "md:absolute md:inset-0 md:overflow-auto"
         )}
         role="region"
         aria-label="Station readings table"
@@ -376,7 +378,7 @@ export default function StationHistoryTable({
                   headCell,
                   timeEdge,
                   "pb-2 pl-[var(--history-gutter,1rem)] align-bottom",
-                  fill && stickyFirst
+                  stickyFirst
                 )}
               >
                 Time
@@ -391,7 +393,7 @@ export default function StationHistoryTable({
                     groupIndex > 0 && groupEdge,
                     "border-b-0 text-foreground",
                     fill ? "h-[2.375rem] pt-3.5" : "h-8 pt-2",
-                    fill && stickyTop
+                    stickyTop
                   )}
                 >
                   {/* The chip takes the colour of the group's pills in the rows below. */}
@@ -404,7 +406,7 @@ export default function StationHistoryTable({
                   </span>
                 </th>
               ))}
-              <th rowSpan={2} aria-hidden className={cn(headCell, filler, fill && stickyTop)} />
+              <th rowSpan={2} aria-hidden className={cn(headCell, filler, stickyTop)} />
             </tr>
             <tr className="h-7">
               {groups.flatMap((group, groupIndex) =>
@@ -417,7 +419,7 @@ export default function StationHistoryTable({
                       index === 0 && groupIndex > 0 && groupEdge,
                       !column.text && "text-right",
                       "pb-2 align-bottom",
-                      fill && stickySecond
+                      stickySecond(fill)
                     )}
                   >
                     {column.label}
@@ -456,7 +458,9 @@ export default function StationHistoryTable({
                         dayCell,
                         // In its own scroll area the day stays pinned under the header
                         // until the next day reaches it.
-                        fill && "md:sticky md:top-[calc(4.125rem-1px)] md:z-[15]"
+                        fill
+                          ? "md:sticky md:top-[calc(4.125rem-1px)] md:z-[15]"
+                          : "sticky top-[calc(3.75rem-1px)] z-[15]"
                       )}
                     >
                       <span className={flowLabel}>{dayFormat.format(time)}</span>

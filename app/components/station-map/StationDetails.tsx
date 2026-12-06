@@ -258,7 +258,10 @@ export function StationDetails({
           data-sheet-drag
           className={cn(
             // The charts and table run to the card's edges; only their titles and notes are inset.
-            "station-details-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+var(--map-content-bottom-inset))] [--history-gutter:var(--details-padding)] md:pb-5 md:[--history-gutter:1.25rem]"
+            "station-details-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+var(--map-content-bottom-inset))] [--history-gutter:var(--details-padding)] md:pb-5 md:[--history-gutter:1.25rem]",
+            // The table scrolls sideways here too, rather than in a box of its own, so its
+            // header stays pinned as it scrolls down.
+            view === "table" && "overflow-x-auto overscroll-x-none"
           )}
         >
           <StationHistoryView

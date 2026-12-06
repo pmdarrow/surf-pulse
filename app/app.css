@@ -224,3 +224,9 @@
     --map-header-gutter: 1.5rem;
   }
 }
+
+/* On a phone the table page scrolls sideways as a whole, so a sideways rubber-band would
+   drag the header and title along with the rows. Stopping at the edges keeps them still. */
+html:has(.station-table-page) {
+  overscroll-behavior-x: none;
+}

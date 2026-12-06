@@ -97,7 +97,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
           ? // On a phone the table scrolls with the page, down and sideways, so Safari keeps
             // drawing it behind its toolbar. The page is as wide as the table for that.
             // With more room the table scrolls inside its card and the page stays put.
-            "w-max min-w-full pb-28 md:h-dvh md:w-auto md:overflow-hidden md:pb-0"
+            "station-table-page w-max min-w-full pb-28 md:h-dvh md:w-auto md:overflow-hidden md:pb-0"
           : "pb-24 md:pb-8"
       )}
     >
