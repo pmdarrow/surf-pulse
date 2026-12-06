@@ -85,6 +85,12 @@ export const TRACKED_STATIONS: TrackedStation[] = [
 export const stationKey = (s: { source: string; stationId: string }) =>
   `${s.source}:${s.stationId}`;
 
+export function findTrackedStation(source: string | undefined, stationId: string | undefined) {
+  return TRACKED_STATIONS.find(
+    (station) => station.source === source && station.stationId === stationId
+  );
+}
+
 // Keep historical data for paused stations and exclude them from displays and imports.
 // Cross Island and Wine Harbour may return; re-enable them explicitly when that happens.
 export const PAUSED_STATIONS: TrackedStation[] = [

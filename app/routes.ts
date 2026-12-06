@@ -1,4 +1,10 @@
-import { type RouteConfig, type RouteConfigEntry, index, route } from "@react-router/dev/routes";
+import {
+  type RouteConfig,
+  type RouteConfigEntry,
+  index,
+  layout,
+  route,
+} from "@react-router/dev/routes";
 
 /**
  * Prototype routes live in the gitignored `app/lab` folder. The glob matches
@@ -14,8 +20,12 @@ const isProduction =
 const labRoutes = isProduction ? [] : Object.values(labModules).flatMap((m) => m.default);
 
 export default [
-  index("routes/home.tsx"),
-  route("map", "routes/map.tsx"),
-  route("map/stations/:source/:stationId", "routes/station-history.ts"),
+  layout("routes/app-layout.tsx", [
+    index("routes/favourites.tsx"),
+    route("stations/:source/:stationId", "routes/station.tsx"),
+    // The station opened on the map is part of the address so that it can be bookmarked.
+    route("map/:source?/:stationId?", "routes/map.tsx"),
+  ]),
+  route("api/history/:source/:stationId", "routes/station-history.ts"),
   ...labRoutes,
 ] satisfies RouteConfig;

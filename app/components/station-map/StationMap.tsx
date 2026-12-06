@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import { createPortal } from "react-dom";
+import { LoaderCircle } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -102,6 +111,16 @@ interface Props {
   stations: MapStation[];
   units: StationDetailsProps["units"];
   currentTime: string;
+  /** The station whose details are open, when the page keeps it in the address. */
+  selectedStationId?: string | null;
+  onSelectionChange?: (id: string | null) => void;
+  favouriteIds?: readonly string[];
+  onToggleFavourite?: (id: string) => void;
+  /** Passed through to the details view: chart or table, and the day being shown. */
+  details?: Pick<
+    StationDetailsProps,
+    "view" | "onViewChange" | "pastDate" | "until" | "centerTime" | "timeZone"
+  >;
   /** Replace the built-in details view (used by the detail-view lab). */
   renderDetails?: ComponentType<StationDetailsProps>;
 }
@@ -110,6 +129,11 @@ export function StationMap({
   stations,
   units,
   currentTime,
+  selectedStationId,
+  onSelectionChange,
+  favouriteIds,
+  onToggleFavourite,
+  details,
   renderDetails: Details = StationDetails,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -133,11 +157,25 @@ export function StationMap({
     id: string;
     animateEntrance: boolean;
     closing?: boolean;
-  } | null>(null);
+  } | null>(() =>
+    selectedStationId && stations.some(({ id }) => id === selectedStationId)
+      ? { id: selectedStationId, animateEntrance: false }
+      : null
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const selectedId = selection?.closing ? undefined : selection?.id;
   const detailStation = stations.find((station) => station.id === selection?.id);
+  // The map and its markers are built from where the stations are. New readings
+  // for the same stations, such as another day's, only re-render the pills.
+  const placements = useMemo(
+    () => stations.map(({ id, longitude, latitude }) => `${id}@${longitude},${latitude}`).join("|"),
+    [stations]
+  );
+  const latestStations = useRef(stations);
+  useLayoutEffect(() => {
+    latestStations.current = stations;
+  }, [stations]);
   const requestDetailsClose = useCallback(() => {
     const dismiss = dismissDetailsRef.current;
     if (dismiss) dismiss();
@@ -152,6 +190,23 @@ export function StationMap({
     setSelection((current) => (current === selection ? null : current));
   }, [selection]);
 
+  // Keep the page's address and the open station in step, in both directions.
+  const openId = selectedId ?? null;
+  const syncedId = useRef(openId);
+  useEffect(() => {
+    if (syncedId.current === openId) return;
+    syncedId.current = openId;
+    onSelectionChange?.(openId);
+  }, [openId, onSelectionChange]);
+  useEffect(() => {
+    if (selectedStationId === undefined) return;
+    const target = selectedStationId ?? null;
+    if (target === syncedId.current) return;
+    syncedId.current = target;
+    if (target === null) requestDetailsClose();
+    else setSelection((current) => ({ id: target, animateEntrance: current === null }));
+  }, [selectedStationId, requestDetailsClose]);
+
   useEffect(() => {
     let cancelled = false;
     let dispose = () => {};
@@ -162,6 +217,7 @@ export function StationMap({
         const maplibre = (lib as typeof lib & { default?: typeof lib }).default ?? lib;
         const container = containerRef.current;
         if (cancelled || !container) return;
+        const stations = latestStations.current;
         maplibre.setWorkerUrl(workerUrl);
         const savedView = readSavedMapView();
         const bounds = new maplibre.LngLatBounds();
@@ -409,7 +465,8 @@ export function StationMap({
       cancelled = true;
       dispose();
     };
-  }, [stations, requestDetailsClose]);
+    // `placements` stands in for the stations this effect reads through the ref.
+  }, [placements, requestDetailsClose]);
 
   useEffect(() => {
     if (loading || error || stations.length === 0 || Details !== StationDetails) return;
@@ -507,8 +564,10 @@ export function StationMap({
         className="station-map h-full w-full bg-muted select-none [-webkit-touch-callout:none] max-md:isolate [&_.maplibregl-ctrl-top-right]:top-[var(--map-header-clearance,0px)]!"
         aria-label="Wind and buoy station map"
       />
-      {mounted.map(({ station, element, onMeasure }) =>
-        createPortal(
+      {mounted.map(({ station: placed, element, onMeasure }) => {
+        // Markers keep their place; the readings come from the latest data.
+        const station = stations.find(({ id }) => id === placed.id) ?? placed;
+        return createPortal(
           <button
             type="button"
             aria-label={`${station.name}, ${station.kind === "buoy" ? "buoy" : "wind station"}`}
@@ -541,19 +600,31 @@ export function StationMap({
               units={units}
               selected={station.id === selectedId}
               labelVisible={visibleLabels.has(station.id)}
+              favourite={favouriteIds?.includes(station.id)}
               onMeasure={onMeasure}
             />
           </button>,
           element,
           station.id
-        )
-      )}
-      {(loading || error) && (
+        );
+      })}
+      {/* Loading is a quiet spinner in the corner opposite the info button. */}
+      {loading && !error && (
         <p
           role="status"
-          className="absolute right-14 bottom-[calc(0.75rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.75rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] z-10 w-fit rounded-md border bg-card/95 px-3 py-2 text-sm shadow-sm"
+          className="pointer-events-none absolute bottom-[calc(0.5rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.5rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] z-10 flex size-9 items-center justify-center text-slate-500"
         >
-          {error ?? "Loading map…"}
+          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+          <span className="sr-only">Loading map…</span>
+        </p>
+      )}
+      {/* A problem needs words. On phones the notice sits above the tab bar. */}
+      {error && (
+        <p
+          role="status"
+          className="control-surface absolute right-14 bottom-[calc(0.75rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.75rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] z-10 w-fit rounded-[1.125rem] px-3.5 py-2 text-xs leading-4 font-semibold max-md:bottom-[calc(4.125rem+var(--map-content-bottom-inset))]"
+        >
+          {error}
         </p>
       )}
       {selection && detailStation && (
@@ -565,6 +636,11 @@ export function StationMap({
           station={detailStation}
           units={units}
           currentTime={currentTime}
+          favourite={favouriteIds ? favouriteIds.includes(detailStation.id) : undefined}
+          onToggleFavourite={
+            onToggleFavourite ? () => onToggleFavourite(detailStation.id) : undefined
+          }
+          {...details}
           onCloseStart={startDetailsClose}
           onClose={finishDetailsClose}
         />

@@ -14,7 +14,12 @@ const historyFields = {
   windGustKmh: observations.windGustKmh,
   windDirDeg: observations.windDirDeg,
   sigWaveHeightM: observations.sigWaveHeightM,
+  maxWaveHeightM: observations.maxWaveHeightM,
   waveDirDeg: observations.waveDirDeg,
+  sigWavePeriodS: observations.sigWavePeriodS,
+  peakWavePeriodS: observations.peakWavePeriodS,
+  airTempC: observations.airTempC,
+  seaTempC: observations.seaTempC,
   wavePeriodS: sql<
     number | null
   >`coalesce(${observations.sigWavePeriodS}, ${observations.peakWavePeriodS}, ${observations.meanWavePeriodS}, ${observations.maxWavePeriodS})`,
@@ -38,6 +43,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const now = new Date();
   const query = new URL(request.url).searchParams;
   const before = query.get("before");
+  // A past day's history starts from the end of that day rather than from now.
+  const until = query.get("until");
   const stationFilter = and(
     eq(observations.stationId, station.stationId),
     eq(observations.source, station.source)
@@ -49,6 +56,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     const endTime = Date.parse(rangeEnd ?? "");
     if (
       before !== null ||
+      until !== null ||
       !Number.isFinite(startTime) ||
       !Number.isFinite(endTime) ||
       startTime < 0 ||
@@ -72,10 +80,19 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     });
   }
   const historyHours = before === null ? INITIAL_HISTORY_HOURS : OLDER_HISTORY_HOURS;
-  const boundary = before === null ? now : new Date(before);
-  if (!Number.isFinite(boundary.getTime()) || boundary.getTime() < 0 || boundary > now) {
+  if (before !== null && until !== null) {
     return new Response("Invalid history cursor", { status: 400 });
   }
+  const requested = before ?? until;
+  const requestedTime = requested === null ? now.getTime() : Date.parse(requested);
+  if (
+    !Number.isFinite(requestedTime) ||
+    requestedTime < 0 ||
+    (before !== null && requestedTime > now.getTime())
+  ) {
+    return new Response("Invalid history cursor", { status: 400 });
+  }
+  const boundary = new Date(Math.min(requestedTime, now.getTime()));
   const end = boundary.toISOString();
   // Anchor each page to a reading so pagination can cross gaps in reporting.
   const bounds = db.$with("history_bounds").as(

@@ -13,6 +13,8 @@ export interface MapStation extends StationChipData {
   waveTimestamp: string | null;
   waveOnly?: boolean;
   webUrl: string | null;
+  airTempC?: number | null;
+  seaTempC?: number | null;
 }
 
 type MapReading = Pick<
@@ -27,7 +29,8 @@ type MapReading = Pick<
   | "meanWavePeriodS"
   | "maxWavePeriodS"
   | "waveDirDeg"
->;
+> &
+  Partial<Pick<Observation, "airTempC" | "seaTempC">>;
 type MapMetadata = Pick<
   Station,
   "stationName" | "displayName" | "stationType" | "latitude" | "longitude" | "webUrl"
@@ -92,6 +95,8 @@ export function toMapStation(
     waveTimestamp: kind === "buoy" ? (waveObservation?.timestamp ?? null) : null,
     waveOnly: tracked.waveOnly,
     webUrl: station?.webUrl ?? getStationUrl(tracked.source, tracked.stationId),
+    airTempC: ordered.find((reading) => reading.airTempC != null)?.airTempC ?? null,
+    seaTempC: ordered.find((reading) => reading.seaTempC != null)?.seaTempC ?? null,
     stale:
       (!tracked.waveOnly && isStale(windObservation?.timestamp)) ||
       (kind === "buoy" && isStale(waveObservation?.timestamp)),

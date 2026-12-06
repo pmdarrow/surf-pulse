@@ -34,17 +34,6 @@ export const WAVE_HEIGHT_STOPS: [number, string][] = [
   [4, "#a21caf"], // fuchsia-700
 ];
 
-// Compare the unrounded height in metres against each 3 ft boundary.
-const PILL_WAVE_HEIGHT_STOPS: [number, string][] = [
-  [0, "#94a3b8"],
-  [0.9144, "#38bdf8"], // 3 ft
-  [1.8288, "#10b981"], // 6 ft
-  [2.7432, "#eab308"], // 9 ft
-  [3.6576, "#f97316"], // 12 ft
-  [4.572, "#a21caf"], // 15 ft
-];
-
-const REFERENCE_WAVE_PERIOD_S = 8;
 const MISSING = "#cbd5e1";
 
 function pick(stops: [number, string][], value: number): string {
@@ -70,23 +59,20 @@ export function waveHeightColor(heightM: number | null): string {
 const READING_TINT_SHARE = 0.3;
 
 export const BLUE_PILL_FILL = "#a8e0ff";
+export const WIND_PILL_FILL = "#e7e5fa";
+export const PERIOD_PILL_COLOR = "#cc009c";
+/** Share of the period colour mixed into a pill or tile background. */
+export const PERIOD_PILL_SHARE = 0.16;
+export const PERIOD_PILL_FILL = `color-mix(in srgb, ${PERIOD_PILL_COLOR} ${PERIOD_PILL_SHARE * 100}%, var(--card))`;
 export const STATION_PILL_INK = "#334155";
 
 export const HISTORY_COLORS = {
   speed: "#4836dc",
   gust: "#c91d62",
   height: "#396ba2",
-  period: "#cc009c",
-};
-
-const PILL_FILLS: Readonly<Record<string, string | undefined>> = {
-  "#94a3b8": "#a3f2c0",
-  "#38bdf8": BLUE_PILL_FILL,
-  "#10b981": "#ffee8f",
-  "#eab308": "#ffc894",
-  "#f97316": "#ffa3a3",
-  "#ef4444": "#ffa3a3",
-  "#a21caf": "#dba6f2",
+  period: PERIOD_PILL_COLOR,
+  air: "#ea580c",
+  sea: "#0f766e",
 };
 
 function readingTint(color: string): string {
@@ -208,31 +194,23 @@ export function waveHeightTint(heightM: number | null): string {
   return readingTint(waveHeightColor(heightM));
 }
 
-function pillAppearance(color: string) {
-  const tint = PILL_FILLS[color];
-  return tint
-    ? { ink: STATION_PILL_INK, tint }
-    : { ink: inkOn(MISSING, WHITE), tint: "var(--card)" };
-}
+const MISSING_APPEARANCE = { ink: inkOn(MISSING, WHITE), tint: "var(--card)" };
 
+/**
+ * Pills are coloured by which reading they show, never by how strong it is:
+ * wind is always lavender and waves are always blue.
+ */
 export function windAppearance(speedKmh: number | null) {
-  return pillAppearance(Number.isFinite(speedKmh) ? windColor(speedKmh) : MISSING);
+  return speedKmh !== null && Number.isFinite(speedKmh)
+    ? { ink: STATION_PILL_INK, tint: WIND_PILL_FILL }
+    : MISSING_APPEARANCE;
 }
 
 export function waveAppearance(swell: SwellReading | null) {
   const heightM = swell?.heightM ?? null;
-  const periodS = swell?.periodS ?? null;
-  if (heightM === null || !Number.isFinite(heightM) || heightM < 0) {
-    return pillAppearance(MISSING);
-  }
-
-  // Wave power scales with height² × period. Convert to the height with the same
-  // power at 8 seconds so the existing bands stay calibrated at that period.
-  const equivalentHeightM =
-    periodS !== null && Number.isFinite(periodS) && periodS > 0
-      ? heightM * Math.sqrt(periodS / REFERENCE_WAVE_PERIOD_S)
-      : heightM;
-  return pillAppearance(pick(PILL_WAVE_HEIGHT_STOPS, equivalentHeightM));
+  return heightM !== null && Number.isFinite(heightM) && heightM >= 0
+    ? { ink: STATION_PILL_INK, tint: BLUE_PILL_FILL }
+    : MISSING_APPEARANCE;
 }
 
 export function periodTint(periodS: number | null): string {

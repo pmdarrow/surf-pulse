@@ -49,6 +49,20 @@ App runs at `http://localhost:5173`
 Use that address in the iOS simulator. On an iPhone connected to the same Wi-Fi as your Mac,
 use the `Network` address printed by the dev server.
 
+### Pages
+
+Every screen has an address that can be bookmarked or shared.
+
+| Address                        | Shows                                             |
+| ------------------------------ | ------------------------------------------------- |
+| `/`                            | My stations: your starred stations and readings   |
+| `/stations/:source/:stationId` | One station's charts; add `?view=table` for table |
+| `/map`                         | All stations on the map                           |
+| `/map/:source/:stationId`      | The map with a station's card open                |
+
+Add `?date=YYYY-MM-DD` to any of them for a past day. Past days show each station's reading
+from around noon, and charts open centred on noon.
+
 ### Commands
 
 | Command             | Description                                    |

@@ -7,6 +7,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLocation,
+  useNavigation,
 } from "react-router";
 import { AlertCircle } from "lucide-react";
 
@@ -23,18 +24,17 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
-
+  const location = useLocation();
+  // Follow the page being opened, so the document is ready for it as it appears.
+  const { pathname } = useNavigation().location ?? location;
+  const isMap = pathname === "/map" || pathname.startsWith("/map/");
   return (
-    <html
-      lang="en"
-      className={pathname === "/map" ? "station-map-document bg-background" : "bg-background"}
-    >
+    <html lang="en" className={isMap ? "station-map-document bg-background" : "bg-background"}>
       <head>
         <meta charSet="utf-8" />
         <meta
           name="viewport"
-          content={`width=device-width, initial-scale=1${pathname === "/map" ? ", viewport-fit=cover" : ""}`}
+          content={`width=device-width, initial-scale=1${isMap ? ", viewport-fit=cover" : ""}`}
         />
         <Meta />
         <Links />

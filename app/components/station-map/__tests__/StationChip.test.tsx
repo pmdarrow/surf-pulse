@@ -21,28 +21,23 @@ describe("StationChip readings", () => {
     expect(html).not.toContain("data-station-position");
   });
 
-  it("uses wave power for both the wave section and the collapsed buoy tint", () => {
-    const render = (periodS: number, labelVisible: boolean) =>
+  it("colours the wind section lavender and the wave section and collapsed buoy blue", () => {
+    const render = (labelVisible: boolean) =>
       renderToStaticMarkup(
-        <StationChip
-          station={{ ...buoy, swell: { heightM: 2, periodS, dirDeg: 180 } }}
-          units={units}
-          labelVisible={labelVisible}
-        />
+        <StationChip station={buoy} units={units} labelVisible={labelVisible} />
       );
 
-    for (const [periodS, tint] of [
-      [6, "#a8e0ff"],
-      [12, "#ffee8f"],
-    ] as const) {
-      const pill = render(periodS, true);
-      expect(pill).toMatch(/data-station-wind="true"[^>]*background:#ffc894/);
-      expect(pill).toMatch(new RegExp(`data-station-waves="true"[^>]*background:${tint}`));
-      expect(pill).toContain(`${periodS}s`);
-      expect(render(periodS, false)).toMatch(
-        new RegExp(`data-station-surface="true"[^>]*background:${tint}`)
-      );
-    }
+    const pill = render(true);
+    expect(pill).toMatch(/data-station-wind="true"[^>]*background:#e7e5fa/);
+    expect(pill).toMatch(/data-station-waves="true"[^>]*background:#a8e0ff/);
+    expect(render(false)).toMatch(/data-station-surface="true"[^>]*background:#a8e0ff/);
+  });
+
+  it("marks a favourite with a star", () => {
+    const html = (favourite: boolean) =>
+      renderToStaticMarkup(<StationChip station={buoy} units={units} favourite={favourite} />);
+    expect(html(true)).toContain("data-station-favourite");
+    expect(html(false)).not.toContain("data-station-favourite");
   });
 
   it.each(["wind", "buoy"] as const)("shows a wind-only pill when a %s has no waves", (kind) => {

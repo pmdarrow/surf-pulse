@@ -3,38 +3,45 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref,
   type RefObject,
 } from "react";
-import { Bookmark, X } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { formatCompactElapsedTime, formatSource } from "@/lib/formatting";
+import { formatCompactElapsedTime, formatTime } from "@/lib/formatting";
+import type { UserPreferences } from "@/lib/preferences";
 import type { MapStation } from "@/lib/station-map";
-import type { HistoryRange } from "@/lib/station-history-range";
-import { traceHistory } from "./history-scroll-trace";
+import type { HistoryView } from "@/lib/urls";
+import { formatDay } from "@/lib/view-date";
 import { cn } from "@/lib/utils";
-import type { StationHistory } from "@/routes/station-history";
+import { StationHistoryView } from "./StationHistoryView";
 import type { ChipUnits } from "./types";
 import type { SheetPosition } from "./station-sheet-motion";
+import { loadStationHistoryCharts } from "./use-station-history";
 import { useStationSheetDrag } from "./use-station-sheet-drag";
 
-export function loadStationHistoryCharts() {
-  return import("./StationHistoryCharts");
-}
-
-type LoadedHistory = {
-  data: StationHistory;
-  Charts: typeof import("./StationHistoryCharts").default;
-};
+export { loadStationHistoryCharts };
 
 export interface StationDetailsProps {
   station: MapStation;
-  units: ChipUnits;
+  units: ChipUnits & Partial<UserPreferences>;
   currentTime: string;
+  /** Whether the station is one of the visitor's favourites. */
+  favourite?: boolean;
+  onToggleFavourite?: () => void;
+  /** Charts or table. The switch is hidden without a change handler. */
+  view?: HistoryView;
+  onViewChange?: (view: HistoryView) => void;
+  /** A past day being shown, as YYYY-MM-DD, with the end of its history. */
+  pastDate?: string | null;
+  until?: string | null;
+  centerTime?: number;
+  /** Time zone for reading times, so the server and browser print the same text. */
+  timeZone?: string;
   onClose: () => void;
   onCloseStart?: () => void;
   animateEntrance?: boolean;
@@ -46,7 +53,6 @@ export interface StationDetailsProps {
 
 const panelPadding =
   "pl-[max(var(--details-padding),env(safe-area-inset-left,0px))] pr-[max(var(--details-padding),env(safe-area-inset-right,0px))] md:px-5";
-const sectionTitle = "text-sm font-medium";
 
 function ageText(timestamp: string, now: string) {
   return formatCompactElapsedTime(timestamp, now, { includeMinutes: true })?.replace(
@@ -55,10 +61,36 @@ function ageText(timestamp: string, now: string) {
   );
 }
 
-async function fetchHistory(path: string, signal: AbortSignal): Promise<StationHistory> {
-  const response = await fetch(path, { signal });
-  if (!response.ok) throw new Error(`Station history request failed: ${response.status}`);
-  return response.json();
+const TITLE_SIZE = 22;
+const MIN_TITLE_SIZE = 14;
+
+/** A first guess for the server; the browser then measures the real width. */
+function titleSize(name: string) {
+  return Math.max(16, Math.min(TITLE_SIZE, TITLE_SIZE - (name.length - 16) * 0.7));
+}
+
+/** Long names shrink to stay on one line beside the header buttons. */
+function useFittedTitle(name: string) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const heading = ref.current;
+    const container = heading?.parentElement;
+    if (!heading || !container) return;
+    const fit = () => {
+      heading.style.fontSize = `${TITLE_SIZE}px`;
+      const available = container.clientWidth;
+      const needed = heading.scrollWidth;
+      if (available > 0 && needed > available) {
+        const size = Math.max(MIN_TITLE_SIZE, Math.floor((TITLE_SIZE * available) / needed));
+        heading.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [name]);
+  return ref;
 }
 
 export function StationDetails({
@@ -70,9 +102,17 @@ export function StationDetails({
   detailsRef,
   dismissRef,
   animateEntrance = true,
+  favourite,
+  onToggleFavourite,
+  view = "chart",
+  onViewChange,
+  pastDate,
+  until,
+  centerTime,
+  timeZone,
 }: StationDetailsProps) {
   const titleId = useId();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const headingRef = useFittedTitle(station.name);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<SheetPosition>("half");
   const changePosition = useCallback(
@@ -90,27 +130,31 @@ export function StationDetails({
   );
   useImperativeHandle(dismissRef, () => () => snapTo("closed"), [snapTo]);
   const expanded = position === "full";
-  const [loadedHistory, setLoadedHistory] = useState<LoadedHistory | null>();
-  const history = loadedHistory?.data;
-  const [request, setRequest] = useState(0);
-  const [olderPages, setOlderPages] = useState<StationHistory[]>([]);
-  const [olderLoading, setOlderLoading] = useState(false);
-  const [failedRanges, setFailedRanges] = useState<HistoryRange[]>([]);
-  const olderRequests = useRef(new Map<string, AbortController>());
-  const requestedRanges = useRef(new Set<string>());
-  const historyPath = `/map/stations/${encodeURIComponent(station.source)}/${encodeURIComponent(station.stationId)}`;
   const bookmarkKey = `surf-pulse:bookmark:${station.id}`;
-  const [saved, setSaved] = useState(() => {
+  // Used only when the page does not manage favourites itself.
+  const [bookmarked, setBookmarked] = useState(() => {
     try {
       return localStorage.getItem(bookmarkKey) === "1";
     } catch {
       return false;
     }
   });
+  const saved = favourite ?? bookmarked;
+  const toggleSaved =
+    onToggleFavourite ??
+    (() => {
+      setBookmarked(!bookmarked);
+      try {
+        if (bookmarked) localStorage.removeItem(bookmarkKey);
+        else localStorage.setItem(bookmarkKey, "1");
+      } catch {
+        // The control still works for this visit when storage is disabled.
+      }
+    });
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-  }, []);
+  }, [headingRef]);
 
   useEffect(() => {
     if (position !== "closed") return;
@@ -125,84 +169,17 @@ export function StationDetails({
     };
   }, [detailsRef, onClose, position]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const requests = olderRequests.current;
-    const requested = requestedRanges.current;
-    async function load() {
-      try {
-        const [data, { default: Charts }] = await Promise.all([
-          fetchHistory(historyPath, controller.signal),
-          loadStationHistoryCharts(),
-        ]);
-        if (!controller.signal.aborted) {
-          setOlderPages([]);
-          setOlderLoading(false);
-          setFailedRanges([]);
-          setLoadedHistory({ data, Charts });
-        }
-      } catch {
-        if (!controller.signal.aborted) setLoadedHistory(null);
-      }
-    }
-    void load();
-    return () => {
-      controller.abort();
-      for (const request of requests.values()) request.abort();
-      requests.clear();
-      requested.clear();
-    };
-  }, [historyPath, request]);
-
-  const loadOlderHistory = useCallback(
-    async (range: HistoryRange) => {
-      const { start, end } = range;
-      if (requestedRanges.current.has(start)) return;
-      const controller = new AbortController();
-      requestedRanges.current.add(start);
-      olderRequests.current.set(start, controller);
-      setOlderLoading(true);
-      const started = performance.now();
-      traceHistory("page.fetchStart", { station: station.id, start, end });
-      try {
-        const page = await fetchHistory(
-          `${historyPath}?${new URLSearchParams(range)}`,
-          controller.signal
-        );
-        if (controller.signal.aborted) return;
-        traceHistory("page.fetchDone", {
-          station: station.id,
-          start,
-          end,
-          count: page.readings.length,
-          elapsed: performance.now() - started,
-        });
-        setOlderPages((pages) => [...pages, page]);
-      } catch {
-        if (controller.signal.aborted) return;
-        traceHistory("page.fetchError", {
-          station: station.id,
-          start,
-          end,
-          elapsed: performance.now() - started,
-        });
-        setFailedRanges((ranges) => [...ranges, range]);
-      } finally {
-        if (!controller.signal.aborted) {
-          olderRequests.current.delete(start);
-          setOlderLoading(olderRequests.current.size > 0);
-        }
-      }
-    },
-    [historyPath, station.id]
-  );
-
-  const now = history?.end ?? currentTime;
-  const updated = station.timestamp && ageText(station.timestamp, now);
+  const updated = station.timestamp && ageText(station.timestamp, currentTime);
   const allStale =
-    station.timestamp != null && Date.parse(now) - Date.parse(station.timestamp) > 90 * 60_000;
-  const windHeading = station.waveOnly ? null : <h3 className={sectionTitle}>Wind</h3>;
-  const waveHeading = station.kind === "buoy" ? <h3 className={sectionTitle}>Waves</h3> : null;
+    station.timestamp != null &&
+    Date.parse(currentTime) - Date.parse(station.timestamp) > 90 * 60_000;
+  const description = pastDate
+    ? station.timestamp
+      ? `${formatDay(pastDate)} at ${formatTime(station.timestamp, timeZone)}`
+      : `No readings around noon on ${formatDay(pastDate)}`
+    : updated
+      ? `Updated ${updated} ago${allStale ? " · stale" : ""}`
+      : "No observations yet";
 
   return (
     <div
@@ -237,33 +214,35 @@ export function StationDetails({
                 id={titleId}
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-[1.375rem] leading-7 font-medium wrap-break-word outline-none"
+                className="overflow-hidden leading-7 font-medium text-ellipsis whitespace-nowrap outline-none"
+                style={{ fontSize: titleSize(station.name) }}
               >
                 {station.name}
               </h2>
-              <CardDescription className="text-xs leading-4">
-                {updated
-                  ? `Updated ${updated} ago${allStale ? " · stale" : ""}`
-                  : "No observations yet"}
-              </CardDescription>
+              <CardDescription className="text-xs leading-4">{description}</CardDescription>
             </div>
             <CardAction className="flex gap-2">
+              {onViewChange && (
+                <Button
+                  type="button"
+                  className="h-9 px-3.5 text-[0.8125rem] font-semibold"
+                  aria-label={view === "table" ? "Show charts" : "Show table"}
+                  onClick={() => onViewChange(view === "table" ? "chart" : "table")}
+                >
+                  {view === "table" ? "Chart" : "Table"}
+                </Button>
+              )}
               <Button
                 type="button"
                 size="icon"
-                aria-label="Bookmark station"
+                aria-label={saved ? "Remove from my stations" : "Add to my stations"}
                 aria-pressed={saved}
-                onClick={() => {
-                  setSaved(!saved);
-                  try {
-                    if (saved) localStorage.removeItem(bookmarkKey);
-                    else localStorage.setItem(bookmarkKey, "1");
-                  } catch {
-                    // The control still works for this visit when storage is disabled.
-                  }
-                }}
+                className={cn(
+                  saved && "[--control-fill:var(--color-cyan-100)] border-cyan-200! text-cyan-800!"
+                )}
+                onClick={toggleSaved}
               >
-                <Bookmark className={cn("size-4", saved && "fill-current")} />
+                <Star className={cn("size-4", saved && "fill-current")} />
               </Button>
               <Button
                 type="button"
@@ -281,85 +260,19 @@ export function StationDetails({
           ref={scrollRef}
           data-sheet-drag
           className={cn(
-            "station-details-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+var(--map-content-bottom-inset))] md:pb-5",
-            panelPadding
+            // The charts and table run to the card's edges; only their titles and notes are inset.
+            "station-details-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-[calc(0.5rem+var(--map-content-bottom-inset))] [--history-gutter:var(--details-padding)] md:pb-5 md:[--history-gutter:1.25rem]"
           )}
         >
-          <div className="station-history" aria-busy={loadedHistory === undefined}>
-            {!loadedHistory && (
-              <div className="space-y-1.5">
-                {waveHeading}
-                {windHeading}
-              </div>
-            )}
-            {loadedHistory === null ? (
-              <Alert variant="destructive" className="mt-2 py-1">
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0">
-                  <p>Couldn’t load station history.</p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setLoadedHistory(undefined);
-                      setRequest((value) => value + 1);
-                    }}
-                  >
-                    Try again
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : loadedHistory ? (
-              <loadedHistory.Charts
-                history={loadedHistory.data}
-                olderPages={olderPages}
-                windHeading={windHeading}
-                waveHeading={waveHeading}
-                units={units}
-                onLoadOlder={loadOlderHistory}
-              />
-            ) : null}
-            {olderLoading && (
-              <p role="status" className="sr-only">
-                Loading older readings…
-              </p>
-            )}
-            {failedRanges.length > 0 && (
-              <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                <p role="alert">Couldn’t load older readings.</p>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setFailedRanges([]);
-                    for (const range of failedRanges) {
-                      requestedRanges.current.delete(range.start);
-                      void loadOlderHistory(range);
-                    }
-                  }}
-                >
-                  Try again
-                </Button>
-              </div>
-            )}
-            {loadedHistory !== undefined && (
-              <CardDescription className="mt-5 text-xs leading-4 wrap-break-word">
-                Source: {formatSource(station.source)} ·{" "}
-                {station.webUrl ? (
-                  <a
-                    href={station.webUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Open station page"
-                    className="underline decoration-border underline-offset-2 hover:decoration-current"
-                  >
-                    {station.stationId}
-                  </a>
-                ) : (
-                  station.stationId
-                )}
-              </CardDescription>
-            )}
-          </div>
+          <StationHistoryView
+            key={until ?? "now"}
+            station={station}
+            units={units}
+            view={view}
+            until={until}
+            centerTime={centerTime}
+            gutter={panelPadding}
+          />
           <div className="station-sheet-spacer" aria-hidden="true" />
         </CardContent>
       </Card>

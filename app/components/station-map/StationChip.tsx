@@ -11,6 +11,7 @@
  * cannot fit. Selecting a station lifts and enlarges its reading beneath a
  * name tag.
  */
+import { Star } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
@@ -49,6 +50,8 @@ export interface StationChipProps {
   labelVisible?: boolean;
   /** Current map bearing (`map.getBearing()`), so arrows stay true when rotated. */
   mapBearing?: number;
+  /** Mark a favourite station with a star on the pill's corner. */
+  favourite?: boolean;
   /** Natural reading dimensions, reported only when they change. */
   onMeasure?: (size: StationChipMeasurements) => void;
 }
@@ -153,9 +156,11 @@ function ChipFrame({
   windStyle,
   waveStyle,
   splitReadings,
+  favourite,
   onMeasure,
 }: {
   children: ReactNode;
+  favourite?: boolean;
   station: StationChipData;
   labelVisible: boolean;
   selected?: boolean;
@@ -178,6 +183,9 @@ function ChipFrame({
     const measure = () => {
       const width = body.offsetWidth;
       const height = body.offsetHeight;
+      // A hidden map measures as zero. Keep the last real size, so the pill and
+      // its star are already in place when the map is shown again.
+      if (width === 0 && height === 0) return;
       const windWidth = wind?.offsetWidth ?? 0;
       const sizeChanged = previous?.width !== width || previous.height !== height;
       if (!sizeChanged && previous?.windWidth === windWidth) return;
@@ -278,6 +286,20 @@ function ChipFrame({
         </div>
       </div>
       <StationPosition station={station} visible={!labelVisible} color={dotStyle.ink} />
+      {favourite && (
+        // Sit on the top-right corner of the pill or dot, clear of the readings.
+        <span
+          data-station-favourite
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-1/2 flex size-4 items-center justify-center rounded-full bg-cyan-100 text-cyan-800 shadow-[0_0_0_1px_var(--color-cyan-200),0_1px_2px_rgb(15_23_42/0.25)] transition-[translate] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{
+            translate: `${surfaceWidth / 2 - 11}px ${-surfaceHeight / 2 - 5}px`,
+            transitionDuration: `${duration}ms`,
+          }}
+        >
+          <Star className="size-2.5 fill-current" strokeWidth={0} />
+        </span>
+      )}
     </div>
   );
 }
@@ -324,7 +346,13 @@ function StationPosition({
 /* ------------------------------------------------------------------ */
 
 export const StationChip = memo(function StationChip(props: StationChipProps) {
-  const { station, selected, labelVisible: normalLabelVisible = true, onMeasure } = props;
+  const {
+    station,
+    selected,
+    favourite,
+    labelVisible: normalLabelVisible = true,
+    onMeasure,
+  } = props;
   const labelVisible = selected || normalLabelVisible;
   const showSwell = station.swell !== null || (station.kind === "buoy" && station.wind === null);
   const showWind = station.wind !== null || !showSwell;
@@ -369,6 +397,7 @@ export const StationChip = memo(function StationChip(props: StationChipProps) {
             windStyle={windStyle}
             waveStyle={waveStyle}
             splitReadings={splitReadings}
+            favourite={favourite}
             onMeasure={onMeasure}
           >
             {showWind && <WindPart {...props} divider={showSwell} appearance={windStyle} />}

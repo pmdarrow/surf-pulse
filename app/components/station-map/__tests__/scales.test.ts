@@ -37,18 +37,18 @@ describe("periodColor", () => {
   });
 });
 
-describe("waveAppearance", () => {
+describe("pill appearance", () => {
   const appearance = (heightM: number | null, periodS: number | null) =>
     waveAppearance({ heightM, periodS, dirDeg: null });
 
-  it("moves longer waves of the same height into higher power bands", () => {
-    expect(appearance(2, 6).tint).toBe("#a8e0ff");
-    expect(appearance(2, 12).tint).toBe("#ffee8f");
+  it("colours waves blue whatever their size or period", () => {
+    expect(appearance(0.5, 6).tint).toBe("#a8e0ff");
+    expect(appearance(4, 14)).toEqual(appearance(0.5, null));
   });
 
-  it("preserves the height bands at 8 seconds and when the period is missing", () => {
-    expect(appearance(0.9144, 8).tint).toBe("#a8e0ff");
-    expect(appearance(0.9144, null)).toEqual(appearance(0.9144, 8));
+  it("colours wind lavender whatever its speed", () => {
+    expect(windAppearance(5).tint).toBe("#e7e5fa");
+    expect(windAppearance(80)).toEqual(windAppearance(5));
   });
 });
 

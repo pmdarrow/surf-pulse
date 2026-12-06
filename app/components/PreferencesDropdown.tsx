@@ -22,9 +22,11 @@ import {
 type Props = {
   preferences: UserPreferences;
   onChange: (preferences: UserPreferences) => void;
+  /** Show only the cog, for headers that have no room for the unit summary. */
+  compact?: boolean;
 };
 
-export function PreferencesDropdown({ preferences, onChange }: Props) {
+export function PreferencesDropdown({ preferences, onChange, compact }: Props) {
   const handleWindSpeedChange = (value: string) => {
     onChange({ ...preferences, windSpeed: value as WindSpeedUnit });
   };
@@ -46,10 +48,16 @@ export function PreferencesDropdown({ preferences, onChange }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" className="text-xs">
-          <Settings className="size-4" />
-          {unitSummary}
-        </Button>
+        {compact ? (
+          <Button size="icon-sm" aria-label={`Units: ${unitSummary}`}>
+            <Settings className="size-4" />
+          </Button>
+        ) : (
+          <Button size="sm" className="text-xs">
+            <Settings className="size-4" />
+            {unitSummary}
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
