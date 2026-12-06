@@ -300,9 +300,7 @@ function HistoryLegend({ lines, unit }: { lines: HistorySeries; unit: string }) 
 }
 
 const emptyChart = (
-  <p className="rounded-xl bg-secondary px-3 py-4 text-sm text-muted-foreground">
-    No recent readings.
-  </p>
+  <p className="rounded-xl bg-secondary px-3 py-4 text-sm text-muted-foreground">No readings.</p>
 );
 
 function historyMaximum(lines: HistorySeries, start: number, downloaded: Window[]) {

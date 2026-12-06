@@ -82,7 +82,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
   const status = date
     ? station.timestamp
       ? `${formatLongDay(date)} at ${formatTime(station.timestamp, timeZone)}`
-      : `No readings around noon on ${formatDay(date)}`
+      : `No readings on ${formatDay(date)}`
     : age
       ? `Updated ${age} ago${station.stale ? " · stale" : ""}`
       : "No observations yet";
@@ -159,7 +159,8 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
             ))}
           </div>
         </div>
-        <ReadingsStrip station={station} units={preferences} />
+        {/* With no reading, the line under the name already says so. */}
+        {station.timestamp && <ReadingsStrip station={station} units={preferences} />}
       </div>
 
       {/* On a phone the history runs edge to edge. With more room it becomes a card in

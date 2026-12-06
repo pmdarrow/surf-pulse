@@ -105,7 +105,7 @@ const weekdayFormat = (timeZone: string) =>
 
 /** "5:05 PM", with the weekday when the reading is from another day than the one shown. */
 function readingTime(station: MapStation, { date, today, timeZone }: ViewDate) {
-  if (!station.timestamp) return date ? "No reading around noon" : "No readings yet";
+  if (!station.timestamp) return date ? "No readings" : "No readings yet";
   const time = formatTime(station.timestamp, timeZone);
   if (date) return `${weekdayFormat(timeZone).format(new Date(station.timestamp))} ${time}`;
   const sameDay = localDate(new Date(station.timestamp), timeZone) === today;

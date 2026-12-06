@@ -330,8 +330,14 @@ export default function StationHistoryTable({
 
   if (rows.length === 0) {
     return (
-      <p className="mx-4 rounded-xl bg-secondary px-3 py-4 text-sm text-muted-foreground">
-        No recent readings.
+      <p
+        className={cn(
+          "rounded-xl bg-secondary px-3 py-4 text-sm text-muted-foreground",
+          // On a page the note sits in the card the way a chart's does.
+          fill ? "mx-[var(--history-gutter,1rem)] my-3" : "mx-4"
+        )}
+      >
+        No readings.
       </p>
     );
   }

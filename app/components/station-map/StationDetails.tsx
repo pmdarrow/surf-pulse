@@ -176,7 +176,7 @@ export function StationDetails({
   const description = pastDate
     ? station.timestamp
       ? `${formatDay(pastDate)} at ${formatTime(station.timestamp, timeZone)}`
-      : `No readings around noon on ${formatDay(pastDate)}`
+      : `No readings on ${formatDay(pastDate)}`
     : updated
       ? `Updated ${updated} ago${allStale ? " · stale" : ""}`
       : "No observations yet";
