@@ -291,7 +291,7 @@ function ChipFrame({
         <span
           data-station-favourite
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-1/2 flex size-4 items-center justify-center rounded-full bg-cyan-100 text-cyan-800 shadow-[0_0_0_1px_var(--color-cyan-200),0_1px_2px_rgb(15_23_42/0.25)] transition-[translate] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          className="pointer-events-none absolute top-1/2 left-1/2 flex size-4 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-sm ring-1 ring-cyan-200 transition-[translate] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           style={{
             translate: `${surfaceWidth / 2 - 11}px ${-surfaceHeight / 2 - 5}px`,
             transitionDuration: `${duration}ms`,

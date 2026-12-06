@@ -629,7 +629,7 @@ export function StationMap({
       {error && (
         <p
           role="status"
-          className="control-surface absolute right-14 bottom-[calc(0.75rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.75rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] z-10 w-fit rounded-[1.125rem] px-3.5 py-2 text-xs leading-4 font-semibold max-md:bottom-[calc(4.125rem+var(--map-content-bottom-inset))]"
+          className="control-surface absolute right-14 bottom-[calc(0.75rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.75rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] z-10 w-fit rounded-2xl px-3.5 py-2 text-xs leading-4 font-semibold max-md:bottom-[calc(4.125rem+var(--map-content-bottom-inset))]"
         >
           {error}
         </p>

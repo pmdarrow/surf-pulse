@@ -15,10 +15,10 @@ import {
 } from "@/components/station-map/scales";
 import { SwellChevrons } from "@/components/station-map/SwellChevrons";
 
-const label = "text-[0.6875rem] leading-4 font-medium whitespace-nowrap text-slate-600";
+const label = "text-2xs leading-4 font-medium whitespace-nowrap text-slate-600";
 const figure = "text-lg leading-6 font-bold tracking-[-0.01em] whitespace-nowrap";
-const unit = "ml-0.5 text-[0.6875rem] font-semibold";
-const tile = "flex shrink-0 overflow-hidden rounded-[0.625rem] border border-[#5e7384]";
+const unit = "ml-0.5 text-2xs font-semibold";
+const tile = "flex shrink-0 overflow-hidden rounded-lg border border-[#5e7384]";
 const cell = "flex flex-col justify-center px-2 py-1.5";
 
 function Reading({ children, suffix }: { children: ReactNode; suffix?: string }) {

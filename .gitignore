@@ -20,5 +20,3 @@ worker-configuration.d.ts
 # Claude desktop auto-saved previews
 Claude outputs/
 
-# Local-only prototypes (marker lab etc.)
-/app/lab/

@@ -193,7 +193,7 @@ export function StationDetails({
         if (event.key === "Escape") snapTo("closed");
       }}
     >
-      <Card className="station-details-card h-full gap-0 overflow-hidden rounded-t-[1.25rem] rounded-b-none border-0 py-0 shadow-[0_-8px_30px_rgb(15_23_42/0.18)] select-text [--details-padding:clamp(0.875rem,5vw,1.25rem)] md:rounded-2xl md:border md:shadow-lg">
+      <Card className="station-details-card h-full gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-0 py-0 shadow-sheet select-text [--details-padding:clamp(0.875rem,5vw,1.25rem)] md:rounded-2xl md:border md:shadow-lg">
         <div data-sheet-drag className="shrink-0 pb-3 md:pt-5">
           <button
             type="button"
@@ -222,7 +222,7 @@ export function StationDetails({
               {onViewChange && (
                 <Button
                   type="button"
-                  className="h-9 px-3.5 text-[0.8125rem] font-semibold"
+                  className="h-9 px-3.5 text-compact font-semibold"
                   aria-label={view === "table" ? "Show charts" : "Show table"}
                   onClick={() => onViewChange(view === "table" ? "chart" : "table")}
                 >
@@ -235,7 +235,7 @@ export function StationDetails({
                 aria-label={saved ? "Remove from my stations" : "Add to my stations"}
                 aria-pressed={saved}
                 className={cn(
-                  saved && "[--control-fill:var(--color-cyan-100)] border-cyan-200! text-cyan-800!"
+                  saved && "border-cyan-200! text-accent-foreground! [--control-fill:var(--accent)]"
                 )}
                 onClick={toggleSaved}
               >

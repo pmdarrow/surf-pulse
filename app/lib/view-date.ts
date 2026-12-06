@@ -128,12 +128,6 @@ const longDayLabelFormat = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   timeZone: "UTC",
 });
-const monthLabelFormat = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 function calendarDay(date: string) {
   const [year, month, day] = splitDate(date);
   return Date.UTC(year, month - 1, day, 12);
@@ -143,24 +137,3 @@ function calendarDay(date: string) {
 export const formatDay = (date: string) => dayLabelFormat.format(calendarDay(date));
 /** "Friday, December 4". */
 export const formatLongDay = (date: string) => longDayLabelFormat.format(calendarDay(date));
-/** "December 2026" for the month containing the date. */
-export const formatMonth = (date: string) => monthLabelFormat.format(calendarDay(date));
-
-/** Weeks of a month for a calendar grid; null pads the days outside the month. */
-export function monthGrid(month: string): (string | null)[][] {
-  const [year, monthNumber] = splitDate(`${month.slice(0, 7)}-01`);
-  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
-  const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const cells: (string | null)[] = Array.from({ length: first.getUTCDay() }, () => null);
-  for (let day = 1; day <= days; day++)
-    cells.push(`${pad(year, 4)}-${pad(monthNumber)}-${pad(day)}`);
-  while (cells.length % 7) cells.push(null);
-  const weeks = [];
-  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
-  return weeks;
-}
-
-export function shiftMonth(month: string, months: number): string {
-  const [year, monthNumber] = splitDate(`${month.slice(0, 7)}-01`);
-  return new Date(Date.UTC(year, monthNumber - 1 + months, 1)).toISOString().slice(0, 10);
-}

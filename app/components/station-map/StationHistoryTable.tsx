@@ -72,8 +72,8 @@ function Direction({ degrees, wave }: { degrees: number | null; wave?: boolean }
         </svg>
       )}
       <span className="flex flex-col items-start leading-[1.15]">
-        <span className="text-[0.8125rem] font-medium">{formatDir(degrees)}</span>
-        <span className="text-[0.6875rem] text-muted-foreground">{formatDegrees(degrees)}</span>
+        <span className="text-compact font-medium">{formatDir(degrees)}</span>
+        <span className="text-2xs text-muted-foreground">{formatDegrees(degrees)}</span>
       </span>
     </span>
   );
@@ -191,7 +191,7 @@ function tableGroups(units: UserPreferences): Group[] {
 }
 
 const headCell =
-  "border-b border-b-border bg-card px-2.5 text-left text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground";
+  "border-b border-b-border bg-card px-2.5 text-left text-compact font-medium whitespace-nowrap text-muted-foreground";
 // Colour each side on its own: a shared border colour would also tint the line under the cell.
 const groupEdge = "border-l border-l-border/70";
 // The time column carries its own right edge, so the first group needs no left edge.
@@ -400,9 +400,7 @@ export default function StationHistoryTable({
                     style={{ background: group.tint }}
                   >
                     {group.label}
-                    <span className="text-[0.6875rem] font-medium text-muted-foreground">
-                      {group.unit}
-                    </span>
+                    <span className="text-2xs font-medium text-muted-foreground">{group.unit}</span>
                   </span>
                 </th>
               ))}

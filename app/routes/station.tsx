@@ -106,7 +106,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
           start={
             <Link
               to={favouritesPath({ date })}
-              className="control-surface control-interaction control-focus flex h-8 shrink-0 items-center gap-0.5 pr-3 pl-1.5 text-[0.8125rem] leading-none font-semibold"
+              className="control-surface control-interaction control-focus flex h-8 shrink-0 items-center gap-0.5 pr-3 pl-1.5 text-compact leading-none font-semibold"
             >
               <ChevronLeft className="size-4" aria-hidden />
               My stations
@@ -150,7 +150,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
                 onClick={() => setStationView(option)}
                 aria-current={option === view ? "true" : undefined}
                 className={cn(
-                  "control-focus flex h-8 items-center rounded-full px-3.5 text-[0.8125rem] leading-none font-semibold",
+                  "control-focus flex h-8 items-center rounded-full px-3.5 text-compact leading-none font-semibold",
                   option === view
                     ? "bg-slate-900 text-white"
                     : "text-slate-600 hover:text-foreground"

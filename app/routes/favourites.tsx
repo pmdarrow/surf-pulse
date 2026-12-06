@@ -253,7 +253,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
 
         {list.length === 0 && !edit ? (
           <div className="mt-16 flex flex-col items-center px-4 text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-cyan-100 text-cyan-800 shadow-[inset_0_0_0_1px_var(--color-cyan-200)]">
+            <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground ring-1 ring-cyan-200 ring-inset">
               <Star className="size-6" aria-hidden />
             </span>
             <h2 className="mt-4 text-lg font-semibold">No stations yet</h2>
@@ -295,11 +295,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                       <Minus className="size-4" strokeWidth={3} aria-hidden />
                     </button>
                     <div
-                      className={cn(
-                        card,
-                        "min-w-0 flex-1",
-                        drag?.id === station.id && "shadow-[0_10px_28px_rgb(15_23_42/0.22)]"
-                      )}
+                      className={cn(card, "min-w-0 flex-1", drag?.id === station.id && "shadow-xl")}
                     >
                       <div className="flex items-baseline gap-2">
                         <h2 className="min-w-0 truncate text-[1.0625rem] leading-6 font-semibold">

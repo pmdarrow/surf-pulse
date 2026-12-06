@@ -2,7 +2,6 @@ import {
   dayEnd,
   formatDay,
   localDate,
-  monthGrid,
   noonWindow,
   parseViewDate,
   resolveViewDate,
@@ -99,29 +98,5 @@ describe("past days", () => {
 
   it("labels days without depending on the server's zone", () => {
     expect(formatDay("2026-12-04")).toBe("Fri, Dec 4");
-  });
-});
-
-describe("monthGrid", () => {
-  it("pads the weeks around the days of the month", () => {
-    const weeks = monthGrid("2026-12-01");
-    // December 2026 starts on a Tuesday.
-    expect(weeks[0]).toEqual([
-      null,
-      null,
-      "2026-12-01",
-      "2026-12-02",
-      "2026-12-03",
-      "2026-12-04",
-      "2026-12-05",
-    ]);
-    expect(weeks.at(-1)?.filter(Boolean)).toEqual([
-      "2026-12-27",
-      "2026-12-28",
-      "2026-12-29",
-      "2026-12-30",
-      "2026-12-31",
-    ]);
-    expect(weeks.every((week) => week.length === 7)).toBe(true);
   });
 });

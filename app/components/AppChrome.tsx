@@ -3,21 +3,15 @@
  * and the Favourites / Map tabs.
  */
 import { useId, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router";
-import { CalendarDays, ChevronLeft, ChevronRight, Map as MapIcon, Star } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { CalendarDays, Map as MapIcon, Star } from "lucide-react";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAppState, useMapReturn } from "@/lib/app-state";
 import { favouritesPath, mapPath, pathForDate } from "@/lib/urls";
 import { cn } from "@/lib/utils";
-import {
-  formatDay,
-  formatLongDay,
-  formatMonth,
-  monthGrid,
-  shiftDate,
-  shiftMonth,
-  type ViewDate,
-} from "@/lib/view-date";
+import { formatDay, formatLongDay, shiftDate, type ViewDate } from "@/lib/view-date";
 
 export function Brand({ date }: { date: string | null }) {
   // Two pages can be mounted at once, one of them hidden. A gradient defined in a
@@ -51,7 +45,18 @@ export function Brand({ date }: { date: string | null }) {
   );
 }
 
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+/** A calendar day as the date the calendar component works with, and back. */
+function calendarDate(day: string) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(year, month - 1, date);
+}
+
+function dayOf(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+const narrowWeekday = new Intl.DateTimeFormat("en-CA", { weekday: "narrow" });
 
 function DatePicker({
   viewDate,
@@ -62,114 +67,52 @@ function DatePicker({
   hrefFor: (date: string) => string;
   onClose: () => void;
 }) {
+  const navigate = useNavigate();
   const { today } = viewDate;
   const selected = viewDate.date ?? today;
-  const [month, setMonth] = useState(`${selected.slice(0, 7)}-01`);
-  const atCurrentMonth = month.slice(0, 7) >= today.slice(0, 7);
   const quick: [string, string][] = [
     ["Today", today],
     ["Yesterday", shiftDate(today, -1)],
     ["Last week", shiftDate(today, -7)],
   ];
-  const monthButton =
-    "control-interaction control-focus flex size-8 items-center justify-center rounded-full border border-border";
 
   return (
     <>
-      <button
-        type="button"
-        aria-label="Close date picker"
-        className="fixed inset-0 z-40 cursor-default"
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-label="Go to a date"
-        className="absolute top-10 right-0 z-50 flex w-[min(18.75rem,calc(100vw-2rem))] flex-col gap-2.5 rounded-[0.875rem] border bg-popover p-3 text-popover-foreground shadow-[0_4px_6px_-1px_rgb(0_0_0/0.1),0_10px_24px_-4px_rgb(15_23_42/0.18)]"
-      >
-        <div className="flex gap-2">
-          {quick.map(([label, date]) => (
-            <Link
-              key={label}
-              to={hrefFor(date)}
-              onClick={onClose}
-              aria-current={date === selected ? "date" : undefined}
-              className={cn(
-                "control-focus flex h-8 items-center rounded-full border px-3 text-xs font-semibold whitespace-nowrap",
-                date === selected
-                  ? "border-cyan-200 bg-cyan-100 text-cyan-800"
-                  : "border-border bg-card hover:bg-muted"
-              )}
-            >
-              {label}
-            </Link>
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <h2 className="flex-1 pl-1 text-sm leading-5 font-semibold">{formatMonth(month)}</h2>
-          <button
-            type="button"
-            aria-label="Previous month"
-            className={monthButton}
-            onClick={() => setMonth(shiftMonth(month, -1))}
+      <div className="flex gap-2">
+        {quick.map(([label, date]) => (
+          <Link
+            key={label}
+            to={hrefFor(date)}
+            onClick={onClose}
+            aria-current={date === selected ? "date" : undefined}
+            className={cn(
+              "control-focus flex h-8 items-center rounded-full border px-3 text-xs font-semibold whitespace-nowrap",
+              date === selected
+                ? "border-cyan-200 bg-accent text-accent-foreground"
+                : "border-border bg-card hover:bg-muted"
+            )}
           >
-            <ChevronLeft className="size-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Next month"
-            disabled={atCurrentMonth}
-            className={monthButton}
-            onClick={() => setMonth(shiftMonth(month, 1))}
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        </div>
-        <div className="grid grid-cols-7 text-center text-[0.8125rem]">
-          {WEEKDAYS.map((day, index) => (
-            <span
-              key={index}
-              aria-hidden
-              className="flex h-7 items-center justify-center text-[0.6875rem] font-semibold text-muted-foreground"
-            >
-              {day}
-            </span>
-          ))}
-          {monthGrid(month)
-            .flat()
-            .map((date, index) => {
-              if (!date) return <span key={index} />;
-              const day = Number(date.slice(8));
-              const cell = "mx-auto flex size-9 items-center justify-center rounded-full";
-              if (date > today) {
-                return (
-                  <span key={date} className={cn(cell, "text-muted-foreground/50")}>
-                    {day}
-                  </span>
-                );
-              }
-              return (
-                <Link
-                  key={date}
-                  to={hrefFor(date)}
-                  onClick={onClose}
-                  aria-label={`${formatLongDay(date)}${date === today ? ", today" : ""}`}
-                  aria-current={date === selected ? "date" : undefined}
-                  className={cn(
-                    cell,
-                    "control-focus font-semibold",
-                    date === selected
-                      ? "bg-cyan-100 text-cyan-800 shadow-[inset_0_0_0_1px_var(--color-cyan-200)]"
-                      : "hover:bg-muted",
-                    date === today && date !== selected && "shadow-[inset_0_0_0_1px_var(--border)]"
-                  )}
-                >
-                  {day}
-                </Link>
-              );
-            })}
-        </div>
+            {label}
+          </Link>
+        ))}
       </div>
+      <Calendar
+        mode="single"
+        required
+        autoFocus
+        showOutsideDays={false}
+        selected={calendarDate(selected)}
+        defaultMonth={calendarDate(selected)}
+        today={calendarDate(today)}
+        endMonth={calendarDate(today)}
+        disabled={{ after: calendarDate(today) }}
+        formatters={{ formatWeekdayName: (date) => narrowWeekday.format(date) }}
+        onSelect={(date) => {
+          onClose();
+          const day = dayOf(date);
+          if (day !== selected) void navigate(hrefFor(day));
+        }}
+      />
     </>
   );
 }
@@ -187,41 +130,37 @@ export function DatePill({ viewDate }: { viewDate: ViewDate }) {
   const hrefFor = (day: string) => pathForDate(pathname, search, day >= today ? null : day);
 
   return (
-    <div
-      className="pointer-events-auto relative"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
-      }}
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       <div
         role="group"
         aria-label="Date"
         className={cn(
-          "control-surface flex h-8 items-center",
-          past && "border-cyan-200! text-cyan-800 [--control-fill:var(--color-cyan-100)]"
+          "control-surface pointer-events-auto flex h-8 items-center",
+          past && "border-cyan-200! text-accent-foreground [--control-fill:var(--accent)]"
         )}
       >
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={open}
+        <PopoverTrigger
           aria-label={`Showing ${past ? formatLongDay(current) : "today"}. Choose a date`}
           className="control-focus flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs leading-none font-semibold whitespace-nowrap"
-          onClick={() => setOpen(!open)}
         >
           <CalendarDays className="size-[0.9375rem]" aria-hidden />
           {past ? formatDay(current) : "Today"}
-        </button>
+        </PopoverTrigger>
       </div>
-      {open && (
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        aria-label="Go to a date"
+        className="flex w-[min(18.75rem,calc(100vw-2rem))] flex-col gap-2.5"
+      >
         <DatePicker
           key={current}
           viewDate={viewDate}
           hrefFor={hrefFor}
           onClose={() => setOpen(false)}
         />
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -274,9 +213,9 @@ export function TabBar({
           to={to}
           aria-current={key === active ? "page" : undefined}
           className={cn(
-            "control-focus flex h-9 items-center gap-1.5 rounded-full px-4 text-[0.8125rem] leading-none font-semibold whitespace-nowrap",
+            "control-focus flex h-9 items-center gap-1.5 rounded-full px-4 text-compact leading-none font-semibold whitespace-nowrap",
             key === active
-              ? "bg-cyan-100 text-cyan-800 shadow-[inset_0_0_0_1px_var(--color-cyan-200)]"
+              ? "bg-accent text-accent-foreground ring-1 ring-cyan-200 ring-inset"
               : "text-slate-600 hover:bg-foreground/5"
           )}
         >

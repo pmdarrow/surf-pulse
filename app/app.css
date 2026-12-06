@@ -5,7 +5,12 @@
   --font-sans:
     ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
     "Noto Color Emoji";
+  /* Two sizes between Tailwind's steps: small labels and axes, and controls and table text. */
+  --text-2xs: 0.6875rem;
+  --text-compact: 0.8125rem;
   --shadow-control: 0 0 0 1px rgb(15 23 42 / 0.06), 0 3px 8px rgb(15 23 42 / 0.13);
+  /* Cast upwards, for a sheet rising from the bottom of the screen. */
+  --shadow-sheet: 0 -8px 30px rgb(15 23 42 / 0.18);
   --drop-shadow-station-position: 0 1px 2px color-mix(in srgb, var(--foreground) 30%, transparent);
 }
 
@@ -99,11 +104,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-station-buoy: var(--station-buoy);
   --color-station-land: var(--station-land);
   --color-sidebar: var(--sidebar);
@@ -132,16 +132,11 @@
   --muted: #f1f5f9; /* slate-100 */
   --muted-foreground: #475569; /* slate-600 */
   --accent: #cffafe; /* cyan-100 */
-  --accent-foreground: #164e63; /* cyan-900 */
+  --accent-foreground: #155e75; /* cyan-800 */
   --destructive: #dc2626; /* red-600 */
   --border: #cbd5e1; /* slate-300 */
   --input: #cbd5e1; /* slate-300 */
   --ring: #22d3ee; /* cyan-400 */
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
   --station-buoy: #0284c7; /* sky-600 */
   --station-land: #ea580c; /* orange-600 */
   --sidebar: #f1f5f9; /* slate-100 */

@@ -276,7 +276,7 @@ type HistorySeries = ReturnType<typeof plotSeries>;
 function HistoryLegend({ lines, unit }: { lines: HistorySeries; unit: string }) {
   const dotted = dottedSeries;
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] leading-4 font-medium">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-2xs leading-4 font-medium">
       {lines.map(({ key }) => (
         <span
           key={key}
@@ -475,7 +475,7 @@ const HistoryDates = memo(function HistoryDates({
   return (
     <div
       data-slot="history-dates"
-      className="absolute inset-x-0 top-0 flex text-[0.6875rem] leading-4 font-semibold text-muted-foreground"
+      className="absolute inset-x-0 top-0 flex text-2xs leading-4 font-semibold text-muted-foreground"
       style={{ paddingLeft: visibleDays[0]?.left }}
     >
       {/* The next date pushes the sticky label off the left edge. */}
@@ -542,7 +542,7 @@ function HistoryAnnotations({
   const periodY = timeY - PERIOD_TO_TIME_SPACING;
 
   return (
-    <g data-history-axes className="text-[0.6875rem] text-foreground tabular-nums">
+    <g data-history-axes className="text-2xs text-foreground tabular-nums">
       {hours[0] === oldestTime && (
         <g fill="var(--muted-foreground)" textAnchor="end">
           {showPeriod && (
