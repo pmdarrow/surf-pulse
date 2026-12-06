@@ -10,6 +10,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { ChevronRight, GripVertical, Minus, Plus, Star } from "lucide-react";
 import { BottomTabBar, Brand, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
 import { ReadingsStrip } from "@/components/ReadingsStrip";
+import { Button } from "@/components/ui/button";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { parseFavourites } from "@/lib/favourites";
 import { formatTime } from "@/lib/formatting";
@@ -20,6 +21,7 @@ import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
 import { favouritesPath, mapPath, stationPath } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 import { localDate, noonWindow, resolveViewDate, type ViewDate } from "@/lib/view-date";
+import { toast } from "sonner";
 import type { Route } from "./+types/favourites";
 
 const DESCRIPTION = "Surf conditions tracker - aggregates wave and wind data for surf decisions";
@@ -116,8 +118,6 @@ function readingTime(station: MapStation, { date, today, timeZone }: ViewDate) {
 }
 
 const card = "block rounded-2xl border border-border/80 bg-card p-3 shadow-sm";
-const darkButton =
-  "control-focus inline-flex h-11 items-center justify-center gap-2 rounded-full bg-slate-900 px-5 text-sm font-semibold text-white hover:bg-slate-800";
 
 export default function Favourites({ loaderData }: Route.ComponentProps) {
   const { stations, viewDate } = loaderData;
@@ -125,8 +125,6 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
   const edit = searchParams.has("edit");
   const { date } = viewDate;
   const { preferences, favourites, stationView } = useAppState();
-  const [removed, setRemoved] = useState<{ station: MapStation; index: number } | null>(null);
-  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { revalidate, state } = useRevalidator();
 
   const byId = new Map(stations.map((station) => [station.id, station]));
@@ -141,8 +139,6 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
       void revalidate();
     }
   }, [missing, revalidate, state]);
-
-  useEffect(() => () => clearTimeout(undoTimer.current), []);
 
   // Keep the latest readings for the next visit, and refresh ones shown from memory.
   const { search } = useLocation();
@@ -213,16 +209,13 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
   };
 
   const remove = (station: MapStation) => {
-    setRemoved({ station, index: favourites.keys.indexOf(station.id) });
+    const index = favourites.keys.indexOf(station.id);
     favourites.remove(station.id);
-    clearTimeout(undoTimer.current);
-    undoTimer.current = setTimeout(() => setRemoved(null), UNDO_MS);
-  };
-  const undo = () => {
-    if (!removed) return;
-    favourites.insert(removed.station.id, removed.index);
-    clearTimeout(undoTimer.current);
-    setRemoved(null);
+    toast(`Removed ${station.name}`, {
+      id: station.id,
+      duration: UNDO_MS,
+      action: { label: "Undo", onClick: () => favourites.insert(station.id, index) },
+    });
   };
 
   return (
@@ -235,18 +228,18 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
         <div className="flex h-11 items-center justify-between gap-3 pt-1">
           <h1 className="text-2xl leading-8 font-medium">My stations</h1>
           {edit ? (
-            <Link to={favouritesPath({ date })} replace className={cn(darkButton, "h-9 px-4")}>
-              Done
-            </Link>
+            <Button asChild variant="dark">
+              <Link to={favouritesPath({ date })} replace>
+                Done
+              </Link>
+            </Button>
           ) : (
             list.length > 0 && (
-              <Link
-                to={favouritesPath({ date, edit: true })}
-                replace
-                className="control-focus inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold hover:bg-muted"
-              >
-                Edit
-              </Link>
+              <Button asChild variant="outline">
+                <Link to={favouritesPath({ date, edit: true })} replace>
+                  Edit
+                </Link>
+              </Button>
             )
           )}
         </div>
@@ -260,9 +253,9 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
             <p className="mt-1 max-w-xs text-sm text-muted-foreground">
               Open a station on the map and tap its star to keep its readings here.
             </p>
-            <Link to={mapPath(null, { date })} className={cn(darkButton, "mt-5")}>
-              Find stations on the map
-            </Link>
+            <Button asChild variant="dark" className="mt-5 h-11 px-5">
+              <Link to={mapPath(null, { date })}>Find stations on the map</Link>
+            </Button>
           </div>
         ) : (
           <ul className={cn("mt-3 space-y-3", drag && "select-none")}>
@@ -286,14 +279,15 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                   // The remove button has its own column on the left, centred against
                   // the card. The card keeps the height it has outside edit mode.
                   <div className="flex items-center gap-2.5">
-                    <button
+                    <Button
                       type="button"
+                      variant="destructive"
                       aria-label={`Remove ${station.name}`}
-                      className="control-focus flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-700"
+                      className="size-7"
                       onClick={() => remove(station)}
                     >
                       <Minus className="size-4" strokeWidth={3} aria-hidden />
-                    </button>
+                    </Button>
                     <div
                       className={cn(card, "min-w-0 flex-1", drag?.id === station.id && "shadow-xl")}
                     >
@@ -364,24 +358,6 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
           </Link>
         )}
       </div>
-
-      {removed && (
-        <div
-          role="status"
-          className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4 md:bottom-6"
-        >
-          <div className="flex items-center gap-3 rounded-full bg-slate-900 py-1.5 pr-1.5 pl-4 text-sm text-white shadow-lg">
-            <span className="truncate">Removed {removed.station.name}</span>
-            <button
-              type="button"
-              className="control-focus h-8 cursor-pointer rounded-full bg-white/15 px-3.5 font-semibold hover:bg-white/25"
-              onClick={undo}
-            >
-              Undo
-            </button>
-          </div>
-        </div>
-      )}
 
       <BottomTabBar active="favourites" date={date} />
     </main>

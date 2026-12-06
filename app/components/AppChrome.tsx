@@ -6,6 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { CalendarDays, Map as MapIcon, Star } from "lucide-react";
 import { PreferencesDropdown } from "@/components/PreferencesDropdown";
+import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAppState, useMapReturn } from "@/lib/app-state";
@@ -80,20 +81,25 @@ function DatePicker({
     <>
       <div className="flex gap-2">
         {quick.map(([label, date]) => (
-          <Link
+          <Button
             key={label}
-            to={hrefFor(date)}
-            onClick={onClose}
-            aria-current={date === selected ? "date" : undefined}
+            asChild
+            variant="outline"
+            size="sm"
             className={cn(
-              "control-focus flex h-8 items-center rounded-full border px-3 text-xs font-semibold whitespace-nowrap",
-              date === selected
-                ? "border-cyan-200 bg-accent text-accent-foreground"
-                : "border-border bg-card hover:bg-muted"
+              "text-xs",
+              date === selected &&
+                "border-cyan-200 bg-accent text-accent-foreground hover:bg-accent"
             )}
           >
-            {label}
-          </Link>
+            <Link
+              to={hrefFor(date)}
+              onClick={onClose}
+              aria-current={date === selected ? "date" : undefined}
+            >
+              {label}
+            </Link>
+          </Button>
         ))}
       </div>
       <Calendar

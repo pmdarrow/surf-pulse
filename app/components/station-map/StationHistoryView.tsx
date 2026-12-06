@@ -1,5 +1,6 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatSource } from "@/lib/formatting";
 import { DEFAULT_PREFERENCES, type UserPreferences } from "@/lib/preferences";
 import type { MapStation } from "@/lib/station-map";
@@ -54,14 +55,25 @@ export function StationHistoryView({
     >
       {!loaded && !table && (
         <div className={cn("space-y-1.5", gutter)}>
-          {waveHeading}
-          {windHeading}
+          {[waveHeading, windHeading].map(
+            (heading, index) =>
+              heading && (
+                <div key={index} className="space-y-1.5">
+                  {heading}
+                  {/* Holds the chart's place while its readings load. */}
+                  {loaded === undefined && <Skeleton className="h-56 min-[360px]:h-62" />}
+                </div>
+              )
+          )}
         </div>
       )}
       {loaded === undefined && table && (
-        <p role="status" className={cn("py-3 text-xs text-muted-foreground", gutter)}>
-          Loading readings…
-        </p>
+        <div role="status" className={cn("space-y-2 py-3", gutter)}>
+          <span className="sr-only">Loading readings…</span>
+          {Array.from({ length: 8 }, (_, row) => (
+            <Skeleton key={row} className="h-7" />
+          ))}
+        </div>
       )}
       {loaded === null ? (
         <div className={gutter}>

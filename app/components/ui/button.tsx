@@ -5,12 +5,16 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "control-interaction control-focus inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 text-sm font-medium whitespace-nowrap [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "control-focus inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "control-surface",
-        ghost: "rounded-full",
+        default: "control-interaction control-surface",
+        ghost: "control-interaction rounded-full",
+        // The main action on a page.
+        dark: "rounded-full bg-slate-900 font-semibold text-white hover:bg-slate-800",
+        outline: "rounded-full border border-border bg-card font-semibold hover:bg-muted",
+        destructive: "rounded-full bg-red-600 text-white hover:bg-red-700",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

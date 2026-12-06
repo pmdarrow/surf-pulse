@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Outlet, useLocation, useMatches, useNavigation, useRouteLoaderData } from "react-router";
 import { MapScreen } from "@/components/MapScreen";
+import { Toaster } from "@/components/ui/sonner";
 import { AppStateContext, type AppState } from "@/lib/app-state";
 import { parseFavourites, useFavourites } from "@/lib/favourites";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
@@ -124,6 +125,12 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
           selection={selection}
         />
       )}
+      {/* Messages sit above the tab bar that floats at the bottom of a phone screen. */}
+      <Toaster
+        position="bottom-center"
+        mobileOffset={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom, 0px))" }}
+        offset={{ bottom: "1.5rem" }}
+      />
     </AppStateContext>
   );
 }

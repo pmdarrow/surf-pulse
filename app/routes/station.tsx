@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { ChevronLeft } from "lucide-react";
 import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
 import { ReadingsStrip } from "@/components/ReadingsStrip";
+import { Button } from "@/components/ui/button";
 import { StationHistoryView } from "@/components/station-map/StationHistoryView";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { formatCompactElapsedTime } from "@/lib/formatting";
@@ -104,13 +105,16 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
       <div className={cn(table && "sticky left-0 z-30 w-screen md:static md:w-auto")}>
         <PageHeader
           start={
-            <Link
-              to={favouritesPath({ date })}
-              className="control-surface control-interaction control-focus flex h-8 shrink-0 items-center gap-0.5 pr-3 pl-1.5 text-compact leading-none font-semibold"
+            <Button
+              asChild
+              size="sm"
+              className="gap-0.5 text-compact leading-none font-semibold has-[>svg]:pr-3 has-[>svg]:pl-1.5"
             >
-              <ChevronLeft className="size-4" aria-hidden />
-              My stations
-            </Link>
+              <Link to={favouritesPath({ date })}>
+                <ChevronLeft className="size-4" aria-hidden />
+                My stations
+              </Link>
+            </Button>
           }
           tabs={<TabBar active="favourites" date={date} />}
         >

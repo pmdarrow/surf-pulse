@@ -11,6 +11,7 @@ import {
   type UIEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import type { StationHistory } from "@/routes/station-history";
 import { convertWaveHeight, convertWindSpeed, formatDir } from "@/lib/formatting";
 import { TEMPERATURE_LABELS, type TemperatureUnit } from "@/lib/preferences";
@@ -807,7 +808,10 @@ const HistoryChart = memo(function HistoryChart({
             className="absolute inset-y-0 pt-16 text-xs text-muted-foreground"
             style={{ right: rightOffset, width }}
           >
-            <p className="sticky left-2 w-max max-w-full">Loading older readings…</p>
+            <p className="sticky left-2 flex w-max max-w-full items-center gap-1.5">
+              <Spinner aria-hidden role={undefined} aria-label={undefined} className="size-3.5" />
+              Loading older readings…
+            </p>
           </div>
         );
       })}
