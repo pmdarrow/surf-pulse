@@ -3,7 +3,7 @@
   "short_name": "Surf Pulse",
   "description": "Surf conditions tracker - aggregates wave and wind data for surf decisions",
   "id": "/",
-  "start_url": "/map",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0891b2",
