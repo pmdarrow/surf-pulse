@@ -235,7 +235,8 @@ export function StationDetails({
                 aria-label={saved ? "Remove from my stations" : "Add to my stations"}
                 aria-pressed={saved}
                 className={cn(
-                  saved && "border-cyan-200! text-accent-foreground! [--control-fill:var(--accent)]"
+                  saved &&
+                    "border-star-edge! text-star! [--control-fill:var(--color-star-tint)] [--control-press:var(--color-star-edge)]"
                 )}
                 onClick={toggleSaved}
               >

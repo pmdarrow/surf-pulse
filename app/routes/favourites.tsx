@@ -246,8 +246,8 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
 
         {list.length === 0 && !edit ? (
           <div className="mt-16 flex flex-col items-center px-4 text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground ring-1 ring-cyan-200 ring-inset">
-              <Star className="size-6" aria-hidden />
+            <span className="flex size-14 items-center justify-center rounded-full bg-star-tint text-star ring-1 ring-star-edge ring-inset">
+              <Star className="size-6 fill-current" strokeWidth={0} aria-hidden />
             </span>
             <h2 className="mt-4 text-lg font-semibold">No stations yet</h2>
             <p className="mt-1 max-w-xs text-sm text-muted-foreground">

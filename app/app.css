@@ -11,6 +11,10 @@
   --shadow-control: 0 0 0 1px rgb(15 23 42 / 0.06), 0 3px 8px rgb(15 23 42 / 0.13);
   /* Cast upwards, for a sheet rising from the bottom of the screen. */
   --shadow-sheet: 0 -8px 30px rgb(15 23 42 / 0.18);
+  /* The gold star that marks a saved station, and the pale gold badge it sits on. */
+  --color-star: #f0a500;
+  --color-star-tint: #fef3c7; /* amber-100 */
+  --color-star-edge: #fcd34d; /* amber-300 */
   --drop-shadow-station-position: 0 1px 2px color-mix(in srgb, var(--foreground) 30%, transparent);
 }
 
@@ -40,14 +44,19 @@
       &:hover {
         background-color: color-mix(
           in srgb,
-          var(--foreground) 6%,
+          var(--control-press, var(--foreground)) 6%,
           var(--control-fill, transparent)
         );
       }
     }
 
     &:is(:active, [aria-pressed="true"], [data-state="open"], details[open] > summary) {
-      background-color: color-mix(in srgb, var(--foreground) 12%, var(--control-fill, transparent));
+      /* A coloured control names its own darker shade, so pressing it does not turn it grey. */
+      background-color: color-mix(
+        in srgb,
+        var(--control-press, var(--foreground)) 12%,
+        var(--control-fill, transparent)
+      );
     }
   }
 
