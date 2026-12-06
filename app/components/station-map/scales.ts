@@ -69,10 +69,10 @@ export const STATION_PILL_INK = "#334155";
 export const HISTORY_COLORS = {
   speed: "#4836dc",
   gust: "#c91d62",
-  height: "#396ba2",
+  height: "#0070c4",
   period: PERIOD_PILL_COLOR,
-  air: "#ea580c",
-  sea: "#0f766e",
+  air: "#e11d48",
+  sea: "#0784a3",
 };
 
 function readingTint(color: string): string {

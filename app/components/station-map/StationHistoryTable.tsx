@@ -197,10 +197,11 @@ const groupEdge = "border-l border-l-border/70";
 // The time column carries its own right edge, so the first group needs no left edge.
 const timeEdge = "border-r border-r-border/70";
 // Header cells stick one by one, which Safari handles more reliably than a sticky <thead>.
-// The upward shadow covers the sliver above the header where rows could show through.
-// The downward one fills any hairline seam between the two header rows.
-const stickyTop = "sticky top-0 z-20 shadow-[0_-6px_0_0_var(--card),0_1px_0_0_var(--card)]";
-const stickySecond = "sticky top-8 z-20";
+// Safari can pin them a pixel low, letting rows show above them, so they pin a pixel
+// higher than the top. The shadow fills any hairline seam between the two header rows.
+const stickyFirst = "sticky -top-px z-20";
+const stickyTop = `${stickyFirst} shadow-[0_1px_0_0_var(--card)]`;
+const stickySecond = "sticky top-[calc(2.375rem-1px)] z-20";
 const filler = "hidden w-full p-0 md:table-cell";
 const dayCell =
   "border-b border-b-border bg-muted p-0 text-left text-xs font-semibold text-muted-foreground";
@@ -350,13 +351,6 @@ export default function StationHistoryTable({
         aria-label="Station readings table"
         tabIndex={0}
       >
-        {/* Safari can pin the header cells a pixel low, letting rows show above them.
-            This strip stays at the very top of the scroll area and covers that gap. */}
-        {fill && (
-          <div className="pointer-events-none sticky top-0 left-0 z-40 h-0" aria-hidden>
-            <div className="h-0.5 bg-card" />
-          </div>
-        )}
         {/* On a phone a narrow table's columns spread to fill the screen. On wider screens
             they keep their natural width and an empty last column takes up the slack, so
             the stripes and lines still run to the edge. */}
@@ -365,7 +359,10 @@ export default function StationHistoryTable({
           className="w-max min-w-full border-separate border-spacing-0 text-sm tabular-nums"
         >
           <thead>
-            <tr className="h-8">
+            {/* On a page the header starts as far below the card's top line as a chart's
+                heading does. The space sits inside the cells, so the column lines reach
+                that line. */}
+            <tr className={fill ? "h-[2.375rem]" : "h-8"}>
               <th
                 rowSpan={2}
                 scope="col"
@@ -373,7 +370,7 @@ export default function StationHistoryTable({
                   headCell,
                   timeEdge,
                   "pb-2 pl-[var(--history-gutter,1rem)] align-bottom",
-                  fill && "sticky top-0 z-20 shadow-[0_-6px_0_0_var(--card)]"
+                  fill && stickyFirst
                 )}
               >
                 Time
@@ -386,7 +383,8 @@ export default function StationHistoryTable({
                   className={cn(
                     headCell,
                     groupIndex > 0 && groupEdge,
-                    "h-8 border-b-0 pt-2 text-foreground",
+                    "border-b-0 text-foreground",
+                    fill ? "h-[2.375rem] pt-3.5" : "h-8 pt-2",
                     fill && stickyTop
                   )}
                 >
@@ -425,7 +423,10 @@ export default function StationHistoryTable({
             </tr>
             {fill && (
               <tr className="h-7 md:hidden">
-                <th colSpan={columnCount} className={cn(dayCell, "sticky top-[3.75rem] z-20")}>
+                <th
+                  colSpan={columnCount}
+                  className={cn(dayCell, "sticky top-[calc(4.125rem-1px)] z-20")}
+                >
                   <span className={cn(dayLabel, "sticky")}>
                     {dayFormat.format(topDay ?? rows[0].time)}
                   </span>
@@ -451,7 +452,7 @@ export default function StationHistoryTable({
                         dayCell,
                         // In its own scroll area the day stays pinned under the header
                         // until the next day reaches it.
-                        fill && "md:sticky md:top-[3.75rem] md:z-[15]"
+                        fill && "md:sticky md:top-[calc(4.125rem-1px)] md:z-[15]"
                       )}
                     >
                       <span className={flowLabel}>{dayFormat.format(time)}</span>

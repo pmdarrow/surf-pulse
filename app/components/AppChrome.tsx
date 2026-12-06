@@ -175,8 +175,8 @@ function DatePicker({
 }
 
 /**
- * The day being shown, with arrows to step a day at a time and a calendar for
- * anything further back. The day lives in the address, so every screen keeps it.
+ * The day being shown. Tapping it opens a calendar to go to another day. The day
+ * lives in the address, so every screen keeps it.
  */
 export function DatePill({ viewDate }: { viewDate: ViewDate }) {
   const { pathname, search } = useLocation();
@@ -185,7 +185,6 @@ export function DatePill({ viewDate }: { viewDate: ViewDate }) {
   const past = date !== null;
   const current = date ?? today;
   const hrefFor = (day: string) => pathForDate(pathname, search, day >= today ? null : day);
-  const arrow = "control-focus flex h-8 w-7 items-center justify-center rounded-full";
 
   return (
     <div
@@ -202,39 +201,17 @@ export function DatePill({ viewDate }: { viewDate: ViewDate }) {
           past && "border-cyan-200! text-cyan-800 [--control-fill:var(--color-cyan-100)]"
         )}
       >
-        <Link
-          to={hrefFor(shiftDate(current, -1))}
-          aria-label="Previous day"
-          className={arrow}
-          preventScrollReset
-        >
-          <ChevronLeft className="size-4" />
-        </Link>
         <button
           type="button"
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-label={`Showing ${past ? formatLongDay(current) : "today"}. Choose a date`}
-          className="control-focus flex h-8 cursor-pointer items-center gap-1.5 rounded-full text-xs leading-none font-semibold whitespace-nowrap"
+          className="control-focus flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs leading-none font-semibold whitespace-nowrap"
           onClick={() => setOpen(!open)}
         >
           <CalendarDays className="size-[0.9375rem]" aria-hidden />
           {past ? formatDay(current) : "Today"}
         </button>
-        {past ? (
-          <Link
-            to={hrefFor(shiftDate(current, 1))}
-            aria-label="Next day"
-            className={arrow}
-            preventScrollReset
-          >
-            <ChevronRight className="size-4" />
-          </Link>
-        ) : (
-          <span aria-hidden className={cn(arrow, "opacity-30")}>
-            <ChevronRight className="size-4" />
-          </span>
-        )}
       </div>
       {open && (
         <DatePicker

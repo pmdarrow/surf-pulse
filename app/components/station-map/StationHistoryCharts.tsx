@@ -173,6 +173,54 @@ function gapValueAt(gaps: HistoryGap[], time: number) {
   return from.value + ((time - from.time) / (to.time - from.time)) * (to.value - from.value);
 }
 
+type LabelledSeries = { values: Map<number, { value: number }>; gaps: HistoryGap[] };
+
+/** Lines closer than this, in pixels, count as touching when placing their labels. */
+const TOUCHING_LINES = 8;
+/** How many hours either side help decide which way two touching lines lean. */
+const LEAN_HOURS = 2;
+
+/**
+ * For each hour with both temperatures, whether air's label goes below its point (and
+ * sea's above). The lower line's label goes below. While the two lines touch, the side
+ * follows which line is lower over the hours around, so the labels do not swap back and
+ * forth each time the lines cross by a fraction of a degree.
+ */
+function temperatureLabelSides(
+  air: LabelledSeries | undefined,
+  sea: LabelledSeries | undefined,
+  valueScale: number
+) {
+  const sides = new Map<number, boolean>();
+  if (!air || !sea) return sides;
+  const valueAt = (series: LabelledSeries, time: number) =>
+    series.values.get(time)?.value ?? gapValueAt(series.gaps, time);
+  // How far air sits above sea at each hour, in pixels. Beyond touching, more distance
+  // says nothing more about which way the lines lean.
+  const leans: [time: number, lean: number][] = [];
+  for (const time of new Set([...air.values.keys(), ...sea.values.keys()])) {
+    const airValue = valueAt(air, time);
+    const seaValue = valueAt(sea, time);
+    if (airValue == null || seaValue == null) continue;
+    const gap = (airValue - seaValue) * valueScale;
+    leans.push([time, Math.max(-TOUCHING_LINES, Math.min(TOUCHING_LINES, gap))]);
+  }
+  leans.sort(([a], [b]) => a - b);
+  let side = false;
+  leans.forEach(([time, own], index) => {
+    let lean = own;
+    if (Math.abs(own) < TOUCHING_LINES) {
+      lean = 0;
+      const from = Math.max(0, index - LEAN_HOURS);
+      for (const [, near] of leans.slice(from, index + LEAN_HOURS + 1)) lean += near;
+    }
+    // An even balance keeps the side of the hour before.
+    if (lean !== 0) side = lean < 0;
+    sides.set(time, side);
+  });
+  return sides;
+}
+
 function Direction({
   degrees,
   isWave,
@@ -471,6 +519,7 @@ function HistoryAnnotations({
   const speed = series.find(({ key }) => key === "speed");
   const air = series.find(({ key }) => key === "air");
   const sea = series.find(({ key }) => key === "sea");
+  const airBelowSea = temperatureLabelSides(air, sea, valueScale);
   const directionByHour = new Map(directions.map((point) => [point.time, point]));
   const periodByHour = new Map(periods.map((point) => [point.time, point]));
   const timeY = baseline + timeOffset;
@@ -518,13 +567,9 @@ function HistoryAnnotations({
                 }
                 // Air and sea temperatures cross, so the label of whichever is lower
                 // goes below its point and the other above, keeping them apart.
-                const other = key === "air" ? sea : key === "sea" ? air : undefined;
-                const otherValue =
-                  other?.values.get(time)?.value ?? (other && gapValueAt(other.gaps, time));
+                const airBelow = airBelowSea.get(time);
                 const lowerOfPair =
-                  plotValue != null &&
-                  otherValue != null &&
-                  (plotValue < otherValue || (plotValue === otherValue && key === "sea"));
+                  airBelow !== undefined && (key === "air" ? airBelow : key === "sea" && !airBelow);
                 const labelY =
                   positionValue == null
                     ? isGust
@@ -874,9 +919,11 @@ const HistoryPlot = memo(function HistoryPlot({
                   <path
                     key={key}
                     d={area}
+                    // Light enough for the line to stand out. Waves keep the bright blue
+                    // of their pill, a little paler.
                     fill={
                       key === "height"
-                        ? BLUE_PILL_FILL
+                        ? `color-mix(in srgb, ${BLUE_PILL_FILL} 65%, var(--card))`
                         : `color-mix(in oklab, ${HISTORY_COLORS.speed} 13%, var(--card))`
                     }
                   />

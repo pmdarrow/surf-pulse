@@ -1,6 +1,6 @@
 import { Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { drizzle } from "drizzle-orm/d1";
-import { ChevronLeft, Map as MapIcon } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
 import { ReadingsStrip } from "@/components/ReadingsStrip";
 import { StationHistoryView } from "@/components/station-map/StationHistoryView";
@@ -9,7 +9,7 @@ import { formatCompactElapsedTime, formatTime } from "@/lib/formatting";
 import { useAppState } from "@/lib/app-state";
 import { loadStationSnapshot } from "@/lib/station-snapshot";
 import { findTrackedStation } from "@/lib/stations";
-import { favouritesPath, mapPath, parseView, stationPath, type HistoryView } from "@/lib/urls";
+import { favouritesPath, parseView, stationPath, type HistoryView } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 import { dayEnd, formatDay, formatLongDay, noonWindow, resolveViewDate } from "@/lib/view-date";
 import type { Route } from "./+types/station";
@@ -125,18 +125,20 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
           gutter
         )}
       >
-        <div>
-          <h1 className="text-[1.375rem] leading-7 font-medium wrap-break-word">{station.name}</h1>
-          <p className="text-xs leading-4 text-muted-foreground">
-            {kind} · {status}
-          </p>
-        </div>
-        {/* On a phone the two controls take the row's ends; with more room they sit together. */}
-        <div className="flex items-center justify-between gap-2 md:justify-start md:gap-3">
+        {/* The view switch shares the title's line, so the readings start higher up. */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[1.375rem] leading-7 font-medium wrap-break-word">
+              {station.name}
+            </h1>
+            <p className="text-xs leading-4 text-muted-foreground">
+              {kind} · {status}
+            </p>
+          </div>
           <div
             role="group"
             aria-label="View"
-            className="flex h-11 items-center gap-1 rounded-full border border-border bg-muted p-1"
+            className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-border bg-muted p-1"
           >
             {VIEWS.map(({ view: option, label }) => (
               <Link
@@ -146,7 +148,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
                 preventScrollReset
                 aria-current={option === view ? "true" : undefined}
                 className={cn(
-                  "control-focus flex h-9 items-center rounded-full px-5 text-[0.8125rem] leading-none font-semibold",
+                  "control-focus flex h-8 items-center rounded-full px-3.5 text-[0.8125rem] leading-none font-semibold",
                   option === view
                     ? "bg-slate-900 text-white"
                     : "text-slate-600 hover:text-foreground"
@@ -156,13 +158,6 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
               </Link>
             ))}
           </div>
-          <Link
-            to={mapPath(station, { view, date })}
-            className="control-focus flex h-11 items-center gap-1.5 rounded-full border border-border bg-card pr-3.5 pl-3 text-[0.8125rem] leading-none font-semibold hover:bg-muted"
-          >
-            <MapIcon className="size-4" aria-hidden />
-            Show on map
-          </Link>
         </div>
         <ReadingsStrip station={station} units={preferences} />
       </div>
