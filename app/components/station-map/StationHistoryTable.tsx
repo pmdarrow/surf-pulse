@@ -194,8 +194,7 @@ const headCell =
   "border-b border-b-border bg-card px-2.5 text-left text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground";
 // Colour each side on its own: a shared border colour would also tint the line under the cell.
 const groupEdge = "border-l border-l-border/70";
-// The time column carries its own right edge, so the line stays with it when the
-// readings scroll underneath. The first group then needs no left edge of its own.
+// The time column carries its own right edge, so the first group needs no left edge.
 const timeEdge = "border-r border-r-border/70";
 // Header cells stick one by one, which Safari handles more reliably than a sticky <thead>.
 // The upward shadow covers the sliver above the header where rows could show through.
@@ -203,15 +202,9 @@ const timeEdge = "border-r border-r-border/70";
 const stickyTop = "sticky top-0 z-20 shadow-[0_-6px_0_0_var(--card),0_1px_0_0_var(--card)]";
 const stickySecond = "sticky top-8 z-20";
 const filler = "hidden w-full p-0 md:table-cell";
-// Where the table scrolls with the page (a phone), Safari stops drawing pinned cells
-// short of its toolbar, and tints the toolbar with a pinned day divider that reaches it.
-// So there the time column is pinned only while the page is scrolled sideways, and the
-// day is shown by one extra header row instead of pinning each divider.
-const pinnedTime = "left-0 z-10 group-data-[sideways]/table:sticky";
 const dayCell =
   "border-b border-b-border bg-muted p-0 text-left text-xs font-semibold text-muted-foreground";
 const dayLabel = "left-0 inline-block pr-4 pl-[var(--history-gutter,1rem)]";
-const flowLabel = `${dayLabel} group-data-[sideways]/table:sticky`;
 
 /**
  * Readings as a table, newest first, with a divider at each change of day.
@@ -227,7 +220,7 @@ export default function StationHistoryTable({
   history: StationHistory;
   olderPages: StationHistory[];
   units: UserPreferences;
-  /** Part of a page: the header, day and time column stay in view while scrolling. */
+  /** Part of a page: the header and day stay in view while scrolling. */
   fill?: boolean;
   onLoadOlder?: (range: HistoryRange) => void;
 }) {
@@ -298,14 +291,13 @@ export default function StationHistoryTable({
 
   useEffect(() => {
     const element = table.current;
-    if (!element) return;
+    if (!fill || !element) return;
     let frame = 0;
     const update = () => {
       frame = 0;
       const scrollsInside =
         scroller.current !== null && getComputedStyle(scroller.current).overflowY !== "visible";
-      element.toggleAttribute("data-sideways", scrollsInside || window.scrollX > 0);
-      if (!fill || scrollsInside) return;
+      if (scrollsInside) return;
       // The last divider to have passed under the header names the day on show.
       // Measure a pinned cell: the header's own box scrolls away with the page.
       const pinned = element.tHead?.rows[element.tHead.rows.length - 1]?.cells[0];
@@ -330,6 +322,11 @@ export default function StationHistoryTable({
     };
   }, [fill, rows]);
 
+  // A day's name stays in view sideways wherever the table scrolls in its own box. Where
+  // it scrolls with the page (a phone), Safari stops pinning short of its toolbar, and
+  // the header names the day instead.
+  const flowLabel = cn(dayLabel, fill ? "md:sticky" : "sticky");
+
   if (rows.length === 0) {
     return (
       <p className="mx-4 rounded-xl bg-secondary px-3 py-4 text-sm text-muted-foreground">
@@ -346,7 +343,7 @@ export default function StationHistoryTable({
           "scrollbar-none [&::-webkit-scrollbar]:hidden",
           // In a sheet the table scrolls sideways inside its card. On a page it scrolls
           // inside its card on wide screens, and with the page itself on a phone, where
-          // the pinned header and time column then follow the page's own scrolling.
+          // the pinned header then follows the page's own scrolling.
           fill ? "md:absolute md:inset-0 md:overflow-auto" : "overflow-x-auto overscroll-x-none"
         )}
         role="region"
@@ -365,7 +362,7 @@ export default function StationHistoryTable({
             the stripes and lines still run to the edge. */}
         <table
           ref={table}
-          className="group/table w-max min-w-full border-separate border-spacing-0 text-sm tabular-nums"
+          className="w-max min-w-full border-separate border-spacing-0 text-sm tabular-nums"
         >
           <thead>
             <tr className="h-8">
@@ -375,8 +372,8 @@ export default function StationHistoryTable({
                 className={cn(
                   headCell,
                   timeEdge,
-                  "sticky left-0 z-10 pb-2 pl-[var(--history-gutter,1rem)] align-bottom",
-                  fill && "top-0 z-30 shadow-[0_-6px_0_0_var(--card)]"
+                  "pb-2 pl-[var(--history-gutter,1rem)] align-bottom",
+                  fill && "sticky top-0 z-20 shadow-[0_-6px_0_0_var(--card)]"
                 )}
               >
                 Time
@@ -466,7 +463,6 @@ export default function StationHistoryTable({
                     scope="row"
                     className={cn(
                       timeEdge,
-                      pinnedTime,
                       "border-b border-b-border/60 pr-2.5 pl-[var(--history-gutter,1rem)] text-left font-mono text-sm font-medium whitespace-nowrap",
                       zebra
                     )}
