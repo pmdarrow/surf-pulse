@@ -18,6 +18,9 @@ export interface AppState {
   preferences: UserPreferences;
   setPreferences: (preferences: UserPreferences) => void;
   favourites: Favourites;
+  /** Chart or table, as last chosen on a station's page. My stations opens stations in it. */
+  stationView: HistoryView;
+  setStationView: (view: HistoryView) => void;
   /** The station that was open on the map, so the Map tab can return to it. */
   mapReturn: MapReturn | null;
 }

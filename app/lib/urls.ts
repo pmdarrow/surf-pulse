@@ -20,6 +20,18 @@ export function parseView(value: string | null | undefined): HistoryView {
   return value === "table" ? "table" : "chart";
 }
 
+const VIEW_COOKIE = "view";
+
+/** Chart or table, whichever the visitor last chose on a station's page. */
+export function parseSavedView(cookieHeader: string | null): HistoryView {
+  return parseView(cookieHeader?.match(new RegExp(`(?:^|;\\s*)${VIEW_COOKIE}=([^;]*)`))?.[1]);
+}
+
+export function serializeSavedView(view: HistoryView): string {
+  const maxAge = 100 * 365 * 24 * 60 * 60; // ~100 years in seconds
+  return `${VIEW_COOKIE}=${view}; path=/; max-age=${maxAge}; SameSite=Lax`;
+}
+
 function withQuery(path: string, entries: [string, string | null | undefined | false][]) {
   const query = new URLSearchParams();
   for (const [key, value] of entries) if (value) query.set(key, value);

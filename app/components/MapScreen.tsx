@@ -79,9 +79,8 @@ export function MapScreen({
       pastDate: date,
       until,
       centerTime: noon ?? undefined,
-      timeZone: viewDate.timeZone,
     }),
-    [view, handleViewChange, date, until, noon, viewDate.timeZone]
+    [view, handleViewChange, date, until, noon]
   );
   const headerRef = useRef<HTMLElement>(null);
 

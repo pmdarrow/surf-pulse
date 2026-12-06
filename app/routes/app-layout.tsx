@@ -4,7 +4,7 @@ import { MapScreen } from "@/components/MapScreen";
 import { AppStateContext, type AppState } from "@/lib/app-state";
 import { parseFavourites, useFavourites } from "@/lib/favourites";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
-import { parseView, type HistoryView } from "@/lib/urls";
+import { parseSavedView, parseView, serializeSavedView, type HistoryView } from "@/lib/urls";
 import { useScreenPageHeight } from "@/lib/use-screen-page-height";
 import { parseViewDate, type ViewDate } from "@/lib/view-date";
 import type { Route } from "./+types/app-layout";
@@ -12,7 +12,11 @@ import type { loader as mapLoader } from "./map";
 
 export function loader({ request }: Route.LoaderArgs) {
   const cookie = request.headers.get("Cookie");
-  return { favourites: parseFavourites(cookie), preferences: parsePreferences(cookie) };
+  return {
+    favourites: parseFavourites(cookie),
+    preferences: parsePreferences(cookie),
+    stationView: parseSavedView(cookie),
+  };
 }
 
 const isMapPath = (pathname: string) => pathname === "/map" || pathname.startsWith("/map/");
@@ -40,6 +44,7 @@ export function shouldRevalidate() {
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const [preferences, setPrefs] = useState<UserPreferences>(loaderData.preferences);
   const favourites = useFavourites(loaderData.favourites);
+  const [stationView, setView] = useState(loaderData.stationView);
   useScreenPageHeight();
 
   // Defined only while the map page is the one in front.
@@ -95,9 +100,14 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         setPreferences(next);
       },
       favourites,
+      stationView,
+      setStationView: (next) => {
+        setView(next);
+        document.cookie = serializeSavedView(next);
+      },
       mapReturn: mapData && selection.source !== null ? selection : null,
     }),
-    [preferences, favourites, mapData, selection]
+    [preferences, favourites, stationView, mapData, selection]
   );
 
   return (

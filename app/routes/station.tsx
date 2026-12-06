@@ -5,7 +5,7 @@ import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/A
 import { ReadingsStrip } from "@/components/ReadingsStrip";
 import { StationHistoryView } from "@/components/station-map/StationHistoryView";
 import { cloudflareContext } from "@/lib/cloudflare-context";
-import { formatCompactElapsedTime, formatTime } from "@/lib/formatting";
+import { formatCompactElapsedTime } from "@/lib/formatting";
 import { useAppState } from "@/lib/app-state";
 import { loadStationSnapshot } from "@/lib/station-snapshot";
 import { findTrackedStation } from "@/lib/stations";
@@ -66,11 +66,11 @@ const VIEWS: { view: HistoryView; label: string }[] = [
 
 export default function StationPage({ loaderData }: Route.ComponentProps) {
   const { station, viewDate, currentTime, until, noon } = loaderData;
-  const { date, timeZone } = viewDate;
+  const { date } = viewDate;
   const [searchParams] = useSearchParams();
   const view = parseView(searchParams.get("view"));
   const table = view === "table";
-  const { preferences } = useAppState();
+  const { preferences, setStationView } = useAppState();
 
   const kind = station.kind === "buoy" ? "Buoy" : "Wind station";
   const age = station.timestamp
@@ -81,7 +81,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
     : null;
   const status = date
     ? station.timestamp
-      ? `${formatLongDay(date)} at ${formatTime(station.timestamp, timeZone)}`
+      ? formatLongDay(date)
       : `No readings on ${formatDay(date)}`
     : age
       ? `Updated ${age} ago${station.stale ? " · stale" : ""}`
@@ -146,6 +146,8 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
                 to={stationPath(station, { view: option, date })}
                 replace
                 preventScrollReset
+                // My stations opens the next station in the view chosen here.
+                onClick={() => setStationView(option)}
                 aria-current={option === view ? "true" : undefined}
                 className={cn(
                   "control-focus flex h-8 items-center rounded-full px-3.5 text-[0.8125rem] leading-none font-semibold",

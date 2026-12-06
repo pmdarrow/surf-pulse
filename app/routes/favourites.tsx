@@ -124,7 +124,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
   const [searchParams] = useSearchParams();
   const edit = searchParams.has("edit");
   const { date } = viewDate;
-  const { preferences, favourites } = useAppState();
+  const { preferences, favourites, stationView } = useAppState();
   const [removed, setRemoved] = useState<{ station: MapStation; index: number } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { revalidate, state } = useRevalidator();
@@ -331,7 +331,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                   </div>
                 ) : (
                   <Link
-                    to={stationPath(station, { date })}
+                    to={stationPath(station, { view: stationView, date })}
                     className={cn(
                       card,
                       "control-focus transition-shadow hover:shadow-md active:bg-slate-50"

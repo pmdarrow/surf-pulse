@@ -44,6 +44,14 @@ const MAP_VIEW_KEY = "surf-pulse:map-view";
 const MAP_VIEW_SAVE_DELAY_MS = 150;
 
 type MapView = { center: [number, number]; zoom: number };
+/**
+ * What a first-time visitor sees: Nova Scotia with the Bay of Fundy, Cape Breton and
+ * the offshore buoys to the south. A narrow screen zooms out to fit the same area.
+ */
+const FIRST_VIEW_BOUNDS: [[number, number], [number, number]] = [
+  [-67.1, 42.2],
+  [-58.7, 47.4],
+];
 
 function readSavedMapView(): MapView | undefined {
   try {
@@ -119,7 +127,7 @@ interface Props {
   /** Passed through to the details view: chart or table, and the day being shown. */
   details?: Pick<
     StationDetailsProps,
-    "view" | "onViewChange" | "pastDate" | "until" | "centerTime" | "timeZone"
+    "view" | "onViewChange" | "pastDate" | "until" | "centerTime"
   >;
   /** Replace the built-in details view (used by the detail-view lab). */
   renderDetails?: ComponentType<StationDetailsProps>;
@@ -220,27 +228,26 @@ export function StationMap({
         const stations = latestStations.current;
         maplibre.setWorkerUrl(workerUrl);
         const savedView = readSavedMapView();
-        const bounds = new maplibre.LngLatBounds();
-        for (const station of stations) bounds.extend([station.longitude, station.latitude]);
         const padding = {
           top: 65 + mapHeaderClearance(container),
-          // Keep the initial station bounds within the visible map, even when
-          // the canvas extends behind Safari's bottom controls.
+          // Keep the first view within the visible map, even when the canvas
+          // extends behind Safari's bottom controls.
           bottom: Math.max(100, container.getBoundingClientRect().bottom - window.innerHeight),
-          left: 100,
-          right: 100,
+          // Room for the pills of the stations nearest the sides.
+          left: 32,
+          right: 32,
         };
         const map = new maplibre.Map({
           container,
           style: MAP_STYLE_URL,
-          center: [-63.5, 44.5],
-          zoom: 5,
           bearing: 0,
           dragRotate: false,
           touchPitch: false,
           attributionControl: false,
-          ...(savedView ??
-            (stations.length > 0 ? { bounds, fitBoundsOptions: { padding, maxZoom: 9 } } : {})),
+          ...(savedView ?? {
+            bounds: FIRST_VIEW_BOUNDS,
+            fitBoundsOptions: { padding, maxZoom: 6 },
+          }),
         });
         mapRef.current = map;
         // Keep the map north-up while retaining pinch zoom and keyboard pan/zoom.

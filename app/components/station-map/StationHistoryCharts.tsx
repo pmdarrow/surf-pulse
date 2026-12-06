@@ -330,6 +330,24 @@ function historyMaximum(lines: HistorySeries, start: number, downloaded: Window[
   return maximum;
 }
 
+/**
+ * The temperature drawn at the bottom of the chart for readings from `start` on: a couple
+ * of degrees below the coldest of them, for its label. Infinity when there are none.
+ */
+function temperatureFloorSince(samples: Sample[], start: number) {
+  let coldest = Infinity;
+  // The line into view starts at the reading before it.
+  for (const { time, reading } of samples) {
+    if (time < start - HOUR) continue;
+    for (const value of [reading.airTempC, reading.seaTempC]) {
+      if (value != null && Number.isFinite(value)) coldest = Math.min(coldest, value);
+    }
+  }
+  return Number.isFinite(coldest)
+    ? Math.floor((coldest - 2) / TEMPERATURE_FLOOR_STEP_C) * TEMPERATURE_FLOOR_STEP_C
+    : Infinity;
+}
+
 // The left gutter labels the period and time rows.
 const chartLeftMargin = 28;
 const chartRightMargin = 4;
@@ -816,6 +834,7 @@ const HistoryChart = memo(function HistoryChart({
                 showDirection={showDirection}
                 showPeriod={showPeriod}
                 labelOffset={labelOffset}
+                floor={isTemperature ? floor * degreeScale : 0}
               />
             ))}
           </div>
@@ -853,9 +872,12 @@ const HistoryPlot = memo(function HistoryPlot({
   showDirection,
   showPeriod,
   labelOffset,
+  floor,
 }: {
   plot: ReturnType<typeof historyPlots>[number];
   labelOffset: number;
+  /** What the plotted values are measured up from; zero except for temperatures. */
+  floor: number;
   lines: ReturnType<typeof plotLines>;
   directions: HourlyValue[];
   periods: HourlyValue[];
@@ -875,8 +897,10 @@ const HistoryPlot = memo(function HistoryPlot({
   const xScale = (time: number) => leftInset + (time - plot.start) * PIXELS_PER_MS;
   const valueScale = (baseline - PLOT_TOP) / yMax;
   // Draw one SVG unit per reading unit, then animate the scale without rebuilding paths per frame.
+  // The floor is part of that: when colder readings lower it, the line glides to its new
+  // height rather than being redrawn too high and settling back.
   const pathTransform = {
-    transform: `scaleY(${valueScale})`,
+    transform: `scaleY(${valueScale}) translateY(${floor}px)`,
     transformOrigin: `0 ${baseline}px`,
   };
   const paths = lines.flatMap(({ key, points }) => {
@@ -884,7 +908,8 @@ const HistoryPlot = memo(function HistoryPlot({
     const last = points.at(-1);
     if (!first || !last) return [];
     const line =
-      "M" + points.map(({ time, value }) => `${xScale(time)},${baseline - value}`).join("L");
+      "M" +
+      points.map(({ time, value }) => `${xScale(time)},${baseline - value - floor}`).join("L");
     const area =
       key === "height" || key === "speed"
         ? `${line}L${xScale(last.time)},${baseline}L${xScale(first.time)},${baseline}Z`
@@ -1058,12 +1083,11 @@ export default function StationHistoryCharts({
   }, [initialSamples, history.end, initialStart, oldest, showWind, showWaves]);
 
   const {
+    samples,
     windLines,
     waveLines,
     heightLines,
     periodLines,
-    temperatureLines,
-    temperatureFloor,
     windDirections,
     waveDirections,
   } = useMemo(() => {
@@ -1078,31 +1102,29 @@ export default function StationHistoryCharts({
     const heightLines = showWaves ? plotSeries(samples, ["height"]) : [];
     const periodLines = showWaves ? plotSeries(samples, ["period"]) : [];
     const waveLines = [...heightLines, ...periodLines];
-    let coldest = Infinity;
-    if (showTemperature) {
-      for (const { reading } of samples) {
-        for (const value of [reading.airTempC, reading.seaTempC]) {
-          if (value != null && Number.isFinite(value)) coldest = Math.min(coldest, value);
-        }
-      }
-    }
-    // Leave a couple of degrees below the coldest reading for its label.
-    const temperatureFloor = Number.isFinite(coldest)
-      ? Math.floor((coldest - 2) / TEMPERATURE_FLOOR_STEP_C) * TEMPERATURE_FLOOR_STEP_C
-      : 0;
     return {
+      samples,
       windLines,
       waveLines,
       heightLines,
       periodLines,
-      temperatureLines: Number.isFinite(coldest)
-        ? plotSeries(samples, ["air", "sea"], temperatureFloor)
-        : [],
-      temperatureFloor,
       windDirections: windLines.length ? hourlyValues(samples, (r) => r.windDirDeg) : [],
       waveDirections: waveLines.length ? hourlyValues(samples, (r) => r.waveDirDeg) : [],
     };
-  }, [initialSamples, olderPages, showWind, showWaves, showTemperature]);
+  }, [initialSamples, olderPages, showWind, showWaves]);
+
+  const initialScaleStart = window.end - INITIAL_SCALE_MS;
+  // Like the top of each scale, the bottom of the temperature chart follows the readings
+  // that have been on screen. Colder ones loading out of view must not move the line.
+  const [loadedFloor, setLoadedFloor] = useState(() =>
+    showTemperature ? temperatureFloorSince(samples, initialScaleStart) : Infinity
+  );
+  const currentFloor = useRef(loadedFloor);
+  const temperatureFloor = Number.isFinite(loadedFloor) ? loadedFloor : 0;
+  const temperatureLines = useMemo(
+    () => (showTemperature ? plotSeries(samples, ["air", "sea"], temperatureFloor) : []),
+    [samples, showTemperature, temperatureFloor]
+  );
 
   const hasCharts = windLines.length > 0 || waveLines.length > 0 || temperatureLines.length > 0;
   const viewPixels = Math.max(0, viewportWidth - chartRightInset);
@@ -1117,7 +1139,6 @@ export default function StationHistoryCharts({
   );
   const undownloaded = useMemo(() => undownloadedWindows(window, downloaded), [window, downloaded]);
 
-  const initialScaleStart = window.end - INITIAL_SCALE_MS;
   const oldestScaledTime = useRef(initialScaleStart);
   const [maximums, setMaximums] = useState(() => ({
     wind: Math.max(MIN_WIND_SCALE_KMH, historyMaximum(windLines, initialScaleStart, downloaded)),
@@ -1125,10 +1146,14 @@ export default function StationHistoryCharts({
       MIN_WAVE_SCALE_METERS,
       historyMaximum(heightLines, initialScaleStart, downloaded)
     ),
-    temperature: Math.max(
-      MIN_TEMPERATURE_SCALE_C,
-      historyMaximum(temperatureLines, initialScaleStart, downloaded)
-    ),
+    // Kept in °C rather than above the chart's floor: the floor drops as colder
+    // readings load, and that alone must not count as a new high.
+    temperature:
+      temperatureFloor +
+      Math.max(
+        MIN_TEMPERATURE_SCALE_C,
+        historyMaximum(temperatureLines, initialScaleStart, downloaded)
+      ),
   }));
   const currentMaximums = useRef(maximums);
   const [annotationStart, setAnnotationStart] = useState(() =>
@@ -1143,8 +1168,12 @@ export default function StationHistoryCharts({
     [maximums.wind, windDirections, annotationStart]
   );
   const temperatureScale = useMemo(
-    () => ({ maximum: maximums.temperature, showDirection: false, showPeriod: false }),
-    [maximums.temperature]
+    () => ({
+      maximum: maximums.temperature - temperatureFloor,
+      showDirection: false,
+      showPeriod: false,
+    }),
+    [maximums.temperature, temperatureFloor]
   );
   const waveScale = useMemo(
     () => ({
@@ -1171,8 +1200,12 @@ export default function StationHistoryCharts({
       const previous = currentMaximums.current;
       const wind = historyMaximum(windLines, checkedStart, downloaded);
       const waves = historyMaximum(heightLines, checkedStart, downloaded);
-      const warmest = historyMaximum(temperatureLines, checkedStart, downloaded);
-      if (wind <= previous.wind && waves <= previous.waves && warmest <= previous.temperature) {
+      const warmest = temperatureFloor + historyMaximum(temperatureLines, checkedStart, downloaded);
+      // Adding the floor back can leave a temperature a hair off, which is not a new high.
+      const warmer = warmest > previous.temperature + 1e-6;
+      const colder =
+        showTemperature && temperatureFloorSince(samples, checkedStart) < currentFloor.current;
+      if (wind <= previous.wind && waves <= previous.waves && !warmer && !colder) {
         return;
       }
 
@@ -1184,13 +1217,30 @@ export default function StationHistoryCharts({
         waves: Math.max(previous.waves, historyMaximum(heightLines, lookaheadStart, downloaded)),
         temperature: Math.max(
           previous.temperature,
-          historyMaximum(temperatureLines, lookaheadStart, downloaded)
+          temperatureFloor + historyMaximum(temperatureLines, lookaheadStart, downloaded)
         ),
       };
       currentMaximums.current = next;
       setMaximums(next);
+      if (colder) {
+        currentFloor.current = Math.min(
+          currentFloor.current,
+          temperatureFloorSince(samples, lookaheadStart)
+        );
+        setLoadedFloor(currentFloor.current);
+      }
     },
-    [visibleStart, window.start, windLines, heightLines, temperatureLines, downloaded]
+    [
+      visibleStart,
+      window.start,
+      windLines,
+      heightLines,
+      temperatureLines,
+      temperatureFloor,
+      samples,
+      showTemperature,
+      downloaded,
+    ]
   );
 
   const prefetch = useCallback(

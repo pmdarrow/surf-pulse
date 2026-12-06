@@ -12,7 +12,7 @@ import {
 import { Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { formatCompactElapsedTime, formatTime } from "@/lib/formatting";
+import { formatCompactElapsedTime } from "@/lib/formatting";
 import type { UserPreferences } from "@/lib/preferences";
 import type { MapStation } from "@/lib/station-map";
 import type { HistoryView } from "@/lib/urls";
@@ -40,8 +40,6 @@ export interface StationDetailsProps {
   pastDate?: string | null;
   until?: string | null;
   centerTime?: number;
-  /** Time zone for reading times, so the server and browser print the same text. */
-  timeZone?: string;
   onClose: () => void;
   onCloseStart?: () => void;
   animateEntrance?: boolean;
@@ -109,7 +107,6 @@ export function StationDetails({
   pastDate,
   until,
   centerTime,
-  timeZone,
 }: StationDetailsProps) {
   const titleId = useId();
   const headingRef = useFittedTitle(station.name);
@@ -175,7 +172,7 @@ export function StationDetails({
     Date.parse(currentTime) - Date.parse(station.timestamp) > 90 * 60_000;
   const description = pastDate
     ? station.timestamp
-      ? `${formatDay(pastDate)} at ${formatTime(station.timestamp, timeZone)}`
+      ? formatDay(pastDate)
       : `No readings on ${formatDay(pastDate)}`
     : updated
       ? `Updated ${updated} ago${allStale ? " · stale" : ""}`
