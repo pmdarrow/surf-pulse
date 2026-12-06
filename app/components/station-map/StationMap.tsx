@@ -259,6 +259,8 @@ export function StationMap({
         };
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
         class StationAttributionControl extends maplibre.AttributionControl {
+          private stopClosingOutside = () => {};
+
           onAdd(map: MapLibreMap) {
             const control = super.onAdd(map);
             if (control instanceof HTMLDetailsElement) {
@@ -266,8 +268,26 @@ export function StationMap({
               control.classList.add("maplibregl-compact");
               control.classList.remove("maplibregl-compact-show");
               control.open = false;
+              // A tap anywhere else closes the credits, the way MapLibre's own button does.
+              const closeOutside = (event: PointerEvent) => {
+                if (
+                  !control.open ||
+                  (event.target instanceof Node && control.contains(event.target))
+                )
+                  return;
+                control.classList.remove("maplibregl-compact-show");
+                control.open = false;
+              };
+              document.addEventListener("pointerdown", closeOutside, true);
+              this.stopClosingOutside = () =>
+                document.removeEventListener("pointerdown", closeOutside, true);
             }
             return control;
+          }
+
+          onRemove() {
+            this.stopClosingOutside();
+            super.onRemove();
           }
         }
         map.addControl(new StationAttributionControl({ compact: true }));
