@@ -3,14 +3,57 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatSource } from "@/lib/formatting";
 import { DEFAULT_PREFERENCES, type UserPreferences } from "@/lib/preferences";
+import type { StationHistory } from "@/routes/station-history";
 import type { MapStation } from "@/lib/station-map";
 import type { HistoryView } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 import StationHistoryTable from "./StationHistoryTable";
 import type { ChipUnits } from "./types";
-import { useStationHistory } from "./use-station-history";
+import { type HistoryCharts, useHistoryCharts, useStationHistory } from "./use-station-history";
 
 const sectionTitle = "text-sm font-medium";
+
+const headings = (station: MapStation) => ({
+  wind: station.waveOnly ? null : <h3 className={sectionTitle}>Wind</h3>,
+  waves: station.kind === "buoy" ? <h3 className={sectionTitle}>Waves</h3> : null,
+});
+
+/** Holds the place of the charts or the table while they load. */
+export function StationHistorySkeleton({
+  station,
+  view,
+  gutter = "",
+}: {
+  station: MapStation;
+  view: HistoryView;
+  gutter?: string;
+}) {
+  if (view === "table") {
+    return (
+      <div role="status" className={cn("space-y-2 py-3", gutter)}>
+        <span className="sr-only">Loading readings…</span>
+        {Array.from({ length: 8 }, (_, row) => (
+          <Skeleton key={row} className="h-7" />
+        ))}
+      </div>
+    );
+  }
+  const { wind, waves } = headings(station);
+  return (
+    <div role="status" className={cn("space-y-1.5", gutter)}>
+      <span className="sr-only">Loading charts…</span>
+      {[waves, wind].map(
+        (heading, index) =>
+          heading && (
+            <div key={index} className="space-y-1.5">
+              {heading}
+              <Skeleton className="h-56 min-[360px]:h-62" />
+            </div>
+          )
+      )}
+    </div>
+  );
+}
 
 /**
  * A station's history as charts or as a table. Mount it with a key of the
@@ -24,6 +67,9 @@ export function StationHistoryView({
   centerTime,
   gutter = "",
   fill = false,
+  initialHistory,
+  charts,
+  timeZone,
 }: {
   station: MapStation;
   units: ChipUnits & Partial<UserPreferences>;
@@ -38,61 +84,57 @@ export function StationHistoryView({
    * The table belongs to a page rather than a card in a sheet, and scrolls with the page.
    */
   fill?: boolean;
+  /** The first page of readings, when the page brought them along. */
+  initialHistory?: StationHistory | null;
+  /** The chart component, when the page bundles the charts itself. */
+  charts?: HistoryCharts;
+  /** The zone the table shows times in. The browser's own zone when left out. */
+  timeZone?: string;
 }) {
   const { loaded, olderPages, olderLoading, failedRanges, loadOlder, retry, retryOlder } =
-    useStationHistory(station, until);
-  const windHeading = station.waveOnly ? null : <h3 className={sectionTitle}>Wind</h3>;
-  const waveHeading = station.kind === "buoy" ? <h3 className={sectionTitle}>Waves</h3> : null;
+    useStationHistory(station, until, initialHistory);
+  const { Charts, failed: chartsFailed, retry: retryCharts } = useHistoryCharts(charts);
+  const { wind: windHeading, waves: waveHeading } = headings(station);
   const temperatureHeading = <h3 className={sectionTitle}>Temperature</h3>;
   const preferences = { ...DEFAULT_PREFERENCES, ...units };
   const table = view === "table";
+  const failed = loaded === null || (!table && chartsFailed);
+  const waiting = !failed && (loaded === undefined || (!table && !Charts));
 
   return (
-    <div className="station-history" aria-busy={loaded === undefined}>
-      {!loaded && !table && (
-        <div className={cn("space-y-1.5", gutter)}>
-          {[waveHeading, windHeading].map(
-            (heading, index) =>
-              heading && (
-                <div key={index} className="space-y-1.5">
-                  {heading}
-                  {/* Holds the chart's place while its readings load. */}
-                  {loaded === undefined && <Skeleton className="h-56 min-[360px]:h-62" />}
-                </div>
-              )
-          )}
-        </div>
-      )}
-      {loaded === undefined && table && (
-        <div role="status" className={cn("space-y-2 py-3", gutter)}>
-          <span className="sr-only">Loading readings…</span>
-          {Array.from({ length: 8 }, (_, row) => (
-            <Skeleton key={row} className="h-7" />
-          ))}
-        </div>
-      )}
-      {loaded === null ? (
+    <div className="station-history" aria-busy={waiting}>
+      {failed ? (
         <div className={gutter}>
           <Alert variant="destructive" className="mt-2 py-1">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0">
               <p>Couldn’t load station history.</p>
-              <Button type="button" size="sm" onClick={retry}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  if (loaded === null) retry();
+                  if (chartsFailed) retryCharts();
+                }}
+              >
                 Try again
               </Button>
             </AlertDescription>
           </Alert>
         </div>
-      ) : loaded && table ? (
+      ) : waiting || !loaded ? (
+        <StationHistorySkeleton station={station} view={view} gutter={gutter} />
+      ) : table ? (
         <StationHistoryTable
-          history={loaded.data}
+          history={loaded}
           olderPages={olderPages}
           units={preferences}
           fill={fill}
+          timeZone={timeZone}
           onLoadOlder={loadOlder}
         />
-      ) : loaded ? (
-        <loaded.Charts
-          history={loaded.data}
+      ) : Charts ? (
+        <Charts
+          history={loaded}
           olderPages={olderPages}
           windHeading={windHeading}
           waveHeading={waveHeading}

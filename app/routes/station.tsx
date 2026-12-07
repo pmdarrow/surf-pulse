@@ -1,13 +1,21 @@
-import { Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { Suspense } from "react";
+import { Await, Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { drizzle } from "drizzle-orm/d1";
 import { ChevronLeft } from "lucide-react";
 import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
 import { ReadingsStrip } from "@/components/ReadingsStrip";
 import { Button } from "@/components/ui/button";
-import { StationHistoryView } from "@/components/station-map/StationHistoryView";
+// Bundled with the page rather than fetched on first use, so the charts can draw as soon as
+// the page starts up.
+import StationHistoryCharts from "@/components/station-map/StationHistoryCharts";
+import {
+  StationHistorySkeleton,
+  StationHistoryView,
+} from "@/components/station-map/StationHistoryView";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { formatCompactElapsedTime } from "@/lib/formatting";
 import { useAppState } from "@/lib/app-state";
+import { loadHistoryPage } from "@/lib/station-history.server";
 import { loadStationSnapshot } from "@/lib/station-snapshot";
 import { findTrackedStation } from "@/lib/stations";
 import { favouritesPath, parseView, stationPath, type HistoryView } from "@/lib/urls";
@@ -35,13 +43,21 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   );
   if (!station) throw new Response("Station not found", { status: 404 });
 
+  // A past day's history runs to the end of that day and opens centred on noon.
+  const until = viewDate.date ? new Date(dayEnd(viewDate.date, viewDate.timeZone)) : null;
+  // The readings follow the rest of the page in the same response, so the header shows
+  // without waiting for them. If they fail, the page asks for them again itself.
+  const history = loadHistoryPage(db, tracked, until && until < now ? until : now).catch(
+    () => null
+  );
+
   return {
     station,
     viewDate,
     currentTime: now.toISOString(),
-    // A past day's history runs to the end of that day and opens centred on noon.
-    until: viewDate.date ? new Date(dayEnd(viewDate.date, viewDate.timeZone)).toISOString() : null,
+    until: until?.toISOString() ?? null,
     noon: window?.noon ?? null,
+    history,
   };
 }
 
@@ -66,7 +82,7 @@ const VIEWS: { view: HistoryView; label: string }[] = [
 ];
 
 export default function StationPage({ loaderData }: Route.ComponentProps) {
-  const { station, viewDate, currentTime, until, noon } = loaderData;
+  const { station, viewDate, currentTime, until, noon, history } = loaderData;
   const { date } = viewDate;
   const [searchParams] = useSearchParams();
   const view = parseView(searchParams.get("view"));
@@ -180,16 +196,33 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
             !table && "py-3"
           )}
         >
-          <StationHistoryView
+          <Suspense
             key={`${station.id}:${until ?? "now"}`}
-            station={station}
-            units={preferences}
-            view={view}
-            until={until}
-            centerTime={noon ?? undefined}
-            gutter="px-[var(--history-gutter)]"
-            fill
-          />
+            fallback={
+              <StationHistorySkeleton
+                station={station}
+                view={view}
+                gutter="px-[var(--history-gutter)]"
+              />
+            }
+          >
+            <Await resolve={history}>
+              {(initialHistory) => (
+                <StationHistoryView
+                  station={station}
+                  units={preferences}
+                  view={view}
+                  until={until}
+                  centerTime={noon ?? undefined}
+                  gutter="px-[var(--history-gutter)]"
+                  fill
+                  initialHistory={initialHistory}
+                  charts={StationHistoryCharts}
+                  timeZone={viewDate.timeZone}
+                />
+              )}
+            </Await>
+          </Suspense>
         </div>
       </div>
 

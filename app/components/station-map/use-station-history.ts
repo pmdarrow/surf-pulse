@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HistoryRange } from "@/lib/station-history-range";
 import { historyApiPath } from "@/lib/urls";
 import type { StationHistory } from "@/routes/station-history";
@@ -8,10 +8,48 @@ export function loadStationHistoryCharts() {
   return import("./StationHistoryCharts");
 }
 
-type LoadedHistory = {
-  data: StationHistory;
-  Charts: typeof import("./StationHistoryCharts").default;
-};
+export type HistoryCharts = typeof import("./StationHistoryCharts").default;
+
+/** The charts once their code has loaded on this page, so the next station has them at once. */
+let loadedCharts: HistoryCharts | undefined;
+const subscribeNever = () => () => {};
+
+/**
+ * The chart component, or undefined until its code has loaded. A page can pass the
+ * component in when it bundles the charts itself. The charts measure their box, so
+ * they are drawn only in the browser, after the page has started up.
+ */
+export function useHistoryCharts(provided?: HistoryCharts) {
+  const started = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false
+  );
+  const [Charts, setCharts] = useState(() => provided ?? loadedCharts);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (Charts) return;
+    let current = true;
+    loadStationHistoryCharts().then(
+      ({ default: loaded }) => {
+        loadedCharts = loaded;
+        if (current) setCharts(() => loaded);
+      },
+      () => {
+        if (current) setFailed(true);
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [Charts, attempt]);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((value) => value + 1);
+  }, []);
+  return { Charts: started ? Charts : undefined, failed, retry };
+}
 
 async function fetchHistory(path: string, signal: AbortSignal): Promise<StationHistory> {
   const response = await fetch(path, { signal });
@@ -22,13 +60,17 @@ async function fetchHistory(path: string, signal: AbortSignal): Promise<StationH
 /**
  * A station's recent readings plus any older pages requested while scrolling
  * back. `until` loads the history that ends at a past time instead of now.
+ * `initial` is that first page when the page brought it along, so it isn't
+ * requested again.
  */
 export function useStationHistory(
   station: { id: string; source: string; stationId: string },
-  until?: string | null
+  until?: string | null,
+  initial?: StationHistory | null
 ) {
   // undefined while loading, null after a failed request.
-  const [loaded, setLoaded] = useState<LoadedHistory | null>();
+  const [loaded, setLoaded] = useState<StationHistory | null | undefined>(initial ?? undefined);
+  const startedWithPage = useRef(Boolean(initial));
   const [request, setRequest] = useState(0);
   const [olderPages, setOlderPages] = useState<StationHistory[]>([]);
   const [olderLoading, setOlderLoading] = useState(false);
@@ -44,21 +86,19 @@ export function useStationHistory(
     const requested = requestedRanges.current;
     async function load() {
       try {
-        const [data, { default: Charts }] = await Promise.all([
-          fetchHistory(initialPath, controller.signal),
-          loadStationHistoryCharts(),
-        ]);
+        const data = await fetchHistory(initialPath, controller.signal);
         if (!controller.signal.aborted) {
           setOlderPages([]);
           setOlderLoading(false);
           setFailedRanges([]);
-          setLoaded({ data, Charts });
+          setLoaded(data);
         }
       } catch {
         if (!controller.signal.aborted) setLoaded(null);
       }
     }
-    void load();
+    // When the first page came with the page, only a retry asks for it again.
+    if (request > 0 || !startedWithPage.current) void load();
     return () => {
       controller.abort();
       for (const request of requests.values()) request.abort();

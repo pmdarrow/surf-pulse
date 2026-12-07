@@ -14,6 +14,7 @@ import {
 } from "@/lib/preferences";
 import { historyRangeAt, type HistoryRange } from "@/lib/station-history-range";
 import { cn } from "@/lib/utils";
+import { localDate } from "@/lib/view-date";
 import type { StationHistory } from "@/routes/station-history";
 import { BLUE_PILL_FILL, PERIOD_PILL_FILL, screenTo, WIND_PILL_FILL } from "./scales";
 import { SwellChevrons } from "./SwellChevrons";
@@ -47,17 +48,24 @@ interface Group {
   columns: Column[];
 }
 
-// A fixed locale keeps times in the same "5:05 PM" form as the rest of the app.
-const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-const dayFormat = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
-const dayKey = (time: number) => {
-  const date = new Date(time);
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-};
+/**
+ * Times and days in one time zone. A page drawn on the server names the zone, so the
+ * server and the browser show the same times; the server's own clock is on UTC.
+ */
+function zoneFormats(timeZone: string | undefined) {
+  const zone = timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return {
+    // A fixed locale keeps times in the same "5:05 PM" form as the rest of the app.
+    time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }),
+    day: new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone: zone,
+    }),
+    dayKey: (time: number) => localDate(time, zone),
+  };
+}
 
 const fixed = (value: number | null, digits = 1) => (value === null ? null : value.toFixed(digits));
 
@@ -251,6 +259,7 @@ export default function StationHistoryTable({
   olderPages,
   units,
   fill = false,
+  timeZone,
   onLoadOlder,
 }: {
   history: StationHistory;
@@ -258,6 +267,8 @@ export default function StationHistoryTable({
   units: UserPreferences;
   /** Part of a page: the header and day stay in view while scrolling. */
   fill?: boolean;
+  /** The zone times show in. The browser's own zone when left out. */
+  timeZone?: string;
   onLoadOlder?: (range: HistoryRange) => void;
 }) {
   const sentinel = useRef<HTMLTableRowElement>(null);
@@ -265,6 +276,7 @@ export default function StationHistoryTable({
   /** The day of the rows at the top of the screen, while the table scrolls with the page. */
   const [topDay, setTopDay] = useState<number | null>(null);
 
+  const formats = useMemo(() => zoneFormats(timeZone), [timeZone]);
   const { rows, olderRange } = useMemo(() => {
     const initialStart = Date.parse(history.start);
     // Show the unbroken run of pages behind the first one, even if pages arrive out of order.
@@ -287,7 +299,7 @@ export default function StationHistoryTable({
       striped: boolean;
     }[] = [];
     for (const [time, reading] of sorted) {
-      const day = dayKey(time);
+      const day = formats.dayKey(time);
       const previous = rows.at(-1);
       // A divider goes above the first reading of each day.
       const newDay = !previous || previous.day !== day;
@@ -297,7 +309,7 @@ export default function StationHistoryTable({
     }
     const next = historyRangeAt(start - 1, initialStart, Date.parse(history.oldest ?? ""));
     return { rows, olderRange: next && Date.parse(next.start) < start ? next : null };
-  }, [history, olderPages]);
+  }, [history, olderPages, formats]);
 
   const groups = useMemo(
     () =>
@@ -471,7 +483,7 @@ export default function StationHistoryTable({
                   className={cn(dayCell, "sticky top-[calc(4.125rem-1px)] z-20 border-t-0")}
                 >
                   <span className={cn(dayLabel, "sticky")}>
-                    {dayFormat.format(topDay ?? rows[0].time)}
+                    {formats.day.format(topDay ?? rows[0].time)}
                   </span>
                 </th>
               </tr>
@@ -503,7 +515,7 @@ export default function StationHistoryTable({
                           : "sticky top-[calc(3.75rem-2px)] z-[15]"
                       )}
                     >
-                      <span className={flowLabel}>{dayFormat.format(time)}</span>
+                      <span className={flowLabel}>{formats.day.format(time)}</span>
                     </th>
                   </tr>
                 ),
@@ -516,7 +528,7 @@ export default function StationHistoryTable({
                       zebra
                     )}
                   >
-                    {timeFormat.format(time)}
+                    {formats.time.format(time)}
                   </th>
                   {groups.flatMap((group, groupIndex) =>
                     group.columns.map((column, index) => {
