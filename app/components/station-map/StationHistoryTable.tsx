@@ -227,7 +227,6 @@ export default function StationHistoryTable({
   fill?: boolean;
   onLoadOlder?: (range: HistoryRange) => void;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLTableRowElement>(null);
   const table = useRef<HTMLTableElement>(null);
   /** The day of the rows at the top of the screen, while the table scrolls with the page. */
@@ -285,20 +284,15 @@ export default function StationHistoryTable({
   useEffect(() => {
     const row = sentinel.current;
     if (!row || !olderRange || !onLoadOlder) return;
-    // Watch against whatever actually scrolls: this element, or the page around it.
-    const scrollsInside =
-      fill &&
-      scroller.current !== null &&
-      getComputedStyle(scroller.current).overflowY !== "visible";
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) onLoadOlder(olderRange);
       },
-      { root: scrollsInside ? scroller.current : null, rootMargin: "600px 0px" }
+      { rootMargin: "600px 0px" }
     );
     observer.observe(row);
     return () => observer.disconnect();
-  }, [olderRange, onLoadOlder, fill]);
+  }, [olderRange, onLoadOlder]);
 
   useEffect(() => {
     const element = table.current;
@@ -306,9 +300,6 @@ export default function StationHistoryTable({
     let frame = 0;
     const update = () => {
       frame = 0;
-      const scrollsInside =
-        scroller.current !== null && getComputedStyle(scroller.current).overflowY !== "visible";
-      if (scrollsInside) return;
       // The last divider to have passed under the header names the day on show.
       // Measure a pinned cell: the header's own box scrolls away with the page.
       const pinned = element.tHead?.rows[element.tHead.rows.length - 1]?.cells[0];
@@ -333,9 +324,9 @@ export default function StationHistoryTable({
     };
   }, [fill, rows]);
 
-  // A day's name stays in view sideways wherever the table scrolls in its own box. Where
-  // it scrolls with the page (a phone), Safari stops pinning short of its toolbar, and
-  // the header names the day instead.
+  // A day's name stays in view as the table scrolls sideways in a sheet. On a phone the
+  // page scrolls instead, Safari stops pinning short of its toolbar, and the header names
+  // the day.
   const flowLabel = cn(dayLabel, fill ? "md:sticky" : "sticky");
 
   if (rows.length === 0) {
@@ -353,16 +344,11 @@ export default function StationHistoryTable({
   }
 
   return (
-    <div className={cn("relative", fill && "md:h-full")}>
+    <div className="relative">
+      {/* The table scrolls with whatever holds it: the sheet's own scroll area, or the
+          page. So the header pins to that, and nothing scrolls in between. */}
       <div
-        ref={scroller}
-        className={cn(
-          "scrollbar-none [&::-webkit-scrollbar]:hidden",
-          // In a sheet the table scrolls both ways with the sheet's own scroll area, so
-          // the header can pin to it. On a page it scrolls inside its card on wide
-          // screens, and with the page itself on a phone.
-          fill && "md:absolute md:inset-0 md:overflow-auto"
-        )}
+        className="scrollbar-none [&::-webkit-scrollbar]:hidden"
         role="region"
         aria-label="Station readings table"
         tabIndex={0}
@@ -414,7 +400,7 @@ export default function StationHistoryTable({
                   </span>
                 </th>
               ))}
-              <th rowSpan={2} aria-hidden className={cn(headCell, filler, stickyTop)} />
+              <th rowSpan={2} aria-hidden className={cn(headCell, filler, stickyFirst)} />
             </tr>
             <tr className="h-7">
               {groups.flatMap((group, groupIndex) =>
@@ -466,11 +452,12 @@ export default function StationHistoryTable({
                         dayCell,
                         // The first day sits right under the header, whose own line is its top.
                         rowIndex === 0 && "border-t-0",
-                        // In its own scroll area the day stays pinned under the header
-                        // until the next day reaches it.
+                        // In a sheet or on a wide screen the day stays pinned under the
+                        // header until the next day reaches it. It pins a pixel higher, so its top line
+                        // hides under the header's bottom line instead of doubling it.
                         fill
-                          ? "md:sticky md:top-[calc(4.125rem-1px)] md:z-[15]"
-                          : "sticky top-[calc(3.75rem-1px)] z-[15]"
+                          ? "md:sticky md:top-[calc(4.125rem-2px)] md:z-[15]"
+                          : "sticky top-[calc(3.75rem-2px)] z-[15]"
                       )}
                     >
                       <span className={flowLabel}>{dayFormat.format(time)}</span>
@@ -531,8 +518,6 @@ export default function StationHistoryTable({
             )}
           </tbody>
         </table>
-        {/* Room to scroll the last rows clear of the tab bar floating over the table. */}
-        {fill && <div className="hidden h-4 md:block" aria-hidden />}
       </div>
     </div>
   );

@@ -35,8 +35,7 @@ export function StationHistoryView({
   /** Side padding for headings and notices when the history runs edge to edge. */
   gutter?: string;
   /**
-   * The table belongs to a page rather than a card in a sheet: on wide screens it
-   * fills its parent and scrolls inside it, on a phone it scrolls with the page.
+   * The table belongs to a page rather than a card in a sheet, and scrolls with the page.
    */
   fill?: boolean;
 }) {
@@ -49,10 +48,7 @@ export function StationHistoryView({
   const table = view === "table";
 
   return (
-    <div
-      className={cn("station-history", fill && table && "md:flex md:h-full md:min-h-0 md:flex-col")}
-      aria-busy={loaded === undefined}
-    >
+    <div className="station-history" aria-busy={loaded === undefined}>
       {!loaded && !table && (
         <div className={cn("space-y-1.5", gutter)}>
           {[waveHeading, windHeading].map(
@@ -87,15 +83,13 @@ export function StationHistoryView({
           </Alert>
         </div>
       ) : loaded && table ? (
-        <div className={cn(fill && "md:min-h-0 md:flex-1")}>
-          <StationHistoryTable
-            history={loaded.data}
-            olderPages={olderPages}
-            units={preferences}
-            fill={fill}
-            onLoadOlder={loadOlder}
-          />
-        </div>
+        <StationHistoryTable
+          history={loaded.data}
+          olderPages={olderPages}
+          units={preferences}
+          fill={fill}
+          onLoadOlder={loadOlder}
+        />
       ) : loaded ? (
         <loaded.Charts
           history={loaded.data}

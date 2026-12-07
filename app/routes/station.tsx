@@ -94,10 +94,10 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
       className={cn(
         "flex min-h-dvh flex-col bg-background text-foreground",
         table
-          ? // On a phone the table scrolls with the page, down and sideways, so Safari keeps
-            // drawing it behind its toolbar. The page is as wide as the table for that.
-            // With more room the table scrolls inside its card and the page stays put.
-            "station-table-page w-max min-w-full pb-28 md:h-dvh md:w-auto md:overflow-hidden md:pb-0"
+          ? // The table scrolls with the page. On a phone it scrolls sideways with the page
+            // too, so Safari keeps drawing it behind its toolbar, and the page is as wide as
+            // the table for that. With more room the table fits its card.
+            "station-table-page w-max min-w-full pb-28 md:w-auto md:pb-0"
           : "pb-24 md:pb-8"
       )}
     >
@@ -171,16 +171,13 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
 
       {/* On a phone the history runs edge to edge. With more room it becomes a card in
           the same column as the title and readings, lined up with their left edge. */}
-      <div
-        className={cn(
-          "md:mx-auto md:w-full md:max-w-3xl md:px-6",
-          table && "md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-6"
-        )}
-      >
+      <div className={cn("md:mx-auto md:w-full md:max-w-3xl md:px-6", table && "md:pb-6")}>
         <div
           className={cn(
-            "border-y border-border bg-card [--history-gutter:1rem] sm:[--history-gutter:1.5rem] md:overflow-hidden md:rounded-2xl md:border md:[--history-gutter:1.25rem]",
-            table ? "md:min-h-0 md:flex-1" : "py-3"
+            // Clipping rounds the corners without making the card a scroll area of its own,
+            // so the table's header still pins to the top of the screen.
+            "border-y border-border bg-card [--history-gutter:1rem] sm:[--history-gutter:1.5rem] md:overflow-clip md:rounded-2xl md:border md:[--history-gutter:1.25rem]",
+            !table && "py-3"
           )}
         >
           <StationHistoryView
