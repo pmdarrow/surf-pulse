@@ -30,6 +30,11 @@ interface Column {
   text?: boolean;
   has: (reading: Reading) => boolean;
   render: (reading: Reading) => ReactNode;
+  /**
+   * About the widest value the column will hold. The column keeps room for it from the
+   * start, so it doesn't widen when earlier readings with longer values load in.
+   */
+  widest: ReactNode;
 }
 
 interface Group {
@@ -79,6 +84,23 @@ function Direction({ degrees, wave }: { degrees: number | null; wave?: boolean }
   );
 }
 
+/** A reading as it shows in its cell, in a pill for the headline reading of a group. */
+function CellValue({ column, value }: { column: Column; value: ReactNode }) {
+  if (value === null) return <span className="text-muted-foreground/60">–</span>;
+  if (!column.pill) return value;
+  return (
+    <span
+      className="-mr-1.5 inline-block rounded-md px-1.5 py-0.5"
+      style={{ background: column.pill }}
+    >
+      {value}
+    </span>
+  );
+}
+
+/** Holds a cell's width open for a sample value without showing it. */
+const sizer = "invisible block h-0 overflow-hidden text-sm";
+
 function tableGroups(units: UserPreferences): Group[] {
   const wind = (value: number | null) => fixed(convertWindSpeed(value, units.windSpeed));
   const height = (value: number | null) => fixed(convertWaveHeight(value, units.waveHeight));
@@ -100,12 +122,14 @@ function tableGroups(units: UserPreferences): Group[] {
           bold: true,
           has: (r) => r.windSpeedKmh !== null,
           render: (r) => wind(r.windSpeedKmh),
+          widest: "88.8",
         },
         {
           key: "gust",
           label: "Gust",
           has: (r) => r.windGustKmh !== null,
           render: (r) => wind(r.windGustKmh),
+          widest: "88.8",
         },
         {
           key: "windDir",
@@ -113,6 +137,8 @@ function tableGroups(units: UserPreferences): Group[] {
           text: true,
           has: (r) => r.windDirDeg !== null,
           render: (r) => <Direction degrees={r.windDirDeg} />,
+          // W is the widest letter.
+          widest: <Direction degrees={293} />,
         },
       ],
     },
@@ -129,12 +155,14 @@ function tableGroups(units: UserPreferences): Group[] {
           bold: true,
           has: (r) => r.sigWaveHeightM !== null,
           render: (r) => height(r.sigWaveHeightM),
+          widest: "88.8",
         },
         {
           key: "max",
           label: "Max",
           has: (r) => r.maxWaveHeightM !== null,
           render: (r) => height(r.maxWaveHeightM),
+          widest: "88.8",
         },
         {
           key: "waveDir",
@@ -142,6 +170,7 @@ function tableGroups(units: UserPreferences): Group[] {
           text: true,
           has: (r) => r.waveDirDeg !== null,
           render: (r) => <Direction degrees={r.waveDirDeg} wave />,
+          widest: <Direction degrees={293} wave />,
         },
       ],
     },
@@ -158,12 +187,14 @@ function tableGroups(units: UserPreferences): Group[] {
           bold: true,
           has: (r) => r.sigWavePeriodS !== null,
           render: (r) => fixed(r.sigWavePeriodS),
+          widest: "88.8",
         },
         {
           key: "peakPeriod",
           label: "Peak",
           has: (r) => r.peakWavePeriodS !== null,
           render: (r) => fixed(r.peakWavePeriodS),
+          widest: "88.8",
         },
       ],
     },
@@ -178,12 +209,14 @@ function tableGroups(units: UserPreferences): Group[] {
           label: "Air",
           has: (r) => r.airTempC !== null,
           render: (r) => temperature(r.airTempC),
+          widest: "88.8",
         },
         {
           key: "sea",
           label: "Sea",
           has: (r) => r.seaTempC !== null,
           render: (r) => temperature(r.seaTempC),
+          widest: "88.8",
         },
       ],
     },
@@ -376,6 +409,10 @@ export default function StationHistoryTable({
                 )}
               >
                 Time
+                {/* The longest time, so the column doesn't widen at 10 o'clock. */}
+                <span aria-hidden className={cn(sizer, "font-mono font-medium")}>
+                  12:00 AM
+                </span>
               </th>
               {groups.map((group, groupIndex) => (
                 <th
@@ -417,6 +454,12 @@ export default function StationHistoryTable({
                     )}
                   >
                     {column.label}
+                    <span
+                      aria-hidden
+                      className={cn(sizer, column.bold ? "font-semibold" : "font-normal")}
+                    >
+                      <CellValue column={column} value={column.widest} />
+                    </span>
                   </th>
                 ))
               )}
@@ -489,18 +532,7 @@ export default function StationHistoryTable({
                             zebra
                           )}
                         >
-                          {value === null ? (
-                            <span className="text-muted-foreground/60">–</span>
-                          ) : column.pill ? (
-                            <span
-                              className="-mr-1.5 inline-block rounded-md px-1.5 py-0.5"
-                              style={{ background: column.pill }}
-                            >
-                              {value}
-                            </span>
-                          ) : (
-                            value
-                          )}
+                          <CellValue column={column} value={value} />
                         </td>
                       );
                     })
