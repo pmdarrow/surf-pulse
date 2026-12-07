@@ -42,12 +42,12 @@ describe("pill appearance", () => {
     waveAppearance({ heightM, periodS, dirDeg: null });
 
   it("colours waves blue whatever their size or period", () => {
-    expect(appearance(0.5, 6).tint).toBe("#a8e0ff");
+    expect(appearance(0.5, 6).tint).toBe("var(--wave-fill)");
     expect(appearance(4, 14)).toEqual(appearance(0.5, null));
   });
 
   it("colours wind lavender whatever its speed", () => {
-    expect(windAppearance(5).tint).toBe("#e7e5fa");
+    expect(windAppearance(5).tint).toBe("var(--wind-fill)");
     expect(windAppearance(80)).toEqual(windAppearance(5));
   });
 });

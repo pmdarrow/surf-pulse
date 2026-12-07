@@ -19,6 +19,7 @@ import { historyRangeAt, type HistoryRange } from "@/lib/station-history-range";
 import { observeHistoryScroll, traceHistoryScroll } from "./history-scroll-trace";
 import {
   BLUE_PILL_FILL,
+  WIND_PILL_FILL,
   heightUnit,
   HISTORY_COLORS,
   PERIOD_PILL_SHARE,
@@ -946,13 +947,11 @@ const HistoryPlot = memo(function HistoryPlot({
                   <path
                     key={key}
                     d={area}
-                    // Light enough for the line to stand out. Waves keep the bright blue
-                    // of their pill, a little paler.
-                    fill={
-                      key === "height"
-                        ? `color-mix(in srgb, ${BLUE_PILL_FILL} 65%, var(--card))`
-                        : `color-mix(in oklab, ${HISTORY_COLORS.speed} 13%, var(--card))`
-                    }
+                    // Each area takes its reading card's colour, a little paler, so the chart
+                    // matches the card above it and the line still stands out.
+                    fill={`color-mix(in srgb, ${
+                      key === "height" ? BLUE_PILL_FILL : WIND_PILL_FILL
+                    } 65%, var(--card))`}
                   />
                 )
             )}

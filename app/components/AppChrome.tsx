@@ -34,8 +34,8 @@ export function Brand({ date }: { date: string | null }) {
       >
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#22d3ee" />
-            <stop offset="100%" stopColor="#0891b2" />
+            <stop offset="0%" stopColor="var(--brand-from)" />
+            <stop offset="100%" stopColor="var(--brand-to)" />
           </linearGradient>
         </defs>
         <path d="M4 18 Q8 12, 12 16 T20 14 T28 16" strokeWidth="3" />
@@ -89,7 +89,7 @@ function DatePicker({
             className={cn(
               "text-xs",
               date === selected &&
-                "border-cyan-200 bg-accent text-accent-foreground hover:bg-accent"
+                "border-selected-edge bg-selected text-selected-foreground hover:bg-selected"
             )}
           >
             <Link
@@ -142,7 +142,8 @@ export function DatePill({ viewDate }: { viewDate: ViewDate }) {
         aria-label="Date"
         className={cn(
           "control-surface pointer-events-auto flex h-8 items-center",
-          past && "border-cyan-200! text-accent-foreground [--control-fill:var(--accent)]"
+          past &&
+            "border-selected-edge! text-selected-foreground [--control-fill:var(--selected-bg)]"
         )}
       >
         <PopoverTrigger
@@ -221,8 +222,8 @@ export function TabBar({
           className={cn(
             "control-focus flex h-9 items-center gap-1.5 rounded-full px-4 text-compact leading-none font-semibold whitespace-nowrap",
             key === active
-              ? "bg-accent text-accent-foreground ring-1 ring-cyan-200 ring-inset"
-              : "text-slate-600 hover:bg-foreground/5"
+              ? "bg-selected text-selected-foreground ring-1 ring-selected-edge ring-inset"
+              : "text-muted-foreground hover:bg-foreground/5"
           )}
         >
           {icon}

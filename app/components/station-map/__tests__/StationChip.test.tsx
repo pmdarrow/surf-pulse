@@ -28,9 +28,9 @@ describe("StationChip readings", () => {
       );
 
     const pill = render(true);
-    expect(pill).toMatch(/data-station-wind="true"[^>]*background:#e7e5fa/);
-    expect(pill).toMatch(/data-station-waves="true"[^>]*background:#a8e0ff/);
-    expect(render(false)).toMatch(/data-station-surface="true"[^>]*background:#a8e0ff/);
+    expect(pill).toMatch(/data-station-wind="true"[^>]*background:var\(--wind-fill\)/);
+    expect(pill).toMatch(/data-station-waves="true"[^>]*background:var\(--wave-fill\)/);
+    expect(render(false)).toMatch(/data-station-surface="true"[^>]*background:var\(--wave-fill\)/);
   });
 
   it("marks a favourite with a star", () => {

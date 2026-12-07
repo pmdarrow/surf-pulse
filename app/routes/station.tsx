@@ -156,8 +156,8 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
                 className={cn(
                   "control-focus flex h-8 items-center rounded-full px-3.5 text-compact leading-none font-semibold",
                   option === view
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:text-foreground"
+                    ? "bg-segment text-segment-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {label}

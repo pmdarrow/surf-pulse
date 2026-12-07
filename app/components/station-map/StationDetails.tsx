@@ -203,7 +203,7 @@ export function StationDetails({
             aria-expanded={expanded}
             onClick={() => snapTo(expanded ? "half" : "full")}
           >
-            <span className="pointer-events-none h-1 w-10 rounded-full bg-slate-300" />
+            <span className="pointer-events-none h-1 w-10 rounded-full bg-border" />
           </button>
           <CardHeader className={`gap-x-2 px-0 ${panelPadding}`}>
             <div className="min-w-0">

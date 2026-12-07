@@ -15,10 +15,12 @@ import {
 } from "@/components/station-map/scales";
 import { SwellChevrons } from "@/components/station-map/SwellChevrons";
 
-const label = "text-2xs leading-4 font-medium whitespace-nowrap text-slate-600";
+const label = "text-2xs leading-4 font-medium whitespace-nowrap text-muted-foreground";
 const figure = "text-lg leading-6 font-bold tracking-[-0.01em] whitespace-nowrap";
-const unit = "ml-0.5 text-2xs font-semibold";
-const tile = "flex shrink-0 overflow-hidden rounded-lg border border-[#5e7384]";
+// leading-none keeps the small unit from stretching its figure's line box past the figure's own
+// line height, which would leave the tile a fractional height.
+const unit = "ml-0.5 text-2xs leading-none font-semibold";
+const tile = "flex shrink-0 overflow-hidden rounded-lg border border-tile-edge";
 const cell = "flex flex-col justify-center px-2 py-1.5";
 
 function Reading({ children, suffix }: { children: ReactNode; suffix?: string }) {
@@ -83,7 +85,7 @@ export function ReadingsStrip({
                 // The unit stays on the speed's baseline; the gust sits directly above it.
                 <span className={figure}>
                   {fmtWind(speed, units)}
-                  <span className={cn(unit, "relative inline-block leading-none")}>
+                  <span className={cn(unit, "relative inline-block")}>
                     {windUnit(units)}
                     <span
                       aria-label={`gusting ${fmtWind(gust, units)}`}
@@ -126,7 +128,7 @@ export function ReadingsStrip({
         </div>
       )}
       {(air !== null || sea !== null) && (
-        <div className={cn(tile, "divide-x divide-border border-border bg-card")}>
+        <div className={cn(tile, "divide-x divide-temp-edge border-temp-edge bg-temp")}>
           {(
             [
               ["Air", air],
@@ -136,7 +138,11 @@ export function ReadingsStrip({
             // A land station has no sea temperature, so it gets no Sea cell.
             .flatMap(([name, value]) => (value === null ? [] : [[name, value] as const]))
             .map(([name, value]) => (
-              <div key={name} className={cell}>
+              <div
+                key={name}
+                className={cell}
+                style={{ background: name === "Air" ? "var(--air-fill)" : "var(--sea-fill)" }}
+              >
                 <span className={label}>{name}</span>
                 <span className="text-base leading-6 font-bold whitespace-nowrap">
                   {`${value.toFixed(1)}°`}

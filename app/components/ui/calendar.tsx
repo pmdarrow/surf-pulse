@@ -164,7 +164,7 @@ function CalendarDayButton({
       data-range-end={modifiers.range_end}
       data-range-middle={modifiers.range_middle}
       className={cn(
-        "size-9 rounded-full text-compact leading-none font-semibold disabled:pointer-events-none data-[range-end=true]:bg-accent data-[range-end=true]:text-accent-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-start=true]:bg-accent data-[range-start=true]:text-accent-foreground data-[selected-single=true]:bg-accent data-[selected-single=true]:text-accent-foreground data-[selected-single=true]:ring-1 data-[selected-single=true]:ring-cyan-200 data-[selected-single=true]:ring-inset data-[today=true]:not-data-[selected-single=true]:ring-1 data-[today=true]:not-data-[selected-single=true]:ring-border data-[today=true]:not-data-[selected-single=true]:ring-inset",
+        "size-9 rounded-full text-compact leading-none font-semibold disabled:pointer-events-none data-[range-end=true]:bg-accent data-[range-end=true]:text-accent-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-start=true]:bg-accent data-[range-start=true]:text-accent-foreground data-[selected-single=true]:bg-selected data-[selected-single=true]:text-selected-foreground data-[selected-single=true]:ring-1 data-[selected-single=true]:ring-selected-edge data-[selected-single=true]:ring-inset data-[today=true]:not-data-[selected-single=true]:ring-1 data-[today=true]:not-data-[selected-single=true]:ring-border data-[today=true]:not-data-[selected-single=true]:ring-inset",
         defaultClassNames.day,
         className
       )}

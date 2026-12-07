@@ -11,10 +11,6 @@
   --shadow-control: 0 0 0 1px rgb(15 23 42 / 0.06), 0 3px 8px rgb(15 23 42 / 0.13);
   /* Cast upwards, for a sheet rising from the bottom of the screen. */
   --shadow-sheet: 0 -8px 30px rgb(15 23 42 / 0.18);
-  /* The gold star that marks a saved station, and the pale gold badge it sits on. */
-  --color-star: #f0a500;
-  --color-star-tint: #fef3c7; /* amber-100 */
-  --color-star-edge: #fcd34d; /* amber-300 */
   --drop-shadow-station-position: 0 1px 2px color-mix(in srgb, var(--foreground) 30%, transparent);
 }
 
@@ -25,6 +21,32 @@
   background-color: var(--control-fill);
   box-shadow: var(--shadow-control);
   backdrop-filter: blur(12px);
+}
+
+/* The map's stand-in while it loads: its water colour, with a soft band of light sweeping across. */
+@utility map-loading {
+  background-color: var(--map-water);
+  background-image: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgb(255 255 255 / 0.3) 50%,
+    transparent 65%
+  );
+  background-size: 250% 100%;
+  animation: map-shimmer 2.4s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes map-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
 }
 
 @utility control-focus {
@@ -76,7 +98,7 @@
  */
 @utility shadow-station-chip {
   box-shadow:
-    inset 0 0 0 1px var(--station-outline, #5e7384),
+    inset 0 0 0 1px var(--station-outline, var(--chip-edge)),
     0 1px 2px rgb(15 23 42 / 0.21),
     0 2px 5px rgb(15 23 42 / 0.13);
 }
@@ -113,6 +135,27 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-selected: var(--selected-bg);
+  --color-selected-foreground: var(--selected-fg);
+  --color-selected-edge: var(--selected-edge);
+  --color-segment: var(--segment-bg);
+  --color-segment-foreground: var(--segment-fg);
+  --color-action: var(--action-bg);
+  --color-action-foreground: var(--action-fg);
+  --color-action-edge: var(--action-edge);
+  --color-card-edge: var(--card-edge);
+  --color-star: var(--star);
+  --color-star-tint: var(--star-tint);
+  --color-star-edge: var(--star-edge);
+  --color-remove: var(--remove-bg);
+  --color-remove-foreground: var(--remove-fg);
+  --color-remove-edge: var(--remove-edge);
+  --color-temp: var(--temp-fill);
+  --color-temp-edge: var(--temp-edge);
+  --shadow-card: var(--card-shadow);
+  --color-accent-edge: var(--accent-edge);
+  --color-tile-edge: var(--tile-edge);
+  --color-zebra: var(--zebra);
   --color-station-buoy: var(--station-buoy);
   --color-station-land: var(--station-land);
   --color-sidebar: var(--sidebar);
@@ -134,28 +177,101 @@
   --card-foreground: var(--foreground);
   --popover: #ffffff; /* white */
   --popover-foreground: var(--foreground);
-  --primary: #06b6d4; /* cyan-500 */
+  --primary: #0fb5c9; /* tropical aqua */
   --primary-foreground: #f8fafc; /* slate-50 */
   --secondary: #e2e8f0; /* slate-200 */
   --secondary-foreground: var(--foreground);
   --muted: #f1f5f9; /* slate-100 */
   --muted-foreground: #475569; /* slate-600 */
-  --accent: #cffafe; /* cyan-100 */
-  --accent-foreground: #155e75; /* cyan-800 */
+  --accent: #d4f6fa;
+  --accent-foreground: #0b5560;
   --destructive: #dc2626; /* red-600 */
   --border: #cbd5e1; /* slate-300 */
   --input: #cbd5e1; /* slate-300 */
-  --ring: #22d3ee; /* cyan-400 */
+  --ring: #4fdcec;
   --station-buoy: #0284c7; /* sky-600 */
   --station-land: #ea580c; /* orange-600 */
   --sidebar: #f1f5f9; /* slate-100 */
   --sidebar-foreground: var(--foreground);
-  --sidebar-primary: #0891b2; /* cyan-600 */
+  --sidebar-primary: #0a9fb4;
   --sidebar-primary-foreground: #f8fafc; /* slate-50 */
   --sidebar-accent: #e0f2fe; /* sky-100 */
   --sidebar-accent-foreground: #0c4a6e; /* sky-900 */
   --sidebar-border: #cbd5e1; /* slate-300 */
-  --sidebar-ring: #0891b2; /* cyan-600 */
+  --sidebar-ring: #0a9fb4;
+
+  /*
+   * How "selected" looks (nav tab, chosen date), the Chart/Table toggle, the main action
+   * button (Done), toasts, cards and the outlines on reading tiles. Selected tabs, the toggle,
+   * Done and toasts share one tropical aqua with deep teal text.
+   */
+  --accent-edge: #a9ecf4;
+  --selected-bg: #7fe3f0;
+  --selected-fg: #064e57;
+  --selected-edge: transparent;
+  --segment-bg: var(--selected-bg);
+  --segment-fg: var(--selected-fg);
+  --action-bg: var(--selected-bg);
+  --action-fg: var(--selected-fg);
+  --action-edge: transparent;
+  /* The toast wears the selected tab's aqua, with a white Undo. */
+  --toast-bg: var(--selected-bg);
+  --toast-fg: var(--selected-fg);
+  --toast-edge: transparent;
+  --toast-action-bg: #ffffff;
+  --toast-action-fg: var(--selected-fg);
+  --toast-weight: 500;
+  --toast-shadow: 0 8px 24px -6px rgb(15 23 42 / 0.18), 0 2px 6px rgb(15 23 42 / 0.06);
+  --card-edge: color-mix(in srgb, var(--border) 80%, transparent);
+  --card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  /* Air and Sea are secondary readings: a quiet slate grey, dark enough to read on the station
+     page's pale background, with colour kept for their chart lines. */
+  --temp-fill: #e9eef4;
+  --air-fill: var(--temp-fill);
+  --sea-fill: var(--temp-fill);
+  --temp-edge: transparent;
+  /* The star that marks a saved station, and the pale badge it sits on. */
+  --star: #f0a500;
+  --star-tint: #fef3c7; /* amber-100 */
+  --star-edge: #fcd34d; /* amber-300 */
+  /* The round minus button that removes a station in edit mode. */
+  --remove-bg: #dc2626; /* red-600 */
+  --remove-fg: #ffffff;
+  --remove-edge: transparent;
+  /* The logo's gradient, in the same aqua as the title. */
+  --brand-from: #4fdcec;
+  --brand-to: #0a9fb4;
+  /* Reading tiles have no outline, so readings are plain colour blocks. */
+  --tile-edge: transparent;
+  /* Map chips keep a firm outline in a darker shade of their ink, so they stand off the map. */
+  --chip-edge: color-mix(in srgb, var(--pill-ink) 62%, transparent);
+  --zebra: #f3fcfd;
+
+  /* Reading colours: pastel fills for chips and tiles, deeper lines for charts. */
+  --pill-ink: #334155; /* slate-700 */
+  --wind-fill: #e7e5fa;
+  --wave-fill: #a8e0ff;
+  --period-color: #cc009c;
+  --period-fill: color-mix(in srgb, var(--period-color) 16%, var(--card));
+  --chart-speed: #4836dc;
+  --chart-gust: #c91d62;
+  --chart-height: #0070c4;
+  --chart-air: #e11d48;
+  --chart-sea: #0784a3;
+
+  /* The map: white-sand land and muted teal water, deep enough that land and sea read apart. */
+  --map-land: #efeee9;
+  --map-water: #9fcdd6;
+  --map-water-deep: #659bb0;
+  --map-river: #9fcdd6;
+  --map-green: #d3e6cf;
+  --map-wood: #b2cfb8;
+  --map-sand: #f1e8d4;
+  --map-road: #ffffff;
+  --map-road-casing: #d3dbe0;
+  --map-boundary: #8a96a3;
+  --map-label: #1f3a44;
+  --map-water-label: #1d5c66;
 }
 
 @layer base {
@@ -181,7 +297,7 @@
     .station-map-document,
     .station-map-document body {
       /* Older Android Chrome uses the page background for its opaque gesture bar. */
-      background-color: var(--map-navigation-background, #aecfe2);
+      background-color: var(--map-navigation-background, var(--map-water, #aecfe2));
     }
   }
 

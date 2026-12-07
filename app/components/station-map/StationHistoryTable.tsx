@@ -442,7 +442,7 @@ export default function StationHistoryTable({
           </thead>
           <tbody>
             {rows.map(({ time, reading, day, newDay }, rowIndex) => {
-              const zebra = rowIndex % 2 === 1 ? "bg-[#f3fcfd]" : "bg-card";
+              const zebra = rowIndex % 2 === 1 ? "bg-zebra" : "bg-card";
               return [
                 newDay && (
                   <tr

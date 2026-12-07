@@ -58,21 +58,22 @@ export function waveHeightColor(heightM: number | null): string {
 /** Chip background strength: enough to read the colour at a glance; much higher and yellow/orange get heavy. */
 const READING_TINT_SHARE = 0.3;
 
-export const BLUE_PILL_FILL = "#a8e0ff";
-export const WIND_PILL_FILL = "#e7e5fa";
-export const PERIOD_PILL_COLOR = "#cc009c";
+// Reading colours come from the CSS variables in app/app.css.
+export const BLUE_PILL_FILL = "var(--wave-fill)";
+export const WIND_PILL_FILL = "var(--wind-fill)";
+export const PERIOD_PILL_COLOR = "var(--period-color)";
 /** Share of the period colour mixed into a pill or tile background. */
 export const PERIOD_PILL_SHARE = 0.16;
-export const PERIOD_PILL_FILL = `color-mix(in srgb, ${PERIOD_PILL_COLOR} ${PERIOD_PILL_SHARE * 100}%, var(--card))`;
-export const STATION_PILL_INK = "#334155";
+export const PERIOD_PILL_FILL = "var(--period-fill)";
+export const STATION_PILL_INK = "var(--pill-ink)";
 
 export const HISTORY_COLORS = {
-  speed: "#4836dc",
-  gust: "#c91d62",
-  height: "#0070c4",
+  speed: "var(--chart-speed)",
+  gust: "var(--chart-gust)",
+  height: "var(--chart-height)",
   period: PERIOD_PILL_COLOR,
-  air: "#e11d48",
-  sea: "#0784a3",
+  air: "var(--chart-air)",
+  sea: "var(--chart-sea)",
 };
 
 function readingTint(color: string): string {

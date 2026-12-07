@@ -12,9 +12,10 @@ const buttonVariants = cva(
         default: "control-interaction control-surface",
         ghost: "control-interaction rounded-full",
         // The main action on a page.
-        dark: "rounded-full bg-slate-900 font-semibold text-white hover:bg-slate-800",
+        dark: "rounded-full bg-action font-semibold text-action-foreground ring-1 ring-action-edge ring-inset hover:bg-action/90",
         outline: "rounded-full border border-border bg-card font-semibold hover:bg-muted",
-        destructive: "rounded-full bg-red-600 text-white hover:bg-red-700",
+        destructive:
+          "rounded-full bg-remove text-remove-foreground ring-1 ring-remove-edge ring-inset hover:bg-remove/90",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

@@ -1,8 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import { Brand, HeaderControls, TabBar } from "@/components/AppChrome";
+import { MapLoading } from "@/components/station-map/MapLoading";
 import { StationMap } from "@/components/station-map/StationMap";
-import { Spinner } from "@/components/ui/spinner";
 import { useAppState, type MapReturn } from "@/lib/app-state";
 import type { MapStation } from "@/lib/station-map";
 import { mapPath, type HistoryView } from "@/lib/urls";
@@ -136,10 +136,8 @@ export function MapScreen({
         />
       ) : (
         // The page appears at once; the map is built when its stations arrive.
-        <div className="relative min-h-0 flex-1 bg-muted">
-          <div className="pointer-events-none absolute bottom-[calc(0.5rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.5rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] flex size-9 items-center justify-center text-slate-500">
-            <Spinner aria-label="Loading map" />
-          </div>
+        <div className="relative min-h-0 flex-1">
+          <MapLoading />
         </div>
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-[calc(0.75rem+var(--map-content-bottom-inset))] z-20 flex justify-center md:hidden">

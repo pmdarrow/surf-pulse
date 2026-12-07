@@ -8,7 +8,6 @@ import {
   type ComponentType,
 } from "react";
 import { createPortal } from "react-dom";
-import { LoaderCircle } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -26,6 +25,8 @@ import { labelAppearance, labelZoomState, visibleStationLabels } from "./label-p
 import { enableMacTrackpadZoom } from "./mac-trackpad-zoom";
 import { mapHeaderClearance } from "./map-insets";
 import { addBathymetry, addLandCover, BATHYMETRY_SOURCE, LAND_COVER_SOURCE } from "./map-relief";
+import { MapLoading } from "./MapLoading";
+import { applyMapColours } from "./map-colours";
 import { minimumStationPan } from "./selection-pan";
 import {
   loadStationHistoryCharts,
@@ -334,6 +335,7 @@ export function StationMap({
           setError(null);
           addLandCover(map);
           addBathymetry(map);
+          applyMapColours(map);
         });
         map.on("error", (event) => {
           if (
@@ -635,16 +637,8 @@ export function StationMap({
           station.id
         );
       })}
-      {/* Loading is a quiet spinner in the corner opposite the info button. */}
-      {loading && !error && (
-        <p
-          role="status"
-          className="pointer-events-none absolute bottom-[calc(0.5rem+var(--map-corner-inset,var(--map-content-bottom-inset)))] left-[max(calc(0.5rem+var(--map-corner-inset,0px)),env(safe-area-inset-left,0px))] z-10 flex size-9 items-center justify-center text-slate-500"
-        >
-          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-          <span className="sr-only">Loading map…</span>
-        </p>
-      )}
+      {/* Until the map draws, its water shimmers in its place, then fades to the real map. */}
+      <MapLoading done={!loading || !!error} />
       {/* A problem needs words. On phones the notice sits above the tab bar. */}
       {error && (
         <p

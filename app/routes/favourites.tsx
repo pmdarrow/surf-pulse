@@ -117,7 +117,7 @@ function readingTime(station: MapStation, { date, today, timeZone }: ViewDate) {
   return station.stale ? `${label} · stale` : label;
 }
 
-const card = "block rounded-2xl border border-border/80 bg-card p-3 shadow-sm";
+const card = "block rounded-2xl border border-card-edge bg-card p-3 shadow-card";
 
 export default function Favourites({ loaderData }: Route.ComponentProps) {
   const { stations, viewDate } = loaderData;
@@ -302,7 +302,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                           type="button"
                           aria-label={`Reorder ${station.name}. Drag, or use the up and down arrow keys`}
                           // Negative margins keep the larger touch target from making the row taller.
-                          className="control-focus -my-1.5 -mr-2 ml-auto flex size-9 shrink-0 cursor-grab touch-none items-center justify-center self-center rounded-full text-slate-500 select-none [-webkit-tap-highlight-color:transparent] hover:bg-muted active:cursor-grabbing"
+                          className="control-focus -my-1.5 -mr-2 ml-auto flex size-9 shrink-0 cursor-grab touch-none items-center justify-center self-center rounded-full text-muted-foreground select-none [-webkit-tap-highlight-color:transparent] hover:bg-muted active:cursor-grabbing"
                           onPointerDown={(event) => startDrag(event, station.id, index)}
                           onPointerMove={moveDrag}
                           onPointerUp={endDrag}
@@ -324,7 +324,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                     to={stationPath(station, { view: stationView, date })}
                     className={cn(
                       card,
-                      "control-focus transition-shadow hover:shadow-md active:bg-slate-50"
+                      "control-focus transition-shadow hover:shadow-md active:bg-muted"
                     )}
                   >
                     <div className="flex items-baseline gap-2">
@@ -335,7 +335,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                         {readingTime(station, viewDate)}
                       </span>
                       <ChevronRight
-                        className="ml-auto size-5 shrink-0 self-center text-slate-900"
+                        className="ml-auto size-5 shrink-0 self-center text-foreground"
                         aria-hidden
                       />
                     </div>
@@ -351,7 +351,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
         {(edit || list.length > 0) && (
           <Link
             to={mapPath(null, { date })}
-            className="control-focus mt-3 flex h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-400 text-sm font-semibold text-slate-700 hover:bg-card"
+            className="control-focus mt-3 flex h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-muted-foreground/50 text-sm font-semibold text-muted-foreground hover:bg-card"
           >
             <Plus className="size-4" aria-hidden />
             Add stations from the map
