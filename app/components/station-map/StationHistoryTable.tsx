@@ -206,7 +206,7 @@ const stickySecond = (fill: boolean) =>
   cn("sticky z-20", fill ? "top-[calc(2.375rem-1px)]" : "top-[calc(2rem-1px)]");
 const filler = "hidden w-full p-0 md:table-cell";
 const dayCell =
-  "border-b border-b-border bg-muted p-0 text-left text-xs font-semibold text-muted-foreground";
+  "border-y border-y-border bg-muted p-0 text-left text-xs font-semibold text-muted-foreground";
 const dayLabel = "left-0 inline-block pr-4 pl-[var(--history-gutter,1rem)]";
 
 /**
@@ -246,15 +246,23 @@ export default function StationHistoryTable({
       const time = Date.parse(reading.timestamp);
       if (Number.isFinite(time) && time >= start) byTime.set(time, reading);
     }
-    const rows = [...byTime.entries()]
-      .sort(([a], [b]) => b - a)
-      .map(([time, reading], index, sorted) => ({
-        time,
-        reading,
-        day: dayKey(time),
-        // A divider goes above the first reading of each day.
-        newDay: index === 0 || dayKey(sorted[index - 1][0]) !== dayKey(time),
-      }));
+    const sorted = [...byTime.entries()].sort(([a], [b]) => b - a);
+    const rows: {
+      time: number;
+      reading: Reading;
+      day: string;
+      newDay: boolean;
+      striped: boolean;
+    }[] = [];
+    for (const [time, reading] of sorted) {
+      const day = dayKey(time);
+      const previous = rows.at(-1);
+      // A divider goes above the first reading of each day.
+      const newDay = !previous || previous.day !== day;
+      // Stripes start afresh under each day, so its first reading is always plain.
+      const striped = !newDay && !previous.striped;
+      rows.push({ time, reading, day, newDay, striped });
+    }
     const next = historyRangeAt(start - 1, initialStart, Date.parse(history.oldest ?? ""));
     return { rows, olderRange: next && Date.parse(next.start) < start ? next : null };
   }, [history, olderPages]);
@@ -431,7 +439,7 @@ export default function StationHistoryTable({
               <tr className="h-7 md:hidden">
                 <th
                   colSpan={columnCount}
-                  className={cn(dayCell, "sticky top-[calc(4.125rem-1px)] z-20")}
+                  className={cn(dayCell, "sticky top-[calc(4.125rem-1px)] z-20 border-t-0")}
                 >
                   <span className={cn(dayLabel, "sticky")}>
                     {dayFormat.format(topDay ?? rows[0].time)}
@@ -441,8 +449,8 @@ export default function StationHistoryTable({
             )}
           </thead>
           <tbody>
-            {rows.map(({ time, reading, day, newDay }, rowIndex) => {
-              const zebra = rowIndex % 2 === 1 ? "bg-zebra" : "bg-card";
+            {rows.map(({ time, reading, day, newDay, striped }, rowIndex) => {
+              const zebra = striped ? "bg-zebra" : "bg-card";
               return [
                 newDay && (
                   <tr
@@ -456,6 +464,8 @@ export default function StationHistoryTable({
                       scope="rowgroup"
                       className={cn(
                         dayCell,
+                        // The first day sits right under the header, whose own line is its top.
+                        rowIndex === 0 && "border-t-0",
                         // In its own scroll area the day stays pinned under the header
                         // until the next day reaches it.
                         fill
@@ -472,7 +482,7 @@ export default function StationHistoryTable({
                     scope="row"
                     className={cn(
                       timeEdge,
-                      "border-b border-b-border/60 pr-2.5 pl-[var(--history-gutter,1rem)] text-left font-mono text-sm font-medium whitespace-nowrap",
+                      "pr-2.5 pl-[var(--history-gutter,1rem)] text-left font-mono text-sm font-medium whitespace-nowrap",
                       zebra
                     )}
                   >
@@ -485,7 +495,7 @@ export default function StationHistoryTable({
                         <td
                           key={column.key}
                           className={cn(
-                            "border-b border-b-border/60 px-2.5 whitespace-nowrap",
+                            "px-2.5 whitespace-nowrap",
                             index === 0 && groupIndex > 0 && groupEdge,
                             !column.text && "text-right",
                             column.bold && "font-semibold",
@@ -508,7 +518,7 @@ export default function StationHistoryTable({
                       );
                     })
                   )}
-                  <td aria-hidden className={cn("border-b border-b-border/60", filler, zebra)} />
+                  <td aria-hidden className={cn(filler, zebra)} />
                 </tr>,
               ];
             })}

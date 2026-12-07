@@ -253,7 +253,7 @@
   --tile-edge: transparent;
   /* Map chips keep a firm outline in a darker shade of their ink, so they stand off the map. */
   --chip-edge: color-mix(in srgb, var(--pill-ink) 62%, transparent);
-  --zebra: #f3fcfd;
+  --zebra: #eaf8fa;
 
   /* Reading colours: pastel fills for chips and tiles, deeper lines for charts. */
   --pill-ink: #334155; /* slate-700 */
