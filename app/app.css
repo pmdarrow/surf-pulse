@@ -24,6 +24,12 @@
 }
 
 /* The map's stand-in while it loads: its water colour, with a soft band of light sweeping across. */
+/*
+ * The map's stand-in while it loads: its water colour, with a soft band of light sweeping across.
+ * The band sits in the middle of a tile twice the screen's width that repeats sideways; moving
+ * it exactly one tile each cycle, at a steady speed, makes the loop seamless, and the gap
+ * between bands gives a short rest between sweeps.
+ */
 @utility map-loading {
   background-color: var(--map-water);
   background-image: linear-gradient(
@@ -32,20 +38,22 @@
     rgb(255 255 255 / 0.3) 50%,
     transparent 65%
   );
-  background-size: 250% 100%;
-  animation: map-shimmer 2.4s ease-in-out infinite;
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  animation: map-shimmer 2.8s linear infinite;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
 }
 
+/* With a tile twice the box's width, -200% moves it exactly one tile to the right. */
 @keyframes map-shimmer {
   from {
-    background-position: 100% 0;
+    background-position: 0% 0;
   }
   to {
-    background-position: 0% 0;
+    background-position: -200% 0;
   }
 }
 
