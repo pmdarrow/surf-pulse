@@ -19,7 +19,7 @@ const headings = (station: MapStation) => ({
 });
 
 /** Holds the place of the charts or the table while they load. */
-export function StationHistorySkeleton({
+function StationHistorySkeleton({
   station,
   view,
   gutter = "",

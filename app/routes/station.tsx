@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-import { Await, Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { drizzle } from "drizzle-orm/d1";
 import { ChevronLeft } from "lucide-react";
 import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
@@ -8,10 +7,7 @@ import { Button } from "@/components/ui/button";
 // Bundled with the page rather than fetched on first use, so the charts can draw as soon as
 // the page starts up.
 import StationHistoryCharts from "@/components/station-map/StationHistoryCharts";
-import {
-  StationHistorySkeleton,
-  StationHistoryView,
-} from "@/components/station-map/StationHistoryView";
+import { StationHistoryView } from "@/components/station-map/StationHistoryView";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { formatCompactElapsedTime } from "@/lib/formatting";
 import { useAppState } from "@/lib/app-state";
@@ -35,21 +31,15 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const now = new Date();
   const viewDate = resolveViewDate(request, now);
   const window = viewDate.date ? noonWindow(viewDate.date, viewDate.timeZone) : undefined;
-  const [station] = await loadStationSnapshot(
-    db,
-    [tracked],
-    window ? new Date(window.end) : now,
-    window
-  );
-  if (!station) throw new Response("Station not found", { status: 404 });
-
   // A past day's history runs to the end of that day and opens centred on noon.
   const until = viewDate.date ? new Date(dayEnd(viewDate.date, viewDate.timeZone)) : null;
-  // The readings follow the rest of the page in the same response, so the header shows
-  // without waiting for them. If they fail, the page asks for them again itself.
-  const history = loadHistoryPage(db, tracked, until && until < now ? until : now).catch(
-    () => null
-  );
+  // The readings are the page, so it waits for them rather than showing a placeholder.
+  // Both lookups run at once. If the readings fail, the page asks for them again itself.
+  const [[station], history] = await Promise.all([
+    loadStationSnapshot(db, [tracked], window ? new Date(window.end) : now, window),
+    loadHistoryPage(db, tracked, until && until < now ? until : now).catch(() => null),
+  ]);
+  if (!station) throw new Response("Station not found", { status: 404 });
 
   return {
     station,
@@ -196,33 +186,19 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
             !table && "py-3"
           )}
         >
-          <Suspense
+          <StationHistoryView
             key={`${station.id}:${until ?? "now"}`}
-            fallback={
-              <StationHistorySkeleton
-                station={station}
-                view={view}
-                gutter="px-[var(--history-gutter)]"
-              />
-            }
-          >
-            <Await resolve={history}>
-              {(initialHistory) => (
-                <StationHistoryView
-                  station={station}
-                  units={preferences}
-                  view={view}
-                  until={until}
-                  centerTime={noon ?? undefined}
-                  gutter="px-[var(--history-gutter)]"
-                  fill
-                  initialHistory={initialHistory}
-                  charts={StationHistoryCharts}
-                  timeZone={viewDate.timeZone}
-                />
-              )}
-            </Await>
-          </Suspense>
+            station={station}
+            units={preferences}
+            view={view}
+            until={until}
+            centerTime={noon ?? undefined}
+            gutter="px-[var(--history-gutter)]"
+            fill
+            initialHistory={history}
+            charts={StationHistoryCharts}
+            timeZone={viewDate.timeZone}
+          />
         </div>
       </div>
 
