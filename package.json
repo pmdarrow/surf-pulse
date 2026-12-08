@@ -23,7 +23,8 @@
     "postinstall": "npm run cloudflare-typegen",
     "preview": "npm run build && vite preview",
     "typecheck": "npm run cloudflare-typegen && react-router typegen && tsc -b",
-    "prepare": "husky"
+    "prepare": "husky",
+    "import-history": "tsx scripts/import-history.ts"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "^2.2.1",

@@ -32,6 +32,7 @@
 
 import type { ObservationData, StationInfo } from "./base";
 import { msToKmh, parseFloat, parseInt, parseTimestamp } from "./parsing";
+import { withinRange } from "./history";
 
 const SOURCE = "ndbc" as const;
 
@@ -87,15 +88,18 @@ function getValue(columns: string[], row: string[], name: string): string | unde
  * @returns Date object in UTC, or undefined if parsing fails.
  */
 function parseNdbcTimestamp(columns: string[], row: string[]): Date | undefined {
-  const year = getValue(columns, row, "#YY") ?? getValue(columns, row, "YY");
+  let year =
+    getValue(columns, row, "#YY") ?? getValue(columns, row, "YY") ?? getValue(columns, row, "YYYY");
   const month = getValue(columns, row, "MM");
   const day = getValue(columns, row, "DD");
   const hour = getValue(columns, row, "hh");
-  const minute = getValue(columns, row, "mm");
+  // Archive files before 2005 have no minute column; those reports are on the hour.
+  const minute = columns.includes("mm") ? getValue(columns, row, "mm") : "00";
 
   if (!year || !month || !day || !hour || !minute) {
     return undefined;
   }
+  if (year.length === 2) year = `19${year}`;
 
   // Construct ISO 8601 string (NDBC times are UTC)
   const isoString = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T${hour.padStart(2, "0")}:${minute.padStart(2, "0")}:00Z`;
@@ -294,4 +298,106 @@ export async function listStations(options?: {
   } catch {
     return [];
   }
+}
+
+/**
+ * Archive files mark missing values with runs of 9s (99.00, 999, 9999.0)
+ * rather than "MM". Each of these is far outside what the column can hold.
+ */
+const ARCHIVE_MISSING: Record<string, number> = {
+  WDIR: 999,
+  WSPD: 99,
+  GST: 99,
+  WVHT: 99,
+  DPD: 99,
+  APD: 99,
+  MWD: 999,
+  PRES: 9999,
+  ATMP: 999,
+  WTMP: 999,
+  DEWP: 999,
+};
+
+function clearArchiveMissing(columns: string[], row: string[]): string[] {
+  return row.map((value, index) => {
+    const missing = ARCHIVE_MISSING[columns[index]];
+    return missing !== undefined && Number(value) === missing ? MISSING : value;
+  });
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Fetch a text file, unzipping it if it is gzipped. Returns null when it doesn't exist. */
+async function fetchArchiveText(url: string): Promise<string | null> {
+  const response = await fetch(url);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  if (!url.endsWith(".gz")) return response.text();
+  const unzipped = response.body!.pipeThrough(new DecompressionStream("gzip"));
+  return new Response(unzipped).text();
+}
+
+function parseArchiveFile(stationId: string, text: string): ObservationData[] {
+  // Files before 2007 call wind direction "WD" and pressure "BAR".
+  const [header, rows] = parseNdbcText(text);
+  const columns = header.map((name) => ({ WD: "WDIR", BAR: "PRES" })[name] ?? name);
+  return rows
+    .filter((row) => row.length === columns.length)
+    .map((row) => parseStandardMetData(stationId, columns, clearArchiveMissing(columns, row)));
+}
+
+/**
+ * Fetch a buoy's past observations in [from, to).
+ *
+ * NDBC publishes a file per finished year, a file per finished month of the
+ * current year (until the year is archived), and the last 45 days in realtime2.
+ * Some stations, such as those NERACOOS runs, only have the realtime file.
+ */
+export async function fetchBuoyHistory(
+  stationId: string,
+  from: Date,
+  to: Date
+): Promise<ObservationData[]> {
+  const base = "https://www.ndbc.noaa.gov/data";
+  const byTime = new Map<number, ObservationData>();
+  const add = (observations: ObservationData[]) => {
+    for (const observation of observations) {
+      const time = observation.timestamp?.getTime();
+      if (time !== undefined && !byTime.has(time)) byTime.set(time, observation);
+    }
+  };
+
+  for (let year = from.getUTCFullYear(); year <= to.getUTCFullYear(); year++) {
+    const yearly = await fetchArchiveText(
+      `${base}/historical/stdmet/${stationId.toLowerCase()}h${year}.txt.gz`
+    );
+    if (yearly !== null) {
+      add(parseArchiveFile(stationId, yearly));
+      continue;
+    }
+    for (let month = 0; month < 12; month++) {
+      const start = new Date(Date.UTC(year, month, 1));
+      const end = new Date(Date.UTC(year, month + 1, 1));
+      if (end <= from || start >= to) continue;
+      // Earlier months are zipped and named by month number; the latest is plain.
+      const text =
+        (await fetchArchiveText(
+          `${base}/stdmet/${MONTHS[month]}/${stationId.toLowerCase()}${month + 1}${year}.txt.gz`
+        )) ?? (await fetchArchiveText(`${base}/stdmet/${MONTHS[month]}/${stationId}.txt`));
+      if (text !== null) add(parseArchiveFile(stationId, text));
+    }
+  }
+
+  // The realtime file fills in the weeks not yet in a monthly file.
+  if (to.getTime() > Date.now() - 46 * 86_400_000) {
+    const realtime = await fetchArchiveText(`${base}/realtime2/${stationId}.txt`);
+    if (realtime !== null) {
+      const [columns, rows] = parseNdbcText(realtime);
+      add(rows.map((row) => parseStandardMetData(stationId, columns, row)));
+    }
+  }
+
+  return withinRange([...byTime.values()], from, to).sort(
+    (a, b) => a.timestamp!.getTime() - b.timestamp!.getTime()
+  );
 }

@@ -36,7 +36,8 @@
 
 import type { ObservationData, StationInfo } from "./base";
 import { fetchBuoyData as fetchNdbcBuoyData } from "./ndbc";
-import { parseFloat, parseInt, parseTimestamp } from "./parsing";
+import { msToKmh, parseFloat, parseInt, parseTimestamp } from "./parsing";
+import { erddapRecords, fetchErddapTable, monthRanges, withinRange } from "./history";
 import { kmhToKnots, mToFeet } from "@/lib/formatting";
 
 const SOURCE = "environment_canada" as const;
@@ -58,7 +59,14 @@ function parseSwobXml(xmlText: string, name: string): string | undefined {
 
 /** Preserve the distinct statistics defined in the SWOB-ML product guide. */
 function parseBuoyObservation(stationId: string, xmlText: string): ObservationData {
-  const get = (name: string) => parseSwobXml(xmlText, name);
+  return parseBuoyFields(stationId, (name) => parseSwobXml(xmlText, name));
+}
+
+/** Read buoy fields by their SWOB-ML names, whether from a report or the archive. */
+function parseBuoyFields(
+  stationId: string,
+  get: (name: string) => string | number | null | undefined
+): ObservationData {
   const number = (...names: string[]) => {
     for (const name of names) {
       const value = parseFloat(get(name));
@@ -443,4 +451,249 @@ export async function fetchLandStationData(stationId: string): Promise<Observati
   } catch {
     return null;
   }
+}
+
+/** CIOOS Pacific mirrors the full SWOB buoy reports, back to 2019 or 2021. */
+const BUOY_ARCHIVE_URL = "https://data.cioospacific.ca/erddap/tabledap/ECCC_MSC_BUOYS.json";
+
+/** The SWOB-ML fields parseBuoyFields reads, as named in the archive. */
+const BUOY_ARCHIVE_FIELDS = [
+  "avg_wnd_spd_pst10mts",
+  "max_wnd_spd_pst10mts",
+  "max_avg_wnd_spd_pst10mts",
+  "avg_wnd_dir_pst10mts",
+  "avg_sig_wave_hgt_pst20mts",
+  "sig_wave_hgt_pst20mts",
+  "avg_sig_wave_pd_pst20mts",
+  "sig_wave_pd_pst20mts",
+  "max_wave_hgt_pst20mts",
+  "avg_wave_hgt_pst20mts",
+  "pk_wave_hgt_pst20mts",
+  "avg_max_wave_hgt_pst20mts",
+  "avg_max_wave_pd_pst20mts",
+  "pk_wave_pd_pst20mts",
+  "avg_wave_pd_pst20mts",
+  "avg_pk_wave_dir_pst20mts",
+  "avg_wave_dir_pst20mts",
+  "pk_wave_dir_sprd_pst20mts",
+  "avg_wave_dir_sprd_pst20mts",
+  "avg_air_temp_pst10mts",
+  "avg_sea_sfc_temp_pst10mts",
+  "avg_mslp_pst10mts",
+  "avg_stn_pres_pst10mts",
+];
+
+/** The archive keys buoys by 5-digit WMO ID: "4400488" is "44488". */
+function archiveBuoyId(stationId: string): string {
+  return /^\d{2}00\d{3}$/.test(stationId) ? stationId.slice(0, 2) + stationId.slice(4) : stationId;
+}
+
+/**
+ * DFO's MEDS archive holds hourly readings for the older buoys back to
+ * 1988-2003, with wind, pressure and wave height but no wave direction.
+ */
+const MEDS_ARCHIVE_URL = "https://data.cioospacific.ca/erddap/tabledap/DFO_MEDS_BUOYS.json";
+
+const MEDS_FIELDS = [
+  "Q_FLAG",
+  "VCAR",
+  "VWH",
+  "VTPK",
+  "VTP",
+  "VCMX",
+  "WDIR",
+  "WDIR2",
+  "WSPD",
+  "WSPD2",
+  "GSPD",
+  "GSPD2",
+  "ATMS",
+  "ATMS2",
+  "DRYT",
+  "SSTP",
+];
+
+/** MEDS quality flags 3 and 4 mark the wave record as doubtful or wrong. */
+const MEDS_BAD_WAVES = new Set([3, 4]);
+
+type ArchiveRecord = Record<string, string | number | null>;
+
+/** Read one MEDS record. Values of 10000 or more mean the reading is missing. */
+export function parseMedsRecord(stationId: string, record: ArchiveRecord): ObservationData {
+  const number = (...names: string[]) => {
+    for (const name of names) {
+      const value = parseFloat(record[name]);
+      if (value !== undefined && value < 9999) return value;
+    }
+    return undefined;
+  };
+  const wavesOk = !MEDS_BAD_WAVES.has(Number(record.Q_FLAG));
+
+  return {
+    stationId,
+    source: SOURCE,
+    timestamp: parseTimestamp(record.time),
+    windSpeedKmh: msToKmh(number("WSPD", "WSPD2")),
+    windGustKmh: msToKmh(number("GSPD", "GSPD2")),
+    windDirDeg: number("WDIR", "WDIR2"),
+    sigWaveHeightM: wavesOk ? number("VCAR", "VWH") : undefined,
+    peakWavePeriodS: wavesOk ? number("VTPK", "VTP") : undefined,
+    maxWaveHeightM: wavesOk ? number("VCMX") : undefined,
+    airTempC: number("DRYT"),
+    seaTempC: number("SSTP"),
+    pressureHpa: number("ATMS", "ATMS2"),
+  };
+}
+
+const timeOrder = `&orderBy(${encodeURIComponent('"time"')})`;
+const timeRange = (range: { from: Date; to: Date }) =>
+  `&time>=${range.from.toISOString()}&time<${range.to.toISOString()}`;
+
+async function fetchSwobArchiveMonth(stationId: string, range: { from: Date; to: Date }) {
+  const query =
+    `?time,${BUOY_ARCHIVE_FIELDS.join(",")}` +
+    `&wmo_synop_id=${encodeURIComponent(`"${archiveBuoyId(stationId)}"`)}` +
+    timeRange(range) +
+    timeOrder;
+  const records = erddapRecords(await fetchErddapTable(BUOY_ARCHIVE_URL + query));
+  return records.map((record) =>
+    parseBuoyFields(stationId, (name) => (name === "date_tm" ? record.time : record[name]))
+  );
+}
+
+async function fetchMedsMonth(stationId: string, range: { from: Date; to: Date }) {
+  const query =
+    `?time,${MEDS_FIELDS.join(",")}` +
+    `&STN_ID=${encodeURIComponent(`"C${archiveBuoyId(stationId)}"`)}` +
+    timeRange(range) +
+    timeOrder;
+  const records = erddapRecords(await fetchErddapTable(MEDS_ARCHIVE_URL + query));
+  return records.map((record) => parseMedsRecord(stationId, record));
+}
+
+/**
+ * Fetch a buoy's past reports in [from, to). Each month comes from the full
+ * report archive on CIOOS Pacific (2019 or 2021 onward, wave direction from
+ * 2024), or from the MEDS archive for months it doesn't cover.
+ */
+export async function fetchBuoyHistory(
+  stationId: string,
+  from: Date,
+  to: Date
+): Promise<ObservationData[]> {
+  const results: ObservationData[] = [];
+  for (const range of monthRanges(from, to)) {
+    const reports = await fetchSwobArchiveMonth(stationId, range);
+    results.push(...(reports.length ? reports : await fetchMedsMonth(stationId, range)));
+  }
+  return withinRange(results, from, to);
+}
+
+/** GeoMet's hourly climate archive, which covers land stations for decades. */
+const CLIMATE_API = "https://api.weather.gc.ca/collections";
+
+interface ClimateFeatureCollection<T> {
+  features?: Array<{ properties?: T }>;
+}
+
+interface ClimateStation {
+  CLIMATE_IDENTIFIER?: string;
+  HLY_FIRST_DATE?: string | null;
+}
+
+interface ClimateHour {
+  UTC_DATE?: string;
+  TEMP?: number | null;
+  DEW_POINT_TEMP?: number | null;
+  RELATIVE_HUMIDITY?: number | null;
+  WIND_SPEED?: number | null;
+  WIND_DIRECTION?: number | null;
+  HUMIDEX?: number | null;
+  WINDCHILL?: number | null;
+  PRECIP_AMOUNT?: number | null;
+}
+
+/**
+ * Parse one hour from the climate archive.
+ *
+ * The archive reports wind direction in tens of degrees (36 is north, 0 is calm)
+ * and has no gusts. It gives station pressure rather than sea-level pressure,
+ * so pressure is left out rather than mixed with the live sea-level readings.
+ */
+export function parseClimateHour(stationId: string, hour: ClimateHour): ObservationData {
+  const windTens = parseFloat(hour.WIND_DIRECTION);
+  const windSpeedKmh = parseFloat(hour.WIND_SPEED);
+  return {
+    stationId,
+    source: SOURCE,
+    timestamp: parseTimestamp(hour.UTC_DATE ? `${hour.UTC_DATE}Z` : undefined),
+    airTempC: parseFloat(hour.TEMP),
+    dewPointC: parseFloat(hour.DEW_POINT_TEMP),
+    humidityPct: parseFloat(hour.RELATIVE_HUMIDITY),
+    windSpeedKmh,
+    windDirDeg:
+      windTens === undefined || windTens === 0 || windSpeedKmh === 0
+        ? undefined
+        : (windTens * 10) % 360,
+    humidexC: parseFloat(hour.HUMIDEX),
+    windChillC: parseFloat(hour.WINDCHILL),
+    precip1hrMm: parseFloat(hour.PRECIP_AMOUNT),
+  };
+}
+
+/** Climate IDs for a station, oldest first. Some airports have several. */
+async function climateIdentifiers(stationId: string): Promise<string[]> {
+  const tcId = stationId.toUpperCase().replace(/^C(?=[A-Z0-9]{3}$)/, "");
+  const response = await fetch(
+    `${CLIMATE_API}/climate-stations/items?f=json&TC_IDENTIFIER=${encodeURIComponent(tcId)}&limit=20`
+  );
+  if (!response.ok) throw new Error(`Climate station lookup failed: HTTP ${response.status}`);
+  const data = (await response.json()) as ClimateFeatureCollection<ClimateStation>;
+  return (data.features ?? [])
+    .map((feature) => feature.properties ?? {})
+    .filter((station) => station.CLIMATE_IDENTIFIER)
+    .sort((a, b) => (a.HLY_FIRST_DATE ?? "").localeCompare(b.HLY_FIRST_DATE ?? ""))
+    .map((station) => station.CLIMATE_IDENTIFIER!);
+}
+
+/**
+ * Fetch a land station's past hourly observations in [from, to) from the
+ * climate archive. When a station has several climate IDs, each hour comes
+ * from the first ID that reported it.
+ */
+export async function fetchLandStationHistory(
+  stationId: string,
+  from: Date,
+  to: Date
+): Promise<ObservationData[]> {
+  const tcId = stationId.toUpperCase().startsWith("C")
+    ? stationId.toUpperCase()
+    : "C" + stationId.toUpperCase();
+  const identifiers = await climateIdentifiers(tcId);
+  if (identifiers.length === 0) {
+    throw new Error(`No climate archive station found for ${tcId}`);
+  }
+
+  const byTime = new Map<number, ObservationData>();
+  for (const range of monthRanges(from, to)) {
+    // The archive's UTC_DATE has no zone, so ask for a day either side and trim.
+    const start = new Date(range.from.getTime() - 86_400_000).toISOString().slice(0, 19);
+    const end = new Date(range.to.getTime() + 86_400_000).toISOString().slice(0, 19);
+    for (const identifier of identifiers) {
+      const response = await fetch(
+        `${CLIMATE_API}/climate-hourly/items?f=json&CLIMATE_IDENTIFIER=${identifier}` +
+          `&datetime=${start}/${end}&limit=2000`
+      );
+      if (!response.ok) throw new Error(`Climate archive failed: HTTP ${response.status}`);
+      const data = (await response.json()) as ClimateFeatureCollection<ClimateHour>;
+      for (const feature of data.features ?? []) {
+        const observation = parseClimateHour(tcId, feature.properties ?? {});
+        const time = observation.timestamp?.getTime();
+        if (time !== undefined && !byTime.has(time)) byTime.set(time, observation);
+      }
+    }
+  }
+  return withinRange([...byTime.values()], from, to).sort(
+    (a, b) => a.timestamp!.getTime() - b.timestamp!.getTime()
+  );
 }

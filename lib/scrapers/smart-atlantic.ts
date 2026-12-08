@@ -32,6 +32,7 @@
 import { magvar } from "magvar";
 import type { ObservationData, StationInfo } from "./base";
 import { mmsToMs, msToKmh, parseFloat, parseInt, parseTimestamp } from "./parsing";
+import { fetchErddapTable, monthRanges, withinRange } from "./history";
 
 const SOURCE = "smart_atlantic" as const;
 const HKB_DATASET_ID = "SmartAtlantic_XEOS_hkb_buoy";
@@ -275,6 +276,32 @@ export async function fetchStationData(datasetId: string): Promise<ObservationDa
   } catch {
     return null;
   }
+}
+
+/**
+ * Fetch a station's past observations in [from, to), a month per request.
+ * SmartAtlantic keeps each dataset's full record, back to 2013 for some buoys.
+ */
+export async function fetchStationHistory(
+  datasetId: string,
+  from: Date,
+  to: Date
+): Promise<ObservationData[]> {
+  if (!isSmartAtlanticDataset(datasetId)) {
+    datasetId = `SMA_${datasetId}`;
+  }
+  const { fields, waveDirection } = await getDatasetInfo(datasetId);
+  if (fields.length === 0) return [];
+
+  const results: ObservationData[] = [];
+  for (const range of monthRanges(from, to)) {
+    const url =
+      `https://www.smartatlantic.ca/erddap/tabledap/${datasetId}.json?${fields.join(",")}` +
+      `&time>=${range.from.toISOString()}&time<${range.to.toISOString()}` +
+      `&orderBy(${encodeURIComponent('"time"')})`;
+    results.push(...parseResponse(datasetId, await fetchErddapTable(url), waveDirection));
+  }
+  return withinRange(results, from, to);
 }
 
 /**

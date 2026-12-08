@@ -1,0 +1,245 @@
+/**
+ * Tests for importing past observations from each source's archive.
+ */
+
+import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw/http";
+import { server } from "./setup";
+import { fetchBuoyHistory as fetchEcBuoyHistory, parseClimateHour } from "../environment-canada";
+import { fetchBuoyHistory as fetchNdbcHistory } from "../ndbc";
+import { CANDHIS_STATION, fetchCandhisHistory } from "../candhis";
+import { monthRanges } from "../history";
+
+const gzip = (text: string) =>
+  new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+
+describe("monthRanges", () => {
+  it("splits a range at UTC month boundaries", () => {
+    expect(
+      monthRanges(new Date("2025-01-15T00:00:00Z"), new Date("2025-03-02T00:00:00Z")).map((r) => [
+        r.from.toISOString(),
+        r.to.toISOString(),
+      ])
+    ).toEqual([
+      ["2025-01-15T00:00:00.000Z", "2025-02-01T00:00:00.000Z"],
+      ["2025-02-01T00:00:00.000Z", "2025-03-01T00:00:00.000Z"],
+      ["2025-03-01T00:00:00.000Z", "2025-03-02T00:00:00.000Z"],
+    ]);
+  });
+});
+
+describe("NDBC history", () => {
+  it("reads yearly archives, clearing missing-value markers and old column names", async () => {
+    const yearly = [
+      "YYYY MM DD hh  WD WSPD GST  WVHT  DPD  APD MWD  BAR  ATMP  WTMP  DEWP  VIS",
+      "1995 03 01 00 191  7.5  8.9  2.50  7.7  6.2 999 1018.9   9.0   4.7 999.0 99.0",
+      "1995 03 01 01 999 99.0 99.0 99.00 99.0 99.0 999 9999.0 999.0 999.0 999.0 99.0",
+    ].join("\n");
+    // Old files have one header line; the parser skips a second, so repeat it as units.
+    const text = yearly.replace("\n", "\n#units\n");
+    server.use(
+      http.get("*/data/historical/stdmet/44011h1995.txt.gz", async () =>
+        HttpResponse.arrayBuffer(await gzip(text))
+      )
+    );
+
+    const result = await fetchNdbcHistory(
+      "44011",
+      new Date("1995-03-01T00:00:00Z"),
+      new Date("1995-03-02T00:00:00Z")
+    );
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({
+      timestamp: new Date("1995-03-01T00:00:00Z"),
+      windDirDeg: 191,
+      windSpeedKmh: 27,
+      sigWaveHeightM: 2.5,
+      pressureHpa: 1018.9,
+      waveDirDeg: undefined,
+      dewPointC: undefined,
+    });
+    expect(result[1]).toMatchObject({ windSpeedKmh: undefined, pressureHpa: undefined });
+  });
+
+  it("falls back to monthly files when the year is not archived yet", async () => {
+    const month = [
+      "#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP  VIS  TIDE",
+      "#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC   mi    ft",
+      "2026 10 01 00 00 313  3.9  4.7  1.10 99.00 99.00 999 1019.3  14.9  15.1  14.0 99.0 99.00",
+    ].join("\n");
+    server.use(
+      http.get("*/data/historical/stdmet/*", () => new HttpResponse(null, { status: 404 })),
+      http.get(
+        "*/data/stdmet/Oct/44011102026.txt.gz",
+        () => new HttpResponse(null, { status: 404 })
+      ),
+      http.get("*/data/stdmet/Oct/44011.txt", () => new HttpResponse(month))
+    );
+
+    const result = await fetchNdbcHistory(
+      "44011",
+      new Date("2026-10-01T00:00:00Z"),
+      new Date("2026-10-02T00:00:00Z")
+    );
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        timestamp: new Date("2026-10-01T00:00:00Z"),
+        sigWaveHeightM: 1.1,
+        peakWavePeriodS: undefined,
+      }),
+    ]);
+  });
+});
+
+describe("Environment Canada history", () => {
+  it("reads buoy reports from the archive under the 5-digit WMO ID", async () => {
+    let query = "";
+    server.use(
+      http.get(
+        "https://data.cioospacific.ca/erddap/tabledap/ECCC_MSC_BUOYS.json",
+        ({ request }) => {
+          query = decodeURIComponent(new URL(request.url).search);
+          return HttpResponse.json({
+            table: {
+              columnNames: ["time", "avg_sig_wave_hgt_pst20mts", "avg_pk_wave_dir_pst20mts"],
+              rows: [["2025-07-01T00:00:00Z", 1.2, 183]],
+            },
+          });
+        }
+      )
+    );
+
+    const result = await fetchEcBuoyHistory(
+      "4400488",
+      new Date("2025-07-01T00:00:00Z"),
+      new Date("2025-07-02T00:00:00Z")
+    );
+
+    expect(query).toContain('wmo_synop_id="44488"');
+    expect(result).toEqual([
+      expect.objectContaining({
+        stationId: "4400488",
+        timestamp: new Date("2025-07-01T00:00:00Z"),
+        sigWaveHeightM: 1.2,
+        waveDirDeg: 183,
+      }),
+    ]);
+  });
+
+  it("falls back to the MEDS archive for months the report archive lacks", async () => {
+    let medsQuery = "";
+    server.use(
+      http.get(
+        "https://data.cioospacific.ca/erddap/tabledap/ECCC_MSC_BUOYS.json",
+        () => new HttpResponse(null, { status: 404 })
+      ),
+      http.get(
+        "https://data.cioospacific.ca/erddap/tabledap/DFO_MEDS_BUOYS.json",
+        ({ request }) => {
+          medsQuery = decodeURIComponent(new URL(request.url).search);
+          return HttpResponse.json({
+            table: {
+              columnNames: [
+                "time",
+                "Q_FLAG",
+                "VCAR",
+                "VTPK",
+                "VCMX",
+                "WDIR",
+                "WSPD",
+                "GSPD",
+                "ATMS",
+              ],
+              rows: [
+                ["2010-07-01T00:20:00Z", 1, 1.67, 10.24, 2.8, 238, 5, 10, 1014.3],
+                ["2010-07-01T01:20:00Z", 0, 10000, 10000, null, 190, 2.5, 3, 1008.9],
+                ["2010-07-01T02:20:00Z", 4, 9.5, 3, 12, 200, 2, 2.5, 1008],
+              ],
+            },
+          });
+        }
+      )
+    );
+
+    const result = await fetchEcBuoyHistory(
+      "44258",
+      new Date("2010-07-01T00:00:00Z"),
+      new Date("2010-07-02T00:00:00Z")
+    );
+
+    expect(medsQuery).toContain('STN_ID="C44258"');
+    expect(result[0]).toMatchObject({
+      timestamp: new Date("2010-07-01T00:20:00Z"),
+      sigWaveHeightM: 1.67,
+      peakWavePeriodS: 10.24,
+      maxWaveHeightM: 2.8,
+      windDirDeg: 238,
+      windSpeedKmh: 18,
+      windGustKmh: 36,
+      pressureHpa: 1014.3,
+    });
+    // 10000 marks a missing reading; flag 4 marks the waves as wrong.
+    expect(result[1].sigWaveHeightM).toBeUndefined();
+    expect(result[1].windSpeedKmh).toBe(9);
+    expect(result[2].sigWaveHeightM).toBeUndefined();
+    expect(result[2].windDirDeg).toBe(200);
+  });
+
+  it("converts climate archive wind direction from tens of degrees", () => {
+    expect(
+      parseClimateHour("CAOS", {
+        UTC_DATE: "2025-07-01T04:00:00",
+        WIND_SPEED: 6,
+        WIND_DIRECTION: 36,
+        TEMP: 13.2,
+      })
+    ).toMatchObject({
+      stationId: "CAOS",
+      timestamp: new Date("2025-07-01T04:00:00Z"),
+      windSpeedKmh: 6,
+      windDirDeg: 0,
+      airTempC: 13.2,
+    });
+    expect(parseClimateHour("CAOS", { WIND_SPEED: 0, WIND_DIRECTION: 0 }).windDirDeg).toBe(
+      undefined
+    );
+  });
+});
+
+describe("Candhis history", () => {
+  it("asks the archive view for each month within the station page's session", async () => {
+    const requests: string[] = [];
+    server.use(
+      http.get("https://candhis.cerema.fr/_public_/campagne.php", () =>
+        HttpResponse.html("", { headers: { "Set-Cookie": "PHPSESSID=abc; path=/" } })
+      ),
+      http.post("https://candhis.cerema.fr/_public_/campagne.php", async ({ request }) => {
+        const form = new URLSearchParams(await request.text());
+        requests.push(`${request.headers.get("Cookie")} ${form.get("inputDate")}`);
+        return HttpResponse.html(String.raw`
+          <h4>Campagne  97501 Saint-Pierre et Miquelon</h4>
+          <script>
+            arrDataPHP[0] = eval('[["2025-10-31 23:30",2.3,"<b>H1\/3 (m)<\/b>"],["2025-11-01 00:00",2.4,"<b>H1\/3 (m)<\/b>"]]');
+          </script>`);
+      })
+    );
+
+    const result = await fetchCandhisHistory(
+      CANDHIS_STATION.stationId,
+      new Date("2025-10-31T00:00:00Z"),
+      new Date("2025-11-02T00:00:00Z")
+    );
+
+    expect(requests).toEqual([
+      "PHPSESSID=abc 31/10/2025 - 31/10/2025",
+      "PHPSESSID=abc 01/11/2025 - 01/11/2025",
+    ]);
+    // Each month keeps only its own readings, so nothing is counted twice.
+    expect(result.map((o) => [o.timestamp, o.sigWaveHeightM])).toEqual([
+      [new Date("2025-10-31T23:30:00Z"), 2.3],
+      [new Date("2025-11-01T00:00:00Z"), 2.4],
+    ]);
+  });
+});

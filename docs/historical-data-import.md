@@ -1,6 +1,31 @@
-# Historical Data Import — Environment Canada Buoys
+# Historical Data Import
 
-## Source: CIOOS Pacific ERDDAP (`ECCC_MSC_BUOYS`)
+Past readings are imported with a local script, not the jobs Worker:
+
+```
+npm run import-history -- --from 2025-01-01 [--to 2026-01-01] [--station ndbc:44011] [--remote] [--dry-run]
+```
+
+It defaults to every tracked station, the past year, and the local database. Readings
+already stored are kept, so ranges can overlap and a failed run can be repeated.
+
+| Source                   | Archive                                  | Goes back to               |
+| ------------------------ | ---------------------------------------- | -------------------------- |
+| Environment Canada buoys | CIOOS Pacific ERDDAP, then MEDS (below)  | 1988-2003; 2019 (44488/9)  |
+| Environment Canada land  | GeoMet `climate-hourly`, hourly          | decades                    |
+| NDBC                     | yearly + monthly stdmet files, realtime2 | 1984 (44011), 2003 (44027) |
+| Smart Atlantic           | its ERDDAP, the full record              | 2013-2025 by buoy          |
+| CANDHIS                  | the station page's archive view          | Nov 2011, to last month    |
+| Luna Ocean               | none: the API only serves recent days    | -                          |
+
+Gaps: NDBC 44037 (Jordan Basin) has only the last 45 days on NDBC, and 44034 only 2025
+onward; NERACOOS runs both and keeps their full record. The land station archive has no
+gusts, reports wind direction to the nearest 10°, and gives station rather than sea-level
+pressure, so pressure is not imported for land stations.
+
+## Environment Canada buoys
+
+### Source: CIOOS Pacific ERDDAP (`ECCC_MSC_BUOYS`)
 
 The CIOOS Pacific ERDDAP hosts a mirror of the full SWOB data from EC buoys — not the
 stripped-down MEDS derivative that omits wave direction. It uses the same field names as
@@ -24,7 +49,7 @@ https://data.cioospacific.ca/erddap/tabledap/ECCC_MSC_BUOYS.csv
 
 Supports `.csv`, `.csv0` (no header), `.json`, `.mat`, `.nc`, etc.
 
-## Wave direction availability
+### Wave direction availability
 
 Wave direction (`avg_pk_wave_dir_pst20mts`) and sig wave height are only populated from
 the dates below. Before these dates, only peak period, wind, temp, and pressure are
@@ -39,7 +64,7 @@ available — the buoy sensor configuration changed around this time.
 
 The dataset overall goes back to September 2021 (wind, temp, pressure, peak period only).
 
-## Field mapping to our schema
+### Field mapping to our schema
 
 ERDDAP fields match the SWOB XML element names 1:1 — no translation needed.
 
@@ -59,21 +84,16 @@ ERDDAP fields match the SWOB XML element names 1:1 — no translation needed.
 
 Units are already in our standard (km/h, metres, °C, hPa, degrees).
 
-## Why not the other sources?
+### Why not the other sources?
 
 - **NDBC historical:** Mirrors EC buoy data but the MWD (mean wave direction) column is
   all `MM` (missing) for Canadian buoys. NDBC receives the data without direction.
-- **DFO MEDS CSV / ERDDAP (`DFO_MEDS_BUOYS`):** Has wave height and period going back
-  to 2000, but no wave direction in the derived CSV. Directional data exists only in raw
-  Co-Quad spectral files which would need signal processing to extract direction.
+- **DFO MEDS ERDDAP (`DFO_MEDS_BUOYS`):** Used for months the SWOB mirror doesn't cover.
+  Hourly wind (1°, with gusts), sea-level pressure, temperatures, significant and max
+  wave height and peak period, from 1988 (44137, 44139), 2000 (44258) and 2003 (44150).
+  It has no wave direction and no Chedabucto Bay buoys. Directional data exists only in
+  raw Co-Quad spectral files which would need signal processing to extract direction.
+  Values of 10000 mean missing, and wave readings flagged 3 or 4 (doubtful, wrong) are
+  dropped. The buoys have multi-month outages, e.g. 44258 from mid-2020 into 2021.
 - **EC SWOB Datamart:** Only retains the last 30 days.
 - **EC Climate Historical API (`climate-hourly`):** Land stations only, no marine buoys.
-
-## Implementation notes
-
-- Same source (`environment_canada`) and station IDs — imports will dedup against
-  existing rows via `onConflictDoNothing` on `(station_id, source, timestamp)`.
-- ERDDAP supports pagination via `orderBy("time")` with time range constraints.
-  Chunk by month to keep response sizes manageable.
-- Run as a local `tsx` script (like `scripts/pull-db.ts`), not inside a Worker.
-- Rate limiting is not a concern — ERDDAP is designed for bulk scientific data access.
