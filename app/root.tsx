@@ -14,6 +14,7 @@ import { AlertCircle } from "lucide-react";
 import type { Route } from "./+types/root";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { startupImageLinks } from "@/lib/startup-images";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -21,6 +22,7 @@ export const links: Route.LinksFunction = () => [
   { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
   { rel: "manifest", href: "/manifest.json" },
+  ...startupImageLinks(),
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -32,6 +34,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en" className={isMap ? "station-map-document bg-background" : "bg-background"}>
       <head>
         <meta charSet="utf-8" />
+        {/* Without this, iOS ignores the startup images when the app opens from the home screen. */}
+        <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta
           name="viewport"
           content={`width=device-width, initial-scale=1${isMap ? ", viewport-fit=cover" : ""}`}
