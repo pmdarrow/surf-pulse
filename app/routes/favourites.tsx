@@ -8,7 +8,7 @@ import {
 } from "react-router";
 import { drizzle } from "drizzle-orm/d1";
 import { ChevronRight, GripVertical, Minus, Plus, Star } from "lucide-react";
-import { BottomTabBar, Brand, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
+import { BottomTabBar, Brand, HeaderControls, PageHeader } from "@/components/AppChrome";
 import { ReadingsStrip } from "@/components/ReadingsStrip";
 import { Button } from "@/components/ui/button";
 import { cloudflareContext } from "@/lib/cloudflare-context";
@@ -220,11 +220,11 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="min-h-dvh bg-background pb-28 text-foreground md:pb-10">
-      <PageHeader start={<Brand date={date} />} tabs={<TabBar active="favourites" date={date} />}>
+      <PageHeader start={<Brand date={date} />}>
         <HeaderControls viewDate={viewDate} />
       </PageHeader>
 
-      <div className="mx-auto w-full max-w-2xl px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 md:pt-6">
         <div className="flex h-11 items-center justify-between gap-3 pt-1">
           <h1 className="text-2xl leading-8 font-medium">My stations</h1>
           {edit ? (
@@ -275,19 +275,28 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                 )}
                 style={{ transform: dragTransform(station.id, index) }}
               >
-                {edit ? (
-                  // The remove button has its own column on the left, centred against
-                  // the card. The card keeps the height it has outside edit mode.
-                  <div className="flex items-center gap-2.5">
+                {/* The remove button has its own column on the left, centred against the
+                    card. The column opens and closes with edit mode so the card narrows and
+                    widens smoothly, and the card keeps the height it has outside edit mode. */}
+                <div className="flex items-center">
+                  <div
+                    inert={!edit}
+                    className={cn(
+                      "flex shrink-0 overflow-clip transition-[width,opacity] duration-200 ease-out [overflow-clip-margin:4px] motion-reduce:transition-none",
+                      edit ? "w-[2.375rem] opacity-100" : "w-0 opacity-0"
+                    )}
+                  >
                     <Button
                       type="button"
                       variant="destructive"
                       aria-label={`Remove ${station.name}`}
-                      className="size-7"
+                      className="size-7 shrink-0"
                       onClick={() => remove(station)}
                     >
                       <Minus className="size-4" strokeWidth={3} aria-hidden />
                     </Button>
+                  </div>
+                  {edit ? (
                     <div
                       className={cn(card, "min-w-0 flex-1", drag?.id === station.id && "shadow-xl")}
                     >
@@ -318,30 +327,30 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                       </div>
                       <ReadingsStrip station={station} units={preferences} className="mt-2" />
                     </div>
-                  </div>
-                ) : (
-                  <Link
-                    to={stationPath(station, { view: stationView, date })}
-                    className={cn(
-                      card,
-                      "control-focus transition-shadow hover:shadow-md active:bg-muted"
-                    )}
-                  >
-                    <div className="flex items-baseline gap-2">
-                      <h2 className="min-w-0 truncate text-[1.0625rem] leading-6 font-semibold">
-                        {station.name}
-                      </h2>
-                      <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-                        {readingTime(station, viewDate)}
-                      </span>
-                      <ChevronRight
-                        className="ml-auto size-5 shrink-0 self-center text-foreground"
-                        aria-hidden
-                      />
-                    </div>
-                    <ReadingsStrip station={station} units={preferences} className="mt-2" />
-                  </Link>
-                )}
+                  ) : (
+                    <Link
+                      to={stationPath(station, { view: stationView, date })}
+                      className={cn(
+                        card,
+                        "control-focus min-w-0 flex-1 transition-shadow hover:shadow-md active:bg-muted"
+                      )}
+                    >
+                      <div className="flex items-baseline gap-2">
+                        <h2 className="min-w-0 truncate text-[1.0625rem] leading-6 font-semibold">
+                          {station.name}
+                        </h2>
+                        <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+                          {readingTime(station, viewDate)}
+                        </span>
+                        <ChevronRight
+                          className="ml-auto size-5 shrink-0 self-center text-foreground"
+                          aria-hidden
+                        />
+                      </div>
+                      <ReadingsStrip station={station} units={preferences} className="mt-2" />
+                    </Link>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

@@ -185,7 +185,7 @@ export function StationDetails({
       }}
       role="region"
       aria-labelledby={titleId}
-      className="station-details absolute inset-x-0 bottom-0 z-20 min-w-0 data-[position=closed]:pointer-events-none md:top-[calc(var(--map-header-clearance,0px)+0.75rem)] md:right-auto md:bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] md:left-[max(0.75rem,env(safe-area-inset-left,0px))] md:w-[min(25rem,50%)]"
+      className="station-details absolute inset-x-0 bottom-0 z-20 min-w-0 data-[position=closed]:pointer-events-none md:top-0 md:right-auto md:left-0 md:w-[min(30rem,50%)]"
       data-position={position}
       data-animate-entrance={animateEntrance ? "" : undefined}
       {...sheetDrag}
@@ -193,7 +193,7 @@ export function StationDetails({
         if (event.key === "Escape") snapTo("closed");
       }}
     >
-      <Card className="station-details-card h-full gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-0 py-0 shadow-sheet select-text [--details-padding:clamp(0.875rem,5vw,1.25rem)] md:rounded-2xl md:border md:shadow-lg">
+      <Card className="station-details-card h-full gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-0 py-0 shadow-sheet select-text [--details-padding:clamp(0.875rem,5vw,1.25rem)] md:rounded-none md:border-r md:shadow-[6px_0_24px_-12px_rgb(15_23_42/0.25)]">
         <div data-sheet-drag className="shrink-0 pb-3 md:pt-5">
           <button
             type="button"

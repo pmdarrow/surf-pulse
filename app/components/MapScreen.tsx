@@ -89,8 +89,11 @@ export function MapScreen({
     const page = header?.parentElement;
     if (!header || !page) return;
     const update = () => {
-      // A hidden page measures as zero; keep the last real height.
-      if (header.offsetHeight > 0) {
+      // Wide screens carry the header's contents in the side rail instead.
+      if (getComputedStyle(header).display === "none") {
+        page.style.setProperty("--map-header-clearance", "0px");
+        // A hidden page measures as zero; keep the last real height.
+      } else if (header.offsetHeight > 0) {
         page.style.setProperty("--map-header-clearance", `${header.offsetHeight}px`);
       }
     };
@@ -111,16 +114,17 @@ export function MapScreen({
         "station-map-page isolate flex flex-col overflow-hidden bg-background text-foreground",
         // In the background the map keeps its size, out of sight behind the page in
         // front. Collapsing it would make the map re-lay itself out on every return.
-        active ? "relative" : "invisible fixed inset-x-0 top-0 -z-10"
+        active
+          ? "relative md:ml-(--rail-width)"
+          : "invisible fixed inset-x-0 top-0 -z-10 md:left-(--rail-width)"
       )}
     >
       <header
         ref={headerRef}
-        className="station-map-header pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-wrap items-center justify-between gap-2 py-3 select-none [-webkit-touch-callout:none]"
+        className="station-map-header pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-wrap md:hidden items-center justify-between gap-2 py-3 select-none [-webkit-touch-callout:none]"
       >
         <h1 className="sr-only">Station map</h1>
         <Brand date={date} />
-        <TabBar active="map" date={date} className="hidden md:flex" />
         <HeaderControls viewDate={viewDate} />
       </header>
       {data ? (

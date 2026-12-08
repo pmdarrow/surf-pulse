@@ -1,7 +1,7 @@
 import { Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { drizzle } from "drizzle-orm/d1";
 import { ChevronLeft } from "lucide-react";
-import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
+import { BottomTabBar, HeaderControls, PageHeader } from "@/components/AppChrome";
 import { ReadingsStrip } from "@/components/ReadingsStrip";
 import { Button } from "@/components/ui/button";
 // Bundled with the page rather than fetched on first use, so the charts can draw as soon as
@@ -122,7 +122,6 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
               </Link>
             </Button>
           }
-          tabs={<TabBar active="favourites" date={date} />}
         >
           <HeaderControls viewDate={viewDate} />
         </PageHeader>
@@ -130,7 +129,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
 
       <div
         className={cn(
-          "mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-3.5 pb-3.5",
+          "mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-3.5 pb-3.5 md:pt-6",
           table && "sticky left-0 mx-0 w-screen md:static md:mx-auto md:w-full",
           gutter
         )}
@@ -138,6 +137,14 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
         {/* The view switch shares the title's line, so the readings start higher up. */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
+            {/* Wide screens have no header, so the way back sits above the name. */}
+            <Link
+              to={favouritesPath({ date })}
+              className="control-focus mb-1 hidden w-fit items-center gap-0.5 rounded-sm text-xs leading-4 font-semibold text-muted-foreground hover:text-foreground md:flex"
+            >
+              <ChevronLeft className="size-3.5" aria-hidden />
+              My stations
+            </Link>
             <h1 className="text-[1.375rem] leading-7 font-medium wrap-break-word">
               {station.name}
             </h1>

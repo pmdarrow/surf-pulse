@@ -25,26 +25,25 @@
 }
 
 @media (width >= 48rem) {
+  /* The card is docked against the side rail and slides out from under it. The extra
+     distance hides its shadow too. */
   .station-details[data-position="closed"] {
-    transform: translateY(0.75rem);
-    opacity: 0;
+    transform: translateX(calc(-100% - 2rem));
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .station-details {
-      transition:
-        transform 120ms ease-out,
-        opacity 120ms ease-out;
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .station-details[data-position="closed"] {
-      transition-timing-function: ease-in;
+      transition-duration: 180ms;
+      transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
     }
 
     @starting-style {
       .station-details[data-animate-entrance] {
-        transform: translateY(0.75rem);
-        opacity: 0;
+        transform: translateX(calc(-100% - 2rem));
       }
     }
   }

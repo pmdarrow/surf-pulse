@@ -352,6 +352,17 @@
   padding-right: max(var(--map-header-gutter), env(safe-area-inset-right, 0px));
 }
 
+/* The navigation rail down the left edge of a wide screen. Pages and the map sit to its right. */
+:root {
+  --rail-width: 0px;
+}
+
+@media (width >= 48rem) {
+  :root {
+    --rail-width: 5.25rem;
+  }
+}
+
 @media (width >= 40rem) {
   .station-map-header {
     --map-header-gutter: 1.5rem;

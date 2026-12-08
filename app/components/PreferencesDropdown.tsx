@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { Settings } from "lucide-react";
 import { Button } from "./ui/button";
 import {
@@ -24,9 +25,20 @@ type Props = {
   onChange: (preferences: UserPreferences) => void;
   /** Show only the cog, for headers that have no room for the unit summary. */
   compact?: boolean;
+  /** A trigger of the caller's own, given the unit summary to name itself with. */
+  trigger?: (unitSummary: string) => ReactElement;
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
 };
 
-export function PreferencesDropdown({ preferences, onChange, compact }: Props) {
+export function PreferencesDropdown({
+  preferences,
+  onChange,
+  compact,
+  trigger,
+  side,
+  align = "end",
+}: Props) {
   const handleWindSpeedChange = (value: string) => {
     onChange({ ...preferences, windSpeed: value as WindSpeedUnit });
   };
@@ -48,7 +60,9 @@ export function PreferencesDropdown({ preferences, onChange, compact }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {compact ? (
+        {trigger ? (
+          trigger(unitSummary)
+        ) : compact ? (
           <Button size="icon-sm" aria-label={`Units: ${unitSummary}`}>
             <Settings className="size-4" />
           </Button>
@@ -60,7 +74,9 @@ export function PreferencesDropdown({ preferences, onChange, compact }: Props) {
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align="end"
+        side={side}
+        align={align}
+        sideOffset={side === "right" ? 12 : undefined}
         className="w-48"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Outlet, useLocation, useMatches, useNavigation, useRouteLoaderData } from "react-router";
+import { SideRail } from "@/components/AppChrome";
 import { MapScreen } from "@/components/MapScreen";
 import { Toaster } from "@/components/ui/sonner";
 import { AppStateContext, type AppState } from "@/lib/app-state";
@@ -83,6 +84,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   );
   const mapDay = mapData?.viewDate ?? shellDay;
   const showMap = onMap || (pendingMap && mapDay !== undefined);
+  const railDay = showMap ? mapDay : (shellDay ?? mapDay);
   const currentSelection = liveSelection ?? keptSelection;
   const selection = useMemo(() => {
     const [source, stationId, view] = currentSelection
@@ -114,7 +116,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   return (
     <AppStateContext value={state}>
       {/* The page being left steps aside as soon as the map is shown. */}
-      <div className={showMap && !onMap ? "hidden" : "contents"}>
+      <div className={showMap && !onMap ? "hidden" : "contents md:block md:pl-(--rail-width)"}>
         <Outlet />
       </div>
       {mapDay && (mapData || showMap) && (
@@ -125,6 +127,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
           selection={selection}
         />
       )}
+      {railDay && <SideRail active={showMap ? "map" : "favourites"} viewDate={railDay} />}
       {/* Messages sit above the tab bar that floats at the bottom of a phone screen. */}
       <Toaster
         position="bottom-center"
