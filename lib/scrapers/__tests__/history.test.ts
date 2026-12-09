@@ -8,7 +8,8 @@ import { server } from "./setup";
 import { fetchBuoyHistory as fetchEcBuoyHistory, parseClimateHour } from "../environment-canada";
 import { fetchBuoyHistory as fetchNdbcHistory } from "../ndbc";
 import { CANDHIS_STATION, fetchCandhisHistory } from "../candhis";
-import { monthRanges } from "../history";
+import { monthRanges, withFallbackMonths } from "../history";
+import { fetchNeracoosHistory } from "../neracoos";
 
 const gzip = (text: string) =>
   new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
@@ -240,6 +241,95 @@ describe("Candhis history", () => {
     expect(result.map((o) => [o.timestamp, o.sigWaveHeightM])).toEqual([
       [new Date("2025-10-31T23:30:00Z"), 2.3],
       [new Date("2025-11-01T00:00:00Z"), 2.4],
+    ]);
+  });
+});
+
+describe("NERACOOS history", () => {
+  it("joins weather and waves taken at the same time, dropping suspect readings", async () => {
+    const table = (columnNames: string[], rows: unknown[][]) =>
+      HttpResponse.json({ table: { columnNames, rows } });
+    server.use(
+      http.get("https://data.neracoos.org/erddap/tabledap/M01_met.json", () =>
+        table(
+          [
+            "time",
+            "wind_speed",
+            "wind_speed_qc_agg",
+            "wind_gust",
+            "wind_gust_qc_agg",
+            "wind_direction",
+            "wind_direction_qc_agg",
+            "barometric_pressure",
+            "barometric_pressure_qc_agg",
+          ],
+          [
+            ["2022-07-01T00:00:00Z", 5, 1, 6, 1, 190, 1, 1012, 3],
+            ["2022-07-01T00:10:00Z", 4, 1, 5, 1, 185, 1, 1012, 1],
+          ]
+        )
+      ),
+      http.get("https://data.neracoos.org/erddap/tabledap/M01_waves.json", () =>
+        table(
+          [
+            "time",
+            "significant_wave_height",
+            "significant_wave_height_qc_agg",
+            "mean_wave_direction",
+            "mean_wave_direction_qc_agg",
+          ],
+          [["2022-07-01T00:00:00Z", 0.66, 1, 124, 1]]
+        )
+      ),
+      http.get(
+        "https://data.neracoos.org/erddap/tabledap/M01_ocean_001m.json",
+        () => new HttpResponse(null, { status: 404 })
+      )
+    );
+
+    const result = await fetchNeracoosHistory(
+      "44037",
+      new Date("2022-07-01T00:00:00Z"),
+      new Date("2022-07-02T00:00:00Z")
+    );
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({
+      stationId: "44037",
+      source: "ndbc",
+      windSpeedKmh: 18,
+      windGustKmh: 21.6,
+      windDirDeg: 190,
+      sigWaveHeightM: 0.66,
+      waveDirDeg: 124,
+    });
+    // Flag 3 marks the pressure as suspect.
+    expect(result[0].pressureHpa).toBeUndefined();
+    expect(result[1]).toMatchObject({ windSpeedKmh: 14.4, pressureHpa: 1012 });
+  });
+
+  it("is only asked for the months the primary archive has nothing for", async () => {
+    const at = (iso: string) => ({
+      stationId: "x",
+      source: "ndbc" as const,
+      timestamp: new Date(iso),
+    });
+    const asked: string[] = [];
+    const result = await withFallbackMonths(
+      async () => [at("2022-02-10T00:00:00Z")],
+      async (from) => {
+        asked.push(from.toISOString().slice(0, 7));
+        return [at(from.toISOString())];
+      },
+      new Date("2022-01-01T00:00:00Z"),
+      new Date("2022-04-01T00:00:00Z")
+    );
+
+    expect(asked).toEqual(["2022-01", "2022-03"]);
+    expect(result.map((o) => o.timestamp!.toISOString().slice(0, 10))).toEqual([
+      "2022-01-01",
+      "2022-02-10",
+      "2022-03-01",
     ]);
   });
 });
