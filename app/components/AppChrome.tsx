@@ -237,7 +237,8 @@ export function TabBar({
 /** The tab bar floating at the bottom of a phone screen. Wider screens carry it in the header. */
 export function BottomTabBar(props: { active: "favourites" | "map"; date: string | null }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] z-30 flex justify-center md:hidden">
+    // Same distance above the safe area as the map's tab bar, so it holds still between screens.
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 flex justify-center md:hidden">
       <TabBar {...props} />
     </div>
   );

@@ -289,6 +289,11 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Pages cover the whole screen, so keep them clear of the notch when a phone is on its side.
+     The map lays out its own edges. */
+  html:not(.station-map-document) body {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
   a {
     @apply rounded-sm outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px];
   }
