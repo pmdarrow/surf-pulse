@@ -299,6 +299,37 @@
   }
 }
 
+/*
+ * In the home-screen app, iOS 27 blurs the top of the screen, down past the status bar into
+ * the header, unless a solid, full-width fixed bar sits at the very top. This strip behind the
+ * status bar is that bar, in the page's colour. Pages scroll under it like under a native
+ * status bar. The map keeps running under the status bar.
+ */
+.status-bar-backdrop {
+  display: none;
+}
+@media (display-mode: standalone) {
+  html:not(.station-map-document) {
+    /* Sticky headers pin below the strip instead of under it. */
+    --sticky-inset: max(env(safe-area-inset-top, 0px), 12px);
+    /* The header's buttons sit far enough below the strip to keep their shadows whole. */
+    --header-top: max(
+      calc(0.75rem + env(safe-area-inset-top, 0px)),
+      calc(var(--sticky-inset) + 6px)
+    );
+  }
+  html:not(.station-map-document) .status-bar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    /* iOS looks for this bar where it would draw the blur, so it must take part in hit
+       testing, and be taller than 10px for its colour to be read. */
+    height: var(--sticky-inset);
+    background-color: var(--background);
+  }
+}
+
 .station-map-document,
 .station-map-document body {
   /* The canvas can extend behind Safari's controls without scrolling the page. */

@@ -258,7 +258,7 @@ export function PageHeader({
   children: ReactNode;
 }) {
   return (
-    <header className="relative z-30 flex items-center justify-between gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 sm:px-6">
+    <header className="relative z-30 flex items-center justify-between gap-2 px-4 pt-[var(--header-top,calc(0.75rem+env(safe-area-inset-top,0px)))] pb-3 sm:px-6">
       {start}
       {tabs && <div className="hidden md:block">{tabs}</div>}
       {children}

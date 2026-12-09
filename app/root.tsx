@@ -38,12 +38,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Without this, iOS ignores the startup images when the app opens from the home screen. */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         {/* Every page covers the whole screen, so iOS reports the same safe areas on each and
-            the bottom tab bar keeps its place between screens. */}
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+            the bottom tab bar keeps its place between screens. Android Chrome would otherwise
+            widen the page's frame to fit the table so it could be zoomed out, which pushes the
+            tab bar off screen and stops the table's header from staying at the top. */}
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover"
+        />
         <Meta />
         <Links />
       </head>
       <body>
+        <div className="status-bar-backdrop" aria-hidden="true" />
         {children}
         <ScrollRestoration />
         <Scripts />

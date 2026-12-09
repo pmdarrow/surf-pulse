@@ -239,12 +239,18 @@ const groupEdge = "border-l border-l-border/70";
 const timeEdge = "border-r border-r-border/70";
 // Header cells stick one by one, which Safari handles more reliably than a sticky <thead>.
 // Safari can pin them a pixel low, letting rows show above them, so they pin a pixel
-// higher than the top. The shadow fills any hairline seam between the two header rows.
-const stickyFirst = "sticky -top-px z-20";
+// higher than the top. In the home-screen app they pin below the status bar strip instead.
+// The shadow fills any hairline seam between the two header rows.
+const stickyFirst = "sticky top-[calc(var(--sticky-inset,0px)-1px)] z-20";
 const stickyTop = `${stickyFirst} shadow-[0_1px_0_0_var(--card)]`;
 // The second header row and the day under it pin below the first, which is shorter in a sheet.
 const stickySecond = (fill: boolean) =>
-  cn("sticky z-20", fill ? "top-[calc(2.375rem-1px)]" : "top-[calc(2rem-1px)]");
+  cn(
+    "sticky z-20",
+    fill
+      ? "top-[calc(var(--sticky-inset,0px)+2.375rem-1px)]"
+      : "top-[calc(var(--sticky-inset,0px)+2rem-1px)]"
+  );
 const filler = "hidden w-full p-0 md:table-cell";
 const dayCell =
   "border-y border-y-border bg-muted p-0 text-left text-xs font-semibold text-muted-foreground";
@@ -480,7 +486,10 @@ export default function StationHistoryTable({
               <tr className="h-7 md:hidden">
                 <th
                   colSpan={columnCount}
-                  className={cn(dayCell, "sticky top-[calc(4.125rem-1px)] z-20 border-t-0")}
+                  className={cn(
+                    dayCell,
+                    "sticky top-[calc(var(--sticky-inset,0px)+4.125rem-1px)] z-20 border-t-0"
+                  )}
                 >
                   <span className={cn(dayLabel, "sticky")}>
                     {formats.day.format(topDay ?? rows[0].time)}
@@ -511,8 +520,8 @@ export default function StationHistoryTable({
                         // header until the next day reaches it. It pins a pixel higher, so its top line
                         // hides under the header's bottom line instead of doubling it.
                         fill
-                          ? "md:sticky md:top-[calc(4.125rem-2px)] md:z-[15]"
-                          : "sticky top-[calc(3.75rem-2px)] z-[15]"
+                          ? "md:sticky md:top-[calc(var(--sticky-inset,0px)+4.125rem-2px)] md:z-[15]"
+                          : "sticky top-[calc(var(--sticky-inset,0px)+3.75rem-2px)] z-[15]"
                       )}
                     >
                       <span className={flowLabel}>{formats.day.format(time)}</span>
