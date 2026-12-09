@@ -128,7 +128,7 @@ interface Props {
   /** Passed through to the details view: chart or table, and the day being shown. */
   details?: Pick<
     StationDetailsProps,
-    "view" | "onViewChange" | "pastDate" | "until" | "centerTime"
+    "view" | "onViewChange" | "pastDate" | "timeZone" | "today" | "until" | "centerTime"
   >;
   /** Replace the built-in details view (used by the detail-view lab). */
   renderDetails?: ComponentType<StationDetailsProps>;

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import StationHistoryCharts from "@/components/station-map/StationHistoryCharts";
 import { StationHistoryView } from "@/components/station-map/StationHistoryView";
 import { cloudflareContext } from "@/lib/cloudflare-context";
-import { formatCompactElapsedTime } from "@/lib/formatting";
+import { formatUpdatedAt } from "@/lib/formatting";
 import { useAppState } from "@/lib/app-state";
 import { loadHistoryPage } from "@/lib/station-history.server";
 import { loadStationSnapshot } from "@/lib/station-snapshot";
@@ -44,7 +44,6 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   return {
     station,
     viewDate,
-    currentTime: now.toISOString(),
     until: until?.toISOString() ?? null,
     noon: window?.noon ?? null,
     history,
@@ -72,7 +71,7 @@ const VIEWS: { view: HistoryView; label: string }[] = [
 ];
 
 export default function StationPage({ loaderData }: Route.ComponentProps) {
-  const { station, viewDate, currentTime, until, noon, history } = loaderData;
+  const { station, viewDate, until, noon, history } = loaderData;
   const { date } = viewDate;
   const [searchParams] = useSearchParams();
   const view = parseView(searchParams.get("view"));
@@ -80,18 +79,12 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
   const { preferences, setStationView } = useAppState();
 
   const kind = station.kind === "buoy" ? "Buoy" : "Wind station";
-  const age = station.timestamp
-    ? formatCompactElapsedTime(station.timestamp, currentTime, { includeMinutes: true })?.replace(
-        /(\d+)(min|hr|d)/g,
-        "$1 $2"
-      )
-    : null;
   const status = date
     ? station.timestamp
       ? formatLongDay(date)
       : `No readings on ${formatDay(date)}`
-    : age
-      ? `Updated ${age} ago${station.stale ? " · stale" : ""}`
+    : station.timestamp
+      ? `${formatUpdatedAt(station.timestamp, viewDate.timeZone, viewDate.today)}${station.stale ? " · stale" : ""}`
       : "No observations yet";
   const gutter = "px-4 sm:px-6";
 

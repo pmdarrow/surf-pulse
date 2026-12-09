@@ -10,7 +10,7 @@ import {
   degToCardinal,
   formatDir,
   formatDegrees,
-  formatCompactElapsedTime,
+  formatUpdatedAt,
   toTitleCase,
   formatSource,
   getStationUrl,
@@ -186,35 +186,26 @@ describe("formatDegrees", () => {
   });
 });
 
-describe("formatCompactElapsedTime", () => {
-  const now = "2026-04-25T15:30:00.000Z";
+describe("formatUpdatedAt", () => {
+  const zone = "America/Halifax";
 
-  it("formats elapsed minutes", () => {
-    expect(formatCompactElapsedTime("2026-04-25T15:16:00.000Z", now)).toBe("14min");
+  it("gives the time for a reading from today", () => {
+    expect(formatUpdatedAt("2026-04-25T15:16:00.000Z", zone, "2026-04-25")).toBe(
+      "Updated at 12:16 PM"
+    );
   });
 
-  it("formats elapsed hours", () => {
-    expect(formatCompactElapsedTime("2026-04-25T01:16:00.000Z", now)).toBe("14hr");
+  it("adds the weekday for a reading from another day", () => {
+    expect(formatUpdatedAt("2026-04-24T23:05:00.000Z", zone, "2026-04-25")).toBe(
+      "Updated Fri 8:05 PM"
+    );
   });
 
-  it.each([
-    ["2026-04-25T14:07:00.000Z", "1hr 23min"],
-    ["2026-04-25T14:30:00.000Z", "1hr"],
-    ["2026-04-24T15:07:00.000Z", "1d 23min"],
-  ])("formats %s with minute precision when requested", (timestamp, expected) => {
-    expect(formatCompactElapsedTime(timestamp, now, { includeMinutes: true })).toBe(expected);
-  });
-
-  it("formats elapsed days and hours", () => {
-    expect(formatCompactElapsedTime("2026-04-22T03:30:00.000Z", now)).toBe("3d 12hr");
-  });
-
-  it("omits zero trailing hours", () => {
-    expect(formatCompactElapsedTime("2026-04-22T15:30:00.000Z", now)).toBe("3d");
-  });
-
-  it("returns null for invalid timestamps", () => {
-    expect(formatCompactElapsedTime("nope", now)).toBeNull();
+  it("uses the visitor's day, not UTC's", () => {
+    // 1:30 AM UTC on the 25th is still the evening of the 24th in Halifax.
+    expect(formatUpdatedAt("2026-04-25T01:30:00.000Z", zone, "2026-04-24")).toBe(
+      "Updated at 10:30 PM"
+    );
   });
 });
 

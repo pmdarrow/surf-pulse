@@ -12,11 +12,11 @@ import {
 import { Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import { formatCompactElapsedTime } from "@/lib/formatting";
+import { formatUpdatedAt } from "@/lib/formatting";
 import type { UserPreferences } from "@/lib/preferences";
 import type { MapStation } from "@/lib/station-map";
 import type { HistoryView } from "@/lib/urls";
-import { formatDay } from "@/lib/view-date";
+import { formatDay, localDate } from "@/lib/view-date";
 import { cn } from "@/lib/utils";
 import { StationHistoryView } from "./StationHistoryView";
 import type { ChipUnits } from "./types";
@@ -38,6 +38,9 @@ export interface StationDetailsProps {
   onViewChange?: (view: HistoryView) => void;
   /** A past day being shown, as YYYY-MM-DD, with the end of its history. */
   pastDate?: string | null;
+  /** The visitor's time zone and today's date in it, for when the station last reported. */
+  timeZone?: string;
+  today?: string;
   until?: string | null;
   centerTime?: number;
   onClose: () => void;
@@ -51,13 +54,6 @@ export interface StationDetailsProps {
 
 const panelPadding =
   "pl-[max(var(--details-padding),env(safe-area-inset-left,0px))] pr-[max(var(--details-padding),env(safe-area-inset-right,0px))] md:px-5";
-
-function ageText(timestamp: string, now: string) {
-  return formatCompactElapsedTime(timestamp, now, { includeMinutes: true })?.replace(
-    /(\d+)(min|hr|d)/g,
-    "$1 $2"
-  );
-}
 
 const TITLE_SIZE = 22;
 const MIN_TITLE_SIZE = 14;
@@ -105,6 +101,8 @@ export function StationDetails({
   view = "chart",
   onViewChange,
   pastDate,
+  timeZone,
+  today,
   until,
   centerTime,
 }: StationDetailsProps) {
@@ -166,7 +164,10 @@ export function StationDetails({
     };
   }, [detailsRef, onClose, position]);
 
-  const updated = station.timestamp && ageText(station.timestamp, currentTime);
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const updated =
+    station.timestamp &&
+    formatUpdatedAt(station.timestamp, zone, today ?? localDate(Date.parse(currentTime), zone));
   const allStale =
     station.timestamp != null &&
     Date.parse(currentTime) - Date.parse(station.timestamp) > 90 * 60_000;
@@ -175,7 +176,7 @@ export function StationDetails({
       ? formatDay(pastDate)
       : `No readings on ${formatDay(pastDate)}`
     : updated
-      ? `Updated ${updated} ago${allStale ? " · stale" : ""}`
+      ? `${updated}${allStale ? " · stale" : ""}`
       : "No observations yet";
 
   return (

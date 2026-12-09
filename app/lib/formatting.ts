@@ -4,6 +4,7 @@
 
 import { CANDHIS_STATION } from "@scrapers/candhis";
 import type { WindSpeedUnit, WaveHeightUnit, TemperatureUnit } from "./preferences";
+import { localDate } from "./view-date";
 
 const CARDINAL_DIRECTIONS = [
   "N",
@@ -91,37 +92,15 @@ export function formatTime(timestamp: string, timeZone?: string): string {
   });
 }
 
-export function formatCompactElapsedTime(
-  fromTimestamp: string,
-  toTimestamp: string,
-  { includeMinutes = false }: { includeMinutes?: boolean } = {}
-): string | null {
-  const fromTime = new Date(fromTimestamp).getTime();
-  const toTime = new Date(toTimestamp).getTime();
-
-  if (Number.isNaN(fromTime) || Number.isNaN(toTime)) {
-    return null;
-  }
-
-  const totalMinutes = Math.max(0, Math.floor((toTime - fromTime) / 1000 / 60));
-
-  if (totalMinutes < 60) {
-    return `${totalMinutes}min`;
-  }
-
-  const totalHours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  const minuteSuffix = includeMinutes && minutes > 0 ? ` ${minutes}min` : "";
-
-  if (totalHours < 24) {
-    return `${totalHours}hr${minuteSuffix}`;
-  }
-
-  const days = Math.floor(totalHours / 24);
-  const hours = totalHours % 24;
-
-  const hourSuffix = hours > 0 ? ` ${hours}hr` : "";
-  return `${days}d${hourSuffix}${minuteSuffix}`;
+/**
+ * When a station last reported: "Updated at 5:05 PM", or "Updated Mon 5:05 PM" when the
+ * reading is from another day than `today` (YYYY-MM-DD in `timeZone`).
+ */
+export function formatUpdatedAt(timestamp: string, timeZone: string, today: string): string {
+  const time = formatTime(timestamp, timeZone);
+  if (localDate(new Date(timestamp), timeZone) === today) return `Updated at ${time}`;
+  const weekday = new Date(timestamp).toLocaleDateString("en-US", { weekday: "short", timeZone });
+  return `Updated ${weekday} ${time}`;
 }
 
 export function formatDir(degrees: number | null): string {
