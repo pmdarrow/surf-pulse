@@ -74,6 +74,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 let lastLoad: { key: string; data: Awaited<ReturnType<typeof loader>> } | null = null;
 let servedFromMemory = false;
 let skipMemory = false;
+// The address this page is showing, or null while another page is. Not `location`: on
+// the browser's back and forward, that already holds the address being gone to.
+let shownPath: string | null = null;
 const loadKey = (search: string) =>
   `${new URLSearchParams(search).get("date") ?? ""}|${document.cookie.match(/(?:^|;\s*)favs=([^;]*)/)?.[1] ?? ""}`;
 
@@ -81,7 +84,7 @@ export async function clientLoader({ request, serverLoader }: Route.ClientLoader
   const url = new URL(request.url);
   const key = loadKey(url.search);
   // Loading the address already showing is a refresh, which wants new readings.
-  const refreshing = url.pathname + url.search === location.pathname + location.search;
+  const refreshing = url.pathname + url.search === shownPath;
   if (!skipMemory && !refreshing && lastLoad?.key === key) {
     servedFromMemory = true;
     return lastLoad.data;
@@ -144,10 +147,16 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
   }, [missing, revalidate, state]);
 
   // Keep the latest readings for the next visit, and refresh ones shown from memory.
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
     lastLoad = { key: loadKey(search), data: loaderData };
   }, [loaderData, search]);
+  useEffect(() => {
+    shownPath = pathname + search;
+    return () => {
+      shownPath = null;
+    };
+  }, [pathname, search]);
   useEffect(() => {
     if (!servedFromMemory) return;
     servedFromMemory = false;
