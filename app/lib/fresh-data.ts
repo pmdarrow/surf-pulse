@@ -28,6 +28,14 @@ export function useRefreshCount() {
   );
 }
 
+/**
+ * Whether readings fetched at `fetchedAt` are recent enough to show again as they are, as
+ * when going back to a page. Older ones are fetched again, as the app does while open.
+ */
+export function isRecent(fetchedAt: number, now = Date.now()) {
+  return now - fetchedAt < REFRESH_INTERVAL_MS;
+}
+
 /** Whether readings last fetched at `last` should be fetched again at `now`. */
 export function isDue(last: number, now: number) {
   return now - last >= REFRESH_MIN_AGE_MS;

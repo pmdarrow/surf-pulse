@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shouldRevalidate as mapShouldRevalidate } from "@/routes/map";
 import { shouldRevalidate as stationShouldRevalidate } from "@/routes/station";
-import { REFRESH_MIN_AGE_MS, isDue } from "../fresh-data";
+import { REFRESH_INTERVAL_MS, REFRESH_MIN_AGE_MS, isDue, isRecent } from "../fresh-data";
 
 describe("isDue", () => {
   it("keeps readings fetched moments ago", () => {
@@ -10,6 +10,16 @@ describe("isDue", () => {
 
   it("refreshes readings once they are a couple of minutes old", () => {
     expect(isDue(1_000, 1_000 + REFRESH_MIN_AGE_MS)).toBe(true);
+  });
+});
+
+describe("isRecent", () => {
+  it("shows readings under 10 minutes old again as they are", () => {
+    expect(isRecent(1_000, 1_000 + REFRESH_INTERVAL_MS - 1)).toBe(true);
+  });
+
+  it("fetches readings again once they are 10 minutes old", () => {
+    expect(isRecent(1_000, 1_000 + REFRESH_INTERVAL_MS)).toBe(false);
   });
 });
 

@@ -1,4 +1,10 @@
-import { Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useEffect } from "react";
+import {
+  Link,
+  useLocation,
+  useSearchParams,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 import { drizzle } from "drizzle-orm/d1";
 import { ChevronLeft } from "lucide-react";
 import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
@@ -10,6 +16,7 @@ import StationHistoryCharts from "@/components/station-map/StationHistoryCharts"
 import { StationHistoryView } from "@/components/station-map/StationHistoryView";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { formatUpdatedAt } from "@/lib/formatting";
+import { isRecent } from "@/lib/fresh-data";
 import { useAppState } from "@/lib/app-state";
 import { loadHistoryPage } from "@/lib/station-history.server";
 import { loadStationSnapshot } from "@/lib/station-snapshot";
@@ -50,6 +57,34 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   };
 }
 
+// Going back to a station shows the readings it last had if they are under 10 minutes old,
+// rather than waiting on the server again.
+type StationData = Awaited<ReturnType<typeof loader>>;
+const remembered = new Map<string, { data: StationData; at: number }>();
+const REMEMBERED_STATIONS = 10;
+// The station and day on screen, or null while another page is.
+let shownKey: string | null = null;
+const memoryKey = ({ pathname, search }: { pathname: string; search: string }) =>
+  `${pathname}|${new URLSearchParams(search).get("date") ?? ""}`;
+
+function remember(key: string, data: StationData, at: number) {
+  remembered.delete(key);
+  remembered.set(key, { data, at });
+  if (remembered.size > REMEMBERED_STATIONS) {
+    remembered.delete(remembered.keys().next().value!);
+  }
+}
+
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  const key = memoryKey(new URL(request.url));
+  const saved = remembered.get(key);
+  // Loading the station already showing is a refresh, which wants new readings.
+  if (saved && key !== shownKey && isRecent(saved.at)) return saved.data;
+  const data = await serverLoader();
+  remember(key, data, Date.now());
+  return data;
+}
+
 /** Switching between chart and table shows the same readings, so there is nothing to reload. */
 export function shouldRevalidate({
   currentUrl,
@@ -79,6 +114,17 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
   const view = parseView(searchParams.get("view"));
   const table = view === "table";
   const { preferences, setStationView } = useAppState();
+
+  const location = useLocation();
+  const key = memoryKey(location);
+  useEffect(() => {
+    // The first page shown came with the page itself rather than through `clientLoader`.
+    if (!remembered.has(key)) remember(key, loaderData, Date.now());
+    shownKey = key;
+    return () => {
+      shownKey = null;
+    };
+  }, [key, loaderData]);
 
   const kind = station.kind === "buoy" ? "Buoy" : "Wind station";
   const status = date

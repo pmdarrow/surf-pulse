@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { parseFavourites } from "@/lib/favourites";
 import { formatTime } from "@/lib/formatting";
+import { isRecent } from "@/lib/fresh-data";
 import { useAppState } from "@/lib/app-state";
 import type { MapStation } from "@/lib/station-map";
 import { loadStationSnapshot } from "@/lib/station-snapshot";
@@ -69,9 +70,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-// Coming back to this page shows the readings it last had straight away, then
-// refreshes them. Without this, every return waits on the server first.
-let lastLoad: { key: string; data: Awaited<ReturnType<typeof loader>> } | null = null;
+// Coming back to this page shows the readings it last had straight away. Readings over
+// 10 minutes old are then refreshed. Without this, every return waits on the server first.
+let lastLoad: {
+  key: string;
+  data: Awaited<ReturnType<typeof loader>>;
+  /** When these readings came from the server. */
+  at: number;
+} | null = null;
+// When the readings on screen came from the server; on the first page, about when it loaded.
+let fetchedAt = Date.now();
 let servedFromMemory = false;
 let skipMemory = false;
 // The address this page is showing, or null while another page is. Not `location`: on
@@ -86,11 +94,13 @@ export async function clientLoader({ request, serverLoader }: Route.ClientLoader
   // Loading the address already showing is a refresh, which wants new readings.
   const refreshing = url.pathname + url.search === shownPath;
   if (!skipMemory && !refreshing && lastLoad?.key === key) {
-    servedFromMemory = true;
+    servedFromMemory = !isRecent(lastLoad.at);
     return lastLoad.data;
   }
   skipMemory = false;
-  return serverLoader();
+  const data = await serverLoader();
+  fetchedAt = Date.now();
+  return data;
 }
 
 /** Entering or leaving edit mode shows the same readings, so there is nothing to reload. */
@@ -146,10 +156,11 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
     }
   }, [missing, revalidate, state]);
 
-  // Keep the latest readings for the next visit, and refresh ones shown from memory.
+  // Keep the latest readings for the next visit, and refresh old ones shown from memory.
   const { pathname, search } = useLocation();
   useEffect(() => {
-    lastLoad = { key: loadKey(search), data: loaderData };
+    const at = lastLoad?.data === loaderData ? lastLoad.at : fetchedAt;
+    lastLoad = { key: loadKey(search), data: loaderData, at };
   }, [loaderData, search]);
   useEffect(() => {
     shownPath = pathname + search;
