@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HistoryRange } from "@/lib/station-history-range";
+import { useRefreshCount } from "@/lib/fresh-data";
 import { historyApiPath } from "@/lib/urls";
 import type { StationHistory } from "@/routes/station-history";
 import { traceHistory } from "./history-scroll-trace";
@@ -51,6 +52,25 @@ export function useHistoryCharts(provided?: HistoryCharts) {
   return { Charts: started ? Charts : undefined, failed, retry };
 }
 
+/**
+ * The history already loaded, plus the readings from a freshly fetched newest page. The
+ * loaded page keeps its start, so the older pages fetched while scrolling back still
+ * line up with it, and a reading in both takes the fresh values.
+ */
+export function withNewestReadings(current: StationHistory, fresh: StationHistory): StationHistory {
+  const byTime = new Map(current.readings.map((reading) => [reading.timestamp, reading]));
+  for (const reading of fresh.readings) {
+    if (reading.timestamp >= current.start) byTime.set(reading.timestamp, reading);
+  }
+  const first = current.readings[0]?.timestamp;
+  const last = current.readings.at(-1)?.timestamp;
+  const newestFirst = first !== undefined && last !== undefined && first > last;
+  const readings = [...byTime.values()].sort((a, b) =>
+    newestFirst ? b.timestamp.localeCompare(a.timestamp) : a.timestamp.localeCompare(b.timestamp)
+  );
+  return { ...current, end: fresh.end > current.end ? fresh.end : current.end, readings };
+}
+
 async function fetchHistory(path: string, signal: AbortSignal): Promise<StationHistory> {
   const response = await fetch(path, { signal });
   if (!response.ok) throw new Error(`Station history request failed: ${response.status}`);
@@ -79,6 +99,26 @@ export function useStationHistory(
   const requestedRanges = useRef(new Set<string>());
   const historyPath = historyApiPath(station);
   const initialPath = until ? `${historyPath}?${new URLSearchParams({ until })}` : historyPath;
+
+  // When the app refreshes its readings, the newest ones join the chart. A past day's
+  // history ends where it ends, so it has nothing to add.
+  const refreshes = useRefreshCount();
+  const seenRefreshes = useRef(refreshes);
+  useEffect(() => {
+    if (refreshes === seenRefreshes.current) return;
+    seenRefreshes.current = refreshes;
+    if (until) return;
+    const controller = new AbortController();
+    fetchHistory(historyPath, controller.signal).then(
+      (fresh) => {
+        if (!controller.signal.aborted) {
+          setLoaded((current) => (current ? withNewestReadings(current, fresh) : current));
+        }
+      },
+      () => {}
+    );
+    return () => controller.abort();
+  }, [refreshes, until, historyPath]);
 
   useEffect(() => {
     const controller = new AbortController();

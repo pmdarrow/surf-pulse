@@ -78,8 +78,11 @@ const loadKey = (search: string) =>
   `${new URLSearchParams(search).get("date") ?? ""}|${document.cookie.match(/(?:^|;\s*)favs=([^;]*)/)?.[1] ?? ""}`;
 
 export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
-  const key = loadKey(new URL(request.url).search);
-  if (!skipMemory && lastLoad?.key === key) {
+  const url = new URL(request.url);
+  const key = loadKey(url.search);
+  // Loading the address already showing is a refresh, which wants new readings.
+  const refreshing = url.pathname + url.search === location.pathname + location.search;
+  if (!skipMemory && !refreshing && lastLoad?.key === key) {
     servedFromMemory = true;
     return lastLoad.data;
   }

@@ -4,6 +4,7 @@ import { MapScreen } from "@/components/MapScreen";
 import { Toaster } from "@/components/ui/sonner";
 import { AppStateContext, type AppState } from "@/lib/app-state";
 import { parseFavourites, useFavourites } from "@/lib/favourites";
+import { useFreshData } from "@/lib/fresh-data";
 import { parsePreferences, setPreferences, type UserPreferences } from "@/lib/preferences";
 import { parseSavedView, parseView, serializeSavedView, type HistoryView } from "@/lib/urls";
 import { useScreenPageHeight } from "@/lib/use-screen-page-height";
@@ -47,6 +48,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const favourites = useFavourites(loaderData.favourites);
   const [stationView, setView] = useState(loaderData.stationView);
   useScreenPageHeight();
+  useFreshData();
 
   // Defined only while the map page is the one in front.
   const liveMap = useRouteLoaderData<typeof mapLoader>("routes/map");

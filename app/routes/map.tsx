@@ -45,6 +45,8 @@ export function shouldRevalidate({
   nextUrl,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
+  // The same address again is the app refreshing its readings (see `useFreshData`).
+  if (currentUrl.href === nextUrl.href) return defaultShouldRevalidate;
   if (currentUrl.searchParams.get("date") === nextUrl.searchParams.get("date")) return false;
   return defaultShouldRevalidate;
 }
