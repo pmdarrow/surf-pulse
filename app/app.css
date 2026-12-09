@@ -328,15 +328,6 @@
     --sticky-inset: var(--status-bar-strip);
   }
 }
-/* The installed app has its own pull-to-refresh (see `PullToRefresh`), which fetches only new
-   readings. Chrome on Android would also reload the whole page when pulled down, so the
-   browser's is turned off. On iOS this also stops the page bouncing at the top. */
-@media (display-mode: standalone) {
-  html:not(.station-map-document),
-  html:not(.station-map-document) body {
-    overscroll-behavior-y: none;
-  }
-}
 /* On Android the map keeps running under the status bar. iOS never draws pages there, so the
    map gets the strip too. */
 @supports (-webkit-touch-callout: none) {

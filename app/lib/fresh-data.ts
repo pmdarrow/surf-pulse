@@ -19,19 +19,6 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-// When the app last asked for new readings, by itself or when pulled down.
-let lastRefresh = Date.now();
-
-/**
- * Fetches the page's newest readings, including the ones parts of the page load for
- * themselves. Resolves once they have arrived.
- */
-export function refreshReadings(revalidate: () => Promise<void>) {
-  lastRefresh = Date.now();
-  announceRefresh();
-  return revalidate();
-}
-
 /** A number that goes up each time the app refreshes its readings. */
 export function useRefreshCount() {
   return useSyncExternalStore(
@@ -69,11 +56,14 @@ export function useFreshData() {
 
   useEffect(() => {
     if (!live) return;
+    let last = Date.now();
     let timer: ReturnType<typeof setInterval> | undefined;
 
     const refresh = () => {
       if (!navigator.onLine) return;
-      void refreshReadings(revalidate);
+      last = Date.now();
+      announceRefresh();
+      void revalidate();
     };
     const startTimer = () => {
       clearInterval(timer);
@@ -81,7 +71,7 @@ export function useFreshData() {
     };
     const onShow = () => {
       if (document.visibilityState !== "visible") return;
-      if (isDue(lastRefresh, Date.now())) refresh();
+      if (isDue(last, Date.now())) refresh();
       startTimer();
     };
     const onVisibility = () => {
@@ -94,7 +84,7 @@ export function useFreshData() {
       if (event.persisted) onShow();
     };
     const onOnline = () => {
-      if (document.visibilityState === "visible" && isDue(lastRefresh, Date.now())) refresh();
+      if (document.visibilityState === "visible" && isDue(last, Date.now())) refresh();
     };
 
     if (document.visibilityState === "visible") startTimer();
