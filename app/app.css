@@ -262,7 +262,6 @@
   --period-color: #cc009c;
   --period-fill: color-mix(in srgb, var(--period-color) 16%, var(--card));
   --chart-speed: #4836dc;
-  --chart-gust: #c91d62;
   --chart-height: #0070c4;
   --chart-air: #e11d48;
   --chart-sea: #0784a3;

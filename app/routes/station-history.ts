@@ -16,6 +16,8 @@ type HistoryField =
   | "waveDirDeg"
   | "sigWavePeriodS"
   | "peakWavePeriodS"
+  | "meanWavePeriodS"
+  | "maxWavePeriodS"
   | "airTempC"
   | "seaTempC";
 

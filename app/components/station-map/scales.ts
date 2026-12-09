@@ -69,9 +69,11 @@ export const STATION_PILL_INK = "var(--pill-ink)";
 
 export const HISTORY_COLORS = {
   speed: "var(--chart-speed)",
-  gust: "var(--chart-gust)",
+  gust: "var(--chart-speed)",
   height: "var(--chart-height)",
+  maxHeight: "var(--chart-height)",
   period: PERIOD_PILL_COLOR,
+  period2: PERIOD_PILL_COLOR,
   air: "var(--chart-air)",
   sea: "var(--chart-sea)",
 };

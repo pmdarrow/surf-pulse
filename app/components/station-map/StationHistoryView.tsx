@@ -16,6 +16,7 @@ const sectionTitle = "text-sm font-medium";
 const headings = (station: MapStation) => ({
   wind: station.waveOnly ? null : <h3 className={sectionTitle}>Wind</h3>,
   waves: station.kind === "buoy" ? <h3 className={sectionTitle}>Waves</h3> : null,
+  period: station.kind === "buoy" ? <h3 className={sectionTitle}>Period</h3> : null,
 });
 
 /** Holds the place of the charts or the table while they load. */
@@ -38,11 +39,11 @@ function StationHistorySkeleton({
       </div>
     );
   }
-  const { wind, waves } = headings(station);
+  const { wind, waves, period } = headings(station);
   return (
     <div role="status" className={cn("space-y-1.5", gutter)}>
       <span className="sr-only">Loading charts…</span>
-      {[waves, wind].map(
+      {[waves, period, wind].map(
         (heading, index) =>
           heading && (
             <div key={index} className="space-y-1.5">
@@ -94,7 +95,7 @@ export function StationHistoryView({
   const { loaded, olderPages, olderLoading, failedRanges, loadOlder, retry, retryOlder } =
     useStationHistory(station, until, initialHistory);
   const { Charts, failed: chartsFailed, retry: retryCharts } = useHistoryCharts(charts);
-  const { wind: windHeading, waves: waveHeading } = headings(station);
+  const { wind: windHeading, waves: waveHeading, period: periodHeading } = headings(station);
   const temperatureHeading = <h3 className={sectionTitle}>Temperature</h3>;
   const preferences = { ...DEFAULT_PREFERENCES, ...units };
   const table = view === "table";
@@ -138,6 +139,7 @@ export function StationHistoryView({
           olderPages={olderPages}
           windHeading={windHeading}
           waveHeading={waveHeading}
+          periodHeading={periodHeading}
           temperatureHeading={temperatureHeading}
           units={preferences}
           centerTime={centerTime}

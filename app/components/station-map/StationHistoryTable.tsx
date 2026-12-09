@@ -16,8 +16,7 @@ import { historyRangeAt, type HistoryRange } from "@/lib/station-history-range";
 import { cn } from "@/lib/utils";
 import { localDate } from "@/lib/view-date";
 import type { StationHistory } from "@/routes/station-history";
-import { BLUE_PILL_FILL, PERIOD_PILL_FILL, screenTo, WIND_PILL_FILL } from "./scales";
-import { SwellChevrons } from "./SwellChevrons";
+import { BLUE_PILL_FILL, PERIOD_PILL_FILL, WIND_PILL_FILL } from "./scales";
 
 type Reading = StationHistory["readings"][number];
 
@@ -27,6 +26,8 @@ interface Column {
   /** Background of the pill around the value, for the headline reading of a group. */
   pill?: string;
   bold?: boolean;
+  /** Can be the group's headline reading: the first of these the station reports. */
+  headline?: boolean;
   /** Directions are text; every other column is a number and lines up on the right. */
   text?: boolean;
   has: (reading: Reading) => boolean;
@@ -46,6 +47,21 @@ interface Group {
   /** The colour of the group's reading, shared with the pills in its rows. */
   tint: string;
   columns: Column[];
+}
+
+/**
+ * Stations report different readings, so a group's headline is the first of its headline
+ * columns the station has, drawn bold in a pill of the group's colour. A buoy with no
+ * significant period, say, leads with its mean or peak period instead.
+ */
+export function withHeadline(group: Group): Group {
+  const index = group.columns.findIndex((column) => column.headline);
+  return {
+    ...group,
+    columns: group.columns.map((column, at) =>
+      at === index ? { ...column, pill: group.tint, bold: true } : column
+    ),
+  };
 }
 
 /**
@@ -69,25 +85,12 @@ function zoneFormats(timeZone: string | undefined) {
 
 const fixed = (value: number | null, digits = 1) => (value === null ? null : value.toFixed(digits));
 
-function Direction({ degrees, wave }: { degrees: number | null; wave?: boolean }) {
+function Direction({ degrees }: { degrees: number | null }) {
   if (degrees === null) return null;
   return (
-    <span className="inline-flex items-center gap-1.5">
-      {wave ? (
-        <SwellChevrons deg={screenTo(degrees)} width={12} height={12} aria-hidden />
-      ) : (
-        <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden>
-          <path
-            d="M6 1 10.5 11 6 8.6 1.5 11Z"
-            fill="currentColor"
-            transform={`rotate(${screenTo(degrees)} 6 6)`}
-          />
-        </svg>
-      )}
-      <span className="flex flex-col items-start leading-[1.15]">
-        <span className="text-compact font-medium">{formatDir(degrees)}</span>
-        <span className="text-2xs text-muted-foreground">{formatDegrees(degrees)}</span>
-      </span>
+    <span className="flex flex-col items-start leading-[1.15]">
+      <span className="text-compact font-medium">{formatDir(degrees)}</span>
+      <span className="text-2xs text-muted-foreground">{formatDegrees(degrees)}</span>
     </span>
   );
 }
@@ -126,8 +129,7 @@ function tableGroups(units: UserPreferences): Group[] {
         {
           key: "speed",
           label: "Spd",
-          pill: WIND_PILL_FILL,
-          bold: true,
+          headline: true,
           has: (r) => r.windSpeedKmh !== null,
           render: (r) => wind(r.windSpeedKmh),
           widest: "88.8",
@@ -135,6 +137,7 @@ function tableGroups(units: UserPreferences): Group[] {
         {
           key: "gust",
           label: "Gust",
+          headline: true,
           has: (r) => r.windGustKmh !== null,
           render: (r) => wind(r.windGustKmh),
           widest: "88.8",
@@ -159,8 +162,7 @@ function tableGroups(units: UserPreferences): Group[] {
         {
           key: "sig",
           label: "Sig",
-          pill: BLUE_PILL_FILL,
-          bold: true,
+          headline: true,
           has: (r) => r.sigWaveHeightM !== null,
           render: (r) => height(r.sigWaveHeightM),
           widest: "88.8",
@@ -168,6 +170,7 @@ function tableGroups(units: UserPreferences): Group[] {
         {
           key: "max",
           label: "Max",
+          headline: true,
           has: (r) => r.maxWaveHeightM !== null,
           render: (r) => height(r.maxWaveHeightM),
           widest: "88.8",
@@ -177,8 +180,8 @@ function tableGroups(units: UserPreferences): Group[] {
           label: "Dir",
           text: true,
           has: (r) => r.waveDirDeg !== null,
-          render: (r) => <Direction degrees={r.waveDirDeg} wave />,
-          widest: <Direction degrees={293} wave />,
+          render: (r) => <Direction degrees={r.waveDirDeg} />,
+          widest: <Direction degrees={293} />,
         },
       ],
     },
@@ -191,17 +194,33 @@ function tableGroups(units: UserPreferences): Group[] {
         {
           key: "sigPeriod",
           label: "Sig",
-          pill: PERIOD_PILL_FILL,
-          bold: true,
+          headline: true,
           has: (r) => r.sigWavePeriodS !== null,
           render: (r) => fixed(r.sigWavePeriodS),
           widest: "88.8",
         },
         {
+          key: "meanPeriod",
+          label: "Mean",
+          headline: true,
+          has: (r) => r.meanWavePeriodS !== null,
+          render: (r) => fixed(r.meanWavePeriodS),
+          widest: "88.8",
+        },
+        {
           key: "peakPeriod",
           label: "Peak",
+          headline: true,
           has: (r) => r.peakWavePeriodS !== null,
           render: (r) => fixed(r.peakWavePeriodS),
+          widest: "88.8",
+        },
+        {
+          key: "maxPeriod",
+          label: "Max",
+          headline: true,
+          has: (r) => r.maxWavePeriodS !== null,
+          render: (r) => fixed(r.maxWavePeriodS),
           widest: "88.8",
         },
       ],
@@ -326,7 +345,8 @@ export default function StationHistoryTable({
             rows.some(({ reading }) => column.has(reading))
           ),
         }))
-        .filter((group) => group.columns.length > 0),
+        .filter((group) => group.columns.length > 0)
+        .map(withHeadline),
     [units, rows]
   );
   // The time column, the readings, and the empty column that takes up spare width.

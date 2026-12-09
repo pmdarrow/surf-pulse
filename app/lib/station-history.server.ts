@@ -16,6 +16,8 @@ const historyFields = {
   waveDirDeg: observations.waveDirDeg,
   sigWavePeriodS: observations.sigWavePeriodS,
   peakWavePeriodS: observations.peakWavePeriodS,
+  meanWavePeriodS: observations.meanWavePeriodS,
+  maxWavePeriodS: observations.maxWavePeriodS,
   airTempC: observations.airTempC,
   seaTempC: observations.seaTempC,
   wavePeriodS: sql<
