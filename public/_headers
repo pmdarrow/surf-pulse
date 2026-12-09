@@ -1,0 +1,4 @@
+# Scripts and styles get a new file name whenever they change, so a browser can keep
+# each one for good instead of checking it with the server on every visit.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -218,6 +218,8 @@ export function TabBar({
         <Link
           key={key}
           to={to}
+          // Start loading the screen as soon as a finger or pointer reaches the tab.
+          prefetch="intent"
           aria-current={key === active ? "page" : undefined}
           className={cn(
             "control-focus flex h-9 items-center gap-1.5 rounded-full px-4 text-compact leading-none font-semibold whitespace-nowrap",

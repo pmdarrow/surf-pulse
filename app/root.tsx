@@ -12,6 +12,7 @@ import {
 import { AlertCircle } from "lucide-react";
 
 import type { Route } from "./+types/root";
+import { LoadingBar } from "@/components/LoadingBar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { startupImageLinks } from "@/lib/startup-images";
@@ -64,7 +65,12 @@ export default function App() {
     }
   }, []);
 
-  return <Outlet />;
+  return (
+    <>
+      <LoadingBar />
+      <Outlet />
+    </>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

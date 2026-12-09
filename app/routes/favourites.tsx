@@ -322,6 +322,8 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                 ) : (
                   <Link
                     to={stationPath(station, { view: stationView, date })}
+                    // Start loading the station as soon as a finger or pointer reaches the card.
+                    prefetch="intent"
                     className={cn(
                       card,
                       "control-focus transition-shadow hover:shadow-md active:bg-muted"
