@@ -78,11 +78,13 @@ export function LoadingBar() {
       className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top,0px),calc(var(--status-bar-strip,0px)-3px))] z-[100] h-[3px]"
       style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-out` }}
     >
+      {/* Grows by its width rather than a transform: iOS gives a moving transform a layer of
+          its own, and showing that layer as a swipe back finished flashed the screen white. */}
       <div
-        className="h-full origin-left rounded-r-full bg-gradient-to-r from-[var(--brand-from)] to-[var(--brand-to)] shadow-[0_0_6px_var(--brand-from)]"
+        className="h-full rounded-r-full bg-gradient-to-r from-[var(--brand-from)] to-[var(--brand-to)] shadow-[0_0_6px_var(--brand-from)]"
         style={{
-          transform: `scaleX(${progress})`,
-          transition: `transform ${progress === 1 ? FINISH_MS : STEP_MS}ms ease-out`,
+          width: `${progress * 100}%`,
+          transition: `width ${progress === 1 ? FINISH_MS : STEP_MS}ms ease-out`,
         }}
       />
     </div>

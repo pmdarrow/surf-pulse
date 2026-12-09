@@ -27,6 +27,26 @@ export const links: Route.LinksFunction = () => [
   ...startupImageLinks(),
 ];
 
+/**
+ * `<ScrollRestoration>` puts each page back where it was, and turns the browser's own
+ * scroll restoration off. With it off, iOS shows a blank white page while swiping back to a
+ * page that was scrolled, instead of its picture of that page. Turning it back on keeps
+ * iOS's picture. The router still puts the page in place once it's drawn, and scrolls new
+ * pages to the top. Must come after `<ScrollRestoration>`, so that it runs after it.
+ */
+function BrowserScrollRestoration() {
+  useEffect(() => {
+    const restore = () => {
+      window.history.scrollRestoration = "auto";
+    };
+    restore();
+    // The router turns it off again when the page comes back from the back/forward cache.
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+  return null;
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   // Follow the page being opened, so the document is ready for it as it appears.
@@ -53,6 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="status-bar-backdrop" aria-hidden="true" />
         {children}
         <ScrollRestoration />
+        <BrowserScrollRestoration />
         {/* Sizes the map and scrolls it behind Safari's status bar before the first paint. */}
         <script dangerouslySetInnerHTML={{ __html: mapPageScript }} suppressHydrationWarning />
         <MapScrollHold onMap={isMap} pathname={location.pathname} />
