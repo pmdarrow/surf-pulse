@@ -303,30 +303,39 @@
  * In the home-screen app, iOS 27 blurs the top of the screen, down past the status bar into
  * the header, unless a solid, full-width fixed bar sits at the very top. This strip behind the
  * status bar is that bar, in the page's colour. Pages scroll under it like under a native
- * status bar. The map keeps running under the status bar.
+ * status bar. iOS fills the status bar with the strip's colour, so it only needs to be taller
+ * than 10px for iOS to read that colour. It also takes part in hit testing, because that's how
+ * iOS finds it.
  */
 .status-bar-backdrop {
-  display: none;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: var(--status-bar-strip, 0px);
+  background-color: var(--background);
 }
 @media (display-mode: standalone) {
-  html:not(.station-map-document) {
-    /* Sticky headers pin below the strip instead of under it. */
-    --sticky-inset: max(env(safe-area-inset-top, 0px), 12px);
+  html {
     /* The header's buttons sit far enough below the strip to keep their shadows whole. */
     --header-top: max(
       calc(0.75rem + env(safe-area-inset-top, 0px)),
-      calc(var(--sticky-inset) + 6px)
+      calc(var(--status-bar-strip, 0px) + 6px)
     );
   }
-  html:not(.station-map-document) .status-bar-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0 0 auto;
-    z-index: 40;
-    /* iOS looks for this bar where it would draw the blur, so it must take part in hit
-       testing, and be taller than 10px for its colour to be read. */
-    height: var(--sticky-inset);
-    background-color: var(--background);
+  html:not(.station-map-document) {
+    --status-bar-strip: max(env(safe-area-inset-top, 0px), 12px);
+    /* Sticky headers pin below the strip instead of under it. The map leaves this unset,
+       because the table in its station card sticks inside the card, not to the screen. */
+    --sticky-inset: var(--status-bar-strip);
+  }
+}
+/* On Android the map keeps running under the status bar. iOS never draws pages there, so the
+   map gets the strip too. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    html.station-map-document {
+      --status-bar-strip: max(env(safe-area-inset-top, 0px), 12px);
+    }
   }
 }
 
@@ -354,8 +363,13 @@
 
 .station-map-page {
   height: var(--map-page-height, 100lvh);
-  --map-header-top-inset: calc(0.75rem + env(safe-area-inset-top, 0px));
-  --map-viewport-overlap: calc(var(--map-page-height, 100lvh) - 100dvh);
+  /* In a Safari tab the page is scrolled this far up, behind the status bar (see
+     useScreenPageHeight), so everything placed from its top or bottom moves by it. */
+  --map-rise: var(--map-status-bar-rise, 0px);
+  --map-header-top-inset: calc(
+    var(--header-top, calc(0.75rem + env(safe-area-inset-top, 0px))) + var(--map-rise)
+  );
+  --map-viewport-overlap: calc(var(--map-page-height, 100lvh) - 100dvh - var(--map-rise));
   --map-content-bottom-inset: max(env(safe-area-inset-bottom, 0px), var(--map-viewport-overlap));
   --map-bottom-inset: max(
     env(safe-area-inset-bottom, 0px),

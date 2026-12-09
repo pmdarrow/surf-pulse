@@ -69,11 +69,13 @@ export function LoadingBar() {
   }, [busy]);
 
   if (progress === null) return null;
+  // In the home-screen app the bar runs along the bottom of the status bar strip, where the
+  // page starts, instead of floating inside the strip.
   return (
     <div
       role="progressbar"
       aria-label="Loading"
-      className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top,0px)] z-[100] h-[3px]"
+      className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top,0px),calc(var(--status-bar-strip,0px)-3px))] z-[100] h-[3px]"
       style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-out` }}
     >
       <div

@@ -16,6 +16,7 @@ import { LoadingBar } from "@/components/LoadingBar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { startupImageLinks } from "@/lib/startup-images";
+import { MapScrollHold, mapPageScript } from "@/lib/use-screen-page-height";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -30,7 +31,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   // Follow the page being opened, so the document is ready for it as it appears.
   const { pathname } = useNavigation().location ?? location;
-  const isMap = pathname === "/map" || pathname.startsWith("/map/");
+  const isMap = isMapPathname(pathname);
   return (
     <html lang="en" className={isMap ? "station-map-document bg-background" : "bg-background"}>
       <head>
@@ -52,10 +53,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="status-bar-backdrop" aria-hidden="true" />
         {children}
         <ScrollRestoration />
+        {/* Sizes the map and scrolls it behind Safari's status bar before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: mapPageScript }} suppressHydrationWarning />
+        <MapScrollHold onMap={isMap} pathname={location.pathname} />
         <Scripts />
       </body>
     </html>
   );
+}
+
+function isMapPathname(pathname: string) {
+  return pathname === "/map" || pathname.startsWith("/map/");
 }
 
 const TZ_COOKIE = "tz";

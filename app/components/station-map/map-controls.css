@@ -146,7 +146,9 @@
 
   @supports (-webkit-touch-callout: none) {
     @media (display-mode: standalone) and (pointer: coarse) {
-      bottom: 0.5rem;
+      /* Level with the tab bar, which sits 0.75rem above the home indicator and is 0.5rem
+         taller than this button, so the panel above it clears the tab bar. */
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     }
   }
 }
