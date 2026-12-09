@@ -29,14 +29,19 @@ export const TRACKED_STATIONS: TrackedStation[] = [
   { source: "environment_canada", stationId: "CAHK" }, // Halifax Kootenay
   { source: "ndbc", stationId: "44011" }, // Georges Bank
   { source: "ndbc", stationId: "44027" }, // Jonesport
+  // NERACOOS owns these two (NDBC 44037 and 44034) and has more of their readings, sooner.
   {
-    source: "ndbc",
-    stationId: "44037",
-    // NOAA location, used until the scraper stores this station's metadata.
-    // https://www.ndbc.noaa.gov/station_page.php?station=44037
-    fallback: { name: "Jordan Basin", latitude: 43.497, longitude: -67.876, stationType: "buoy" },
+    source: "neracoos",
+    stationId: "M01",
+    displayName: "Jordan Basin",
+    fallback: { latitude: 43.491, longitude: -67.88, stationType: "buoy" },
   },
-  { source: "ndbc", stationId: "44034" }, // Eastern Maine Shelf
+  {
+    source: "neracoos",
+    stationId: "I01",
+    displayName: "Eastern Maine Shelf",
+    fallback: { latitude: 44.106, longitude: -68.109, stationType: "buoy" },
+  },
   { source: "environment_canada", stationId: "44150" },
   { source: "environment_canada", stationId: "44137" },
   { source: "environment_canada", stationId: "44139" },
@@ -84,6 +89,30 @@ export const TRACKED_STATIONS: TrackedStation[] = [
 
 export const stationKey = (s: { source: string; stationId: string }) =>
   `${s.source}:${s.stationId}`;
+
+/** Stations that moved to another source, by their old key. */
+export const MOVED_STATIONS: Record<string, { source: Source; stationId: string }> = {
+  "ndbc:44037": { source: "neracoos", stationId: "M01" },
+  "ndbc:44034": { source: "neracoos", stationId: "I01" },
+};
+
+/** A station's current key, following a move to another source. */
+export function currentStationKey(key: string): string {
+  const moved = MOVED_STATIONS[key];
+  return moved ? stationKey(moved) : key;
+}
+
+/**
+ * Where an old address for a moved station now lives, or null. Covers station
+ * pages, the map and the history API, which all name the station as /source/id.
+ */
+export function movedStationPath(pathname: string): string | null {
+  const match = pathname.match(/^\/(stations|map|api\/history)\/([^/]+)\/([^/]+)\/?$/);
+  if (!match) return null;
+  const [, prefix, source, stationId] = match;
+  const moved = MOVED_STATIONS[`${decodeURIComponent(source)}:${decodeURIComponent(stationId)}`];
+  return moved ? `/${prefix}/${moved.source}/${encodeURIComponent(moved.stationId)}` : null;
+}
 
 export function findTrackedStation(source: string | undefined, stationId: string | undefined) {
   return TRACKED_STATIONS.find(

@@ -8,8 +8,8 @@ import { server } from "./setup";
 import { fetchBuoyHistory as fetchEcBuoyHistory, parseClimateHour } from "../environment-canada";
 import { fetchBuoyHistory as fetchNdbcHistory } from "../ndbc";
 import { CANDHIS_STATION, fetchCandhisHistory } from "../candhis";
-import { monthRanges, withFallbackMonths } from "../history";
-import { fetchNeracoosHistory } from "../neracoos";
+import { monthRanges } from "../history";
+import { fetchNeracoosHistory, listStations as listNeracoosStations } from "../neracoos";
 
 const gzip = (text: string) =>
   new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
@@ -288,15 +288,15 @@ describe("NERACOOS history", () => {
     );
 
     const result = await fetchNeracoosHistory(
-      "44037",
+      "M01",
       new Date("2022-07-01T00:00:00Z"),
       new Date("2022-07-02T00:00:00Z")
     );
 
     expect(result).toHaveLength(2);
     expect(result[0]).toMatchObject({
-      stationId: "44037",
-      source: "ndbc",
+      stationId: "M01",
+      source: "neracoos",
       windSpeedKmh: 18,
       windGustKmh: 21.6,
       windDirDeg: 190,
@@ -307,29 +307,36 @@ describe("NERACOOS history", () => {
     expect(result[0].pressureHpa).toBeUndefined();
     expect(result[1]).toMatchObject({ windSpeedKmh: 14.4, pressureHpa: 1012 });
   });
+});
 
-  it("is only asked for the months the primary archive has nothing for", async () => {
-    const at = (iso: string) => ({
-      stationId: "x",
-      source: "ndbc" as const,
-      timestamp: new Date(iso),
-    });
-    const asked: string[] = [];
-    const result = await withFallbackMonths(
-      async () => [at("2022-02-10T00:00:00Z")],
-      async (from) => {
-        asked.push(from.toISOString().slice(0, 7));
-        return [at(from.toISOString())];
-      },
-      new Date("2022-01-01T00:00:00Z"),
-      new Date("2022-04-01T00:00:00Z")
+describe("NERACOOS stations", () => {
+  it("lists each buoy at its latest position with a link to its page", async () => {
+    server.use(
+      http.get("https://data.neracoos.org/erddap/tabledap/:dataset", ({ params }) =>
+        HttpResponse.json({
+          table: {
+            columnNames: ["time", "latitude", "longitude"],
+            rows: [["2026-12-09T23:00:00Z", params.dataset === "M01_met.json" ? 43.49 : 44.1, -68]],
+          },
+        })
+      )
     );
 
-    expect(asked).toEqual(["2022-01", "2022-03"]);
-    expect(result.map((o) => o.timestamp!.toISOString().slice(0, 10))).toEqual([
-      "2022-01-01",
-      "2022-02-10",
-      "2022-03-01",
+    const stations = await listNeracoosStations();
+
+    expect(stations).toEqual([
+      expect.objectContaining({
+        stationId: "M01",
+        source: "neracoos",
+        stationName: "Jordan Basin",
+        latitude: 43.49,
+        webUrl: "https://mariners.neracoos.org/platform/M01",
+      }),
+      expect.objectContaining({
+        stationId: "I01",
+        stationName: "Eastern Maine Shelf",
+        latitude: 44.1,
+      }),
     ]);
   });
 });

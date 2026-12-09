@@ -10,6 +10,7 @@ import { listStations as listLunaOceanStations } from "@scrapers/luna-ocean";
 import { listStations as listNdbcStations } from "@scrapers/ndbc";
 import { listStations as listSmartAtlanticStations } from "@scrapers/smart-atlantic";
 import { CANDHIS_STATION } from "@scrapers/candhis";
+import { listStations as listNeracoosStations } from "@scrapers/neracoos";
 import type { StationInfo } from "@scrapers/base";
 import { isPausedStation } from "@/lib/stations";
 
@@ -22,6 +23,7 @@ export interface ScrapeStationsResult {
     smart_atlantic: number;
     candhis: number;
     ndbc: number;
+    neracoos: number;
   };
 }
 
@@ -83,7 +85,7 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
   // Fetch all station lists in parallel
   console.log("[scrape-stations] Fetching station lists from all sources...");
 
-  const [ecBuoys, ecLand, lunaOcean, smartAtlantic, ndbc] = (
+  const [ecBuoys, ecLand, lunaOcean, smartAtlantic, ndbc, neracoos] = (
     await Promise.all([
       listBuoys().catch((e) => {
         console.error("[scrape-stations] Error fetching EC buoys:", e);
@@ -105,15 +107,27 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
         console.error("[scrape-stations] Error fetching NDBC stations:", e);
         return [];
       }),
+      listNeracoosStations().catch((e) => {
+        console.error("[scrape-stations] Error fetching NERACOOS stations:", e);
+        return [];
+      }),
     ])
   ).map((stationList) => stationList.filter((station) => !isPausedStation(station)));
 
   console.log(
-    `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}, NDBC=${ndbc.length}`
+    `[scrape-stations] Fetched: EC buoys=${ecBuoys.length}, EC land=${ecLand.length}, Luna=${lunaOcean.length}, SmartAtlantic=${smartAtlantic.length}, NDBC=${ndbc.length}, NERACOOS=${neracoos.length}`
   );
 
   const candhis = isPausedStation(CANDHIS_STATION) ? [] : [CANDHIS_STATION];
-  const allStations = [...ecBuoys, ...ecLand, ...lunaOcean, ...smartAtlantic, ...ndbc, ...candhis];
+  const allStations = [
+    ...ecBuoys,
+    ...ecLand,
+    ...lunaOcean,
+    ...smartAtlantic,
+    ...ndbc,
+    ...neracoos,
+    ...candhis,
+  ];
   const now = new Date().toISOString();
 
   console.log(
@@ -133,6 +147,7 @@ export async function scrapeStations(db: DrizzleD1Database): Promise<ScrapeStati
       smart_atlantic: smartAtlantic.length,
       candhis: candhis.length,
       ndbc: ndbc.length,
+      neracoos: neracoos.length,
     },
   };
 }

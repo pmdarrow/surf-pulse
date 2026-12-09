@@ -3,6 +3,7 @@
  */
 
 import { CANDHIS_STATION } from "@scrapers/candhis";
+import { neracoosStationUrl } from "@scrapers/neracoos";
 import type { WindSpeedUnit, WaveHeightUnit, TemperatureUnit } from "./preferences";
 import { localDate } from "./view-date";
 
@@ -124,6 +125,7 @@ export function formatSource(source: string): string {
     luna_ocean: "Luna Ocean",
     ndbc: "NDBC",
     candhis: "Candhis (Cerema)",
+    neracoos: "NERACOOS",
   };
   return sourceNames[source] ?? source.replace(/_/g, " ");
 }
@@ -147,6 +149,8 @@ export function getStationUrl(source: string, stationId: string): string | null 
       return `https://www.ndbc.noaa.gov/station_page.php?station=${stationId}`;
     case "candhis":
       return stationId === CANDHIS_STATION.stationId ? CANDHIS_STATION.webUrl : null;
+    case "neracoos":
+      return neracoosStationUrl(stationId);
     default:
       return null;
   }

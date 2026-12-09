@@ -10,6 +10,7 @@ import { fetchBuoyData as fetchLunaOceanData } from "@scrapers/luna-ocean";
 import { fetchBuoyData as fetchNdbcBuoyData } from "@scrapers/ndbc";
 import { fetchStationData } from "@scrapers/smart-atlantic";
 import { fetchCandhisBuoyData } from "@scrapers/candhis";
+import { fetchBuoyData as fetchNeracoosBuoyData } from "@scrapers/neracoos";
 import type { DataSource, ObservationData } from "@scrapers/base";
 import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
 
@@ -231,6 +232,8 @@ export async function scrapeObservations(db: DrizzleD1Database): Promise<ScrapeO
           return fetchStationData(station.stationId);
         case "candhis":
           return fetchCandhisBuoyData(station.stationId);
+        case "neracoos":
+          return fetchNeracoosBuoyData(station.stationId);
       }
     },
   }));

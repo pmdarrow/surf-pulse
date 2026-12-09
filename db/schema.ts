@@ -11,7 +11,7 @@ export const stations = sqliteTable(
     // Identity (composite primary key)
     stationId: text("station_id").notNull(),
     source: text("source", {
-      enum: ["environment_canada", "luna_ocean", "ndbc", "smart_atlantic", "candhis"],
+      enum: ["environment_canada", "luna_ocean", "ndbc", "smart_atlantic", "candhis", "neracoos"],
     }).notNull(),
 
     // Metadata
@@ -75,7 +75,7 @@ export const observations = sqliteTable(
     // Identity (composite primary key) - references stations(station_id, source)
     stationId: text("station_id").notNull(),
     source: text("source", {
-      enum: ["environment_canada", "luna_ocean", "ndbc", "smart_atlantic", "candhis"],
+      enum: ["environment_canada", "luna_ocean", "ndbc", "smart_atlantic", "candhis", "neracoos"],
     }).notNull(),
     timestamp: text("timestamp").notNull(),
 

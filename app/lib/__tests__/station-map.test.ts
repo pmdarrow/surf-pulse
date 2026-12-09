@@ -148,12 +148,12 @@ describe("station map readings", () => {
   });
 
   it("uses Jordan Basin's listed location before metadata arrives, then prefers stored coordinates", () => {
-    const jordan = TRACKED_STATIONS.find((station) => station.stationId === "44037")!;
+    const jordan = TRACKED_STATIONS.find((station) => station.stationId === "M01")!;
     expect(toMapStation(jordan, undefined, [], now)).toMatchObject({
-      id: "ndbc:44037",
+      id: "neracoos:M01",
       name: "Jordan Basin",
-      latitude: 43.497,
-      longitude: -67.876,
+      latitude: 43.491,
+      longitude: -67.88,
     });
     expect(toMapStation(jordan, metadata, [], now)?.longitude).toBe(metadata.longitude);
   });

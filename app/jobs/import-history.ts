@@ -8,8 +8,7 @@ import { fetchBuoyHistory, fetchLandStationHistory } from "@scrapers/environment
 import { fetchBuoyHistory as fetchNdbcHistory } from "@scrapers/ndbc";
 import { fetchStationHistory } from "@scrapers/smart-atlantic";
 import { fetchCandhisHistory } from "@scrapers/candhis";
-import { NERACOOS_PLATFORMS, fetchNeracoosHistory } from "@scrapers/neracoos";
-import { withFallbackMonths } from "@scrapers/history";
+import { fetchNeracoosHistory } from "@scrapers/neracoos";
 import type { ObservationData } from "@scrapers/base";
 import type { TrackedStation } from "@/lib/stations";
 import { hasAnyData } from "./scrape-observations";
@@ -26,16 +25,8 @@ export function historyFetcher(station: Pick<TrackedStation, "source" | "station
     environment_canada: /^\d+$/.test(stationId)
       ? (from, to) => fetchBuoyHistory(stationId, from, to)
       : (from, to) => fetchLandStationHistory(stationId, from, to),
-    // NERACOOS keeps the full record of the buoys it runs, where NDBC has gaps.
-    ndbc: NERACOOS_PLATFORMS[stationId]
-      ? (from, to) =>
-          withFallbackMonths(
-            (f, t) => fetchNdbcHistory(stationId, f, t),
-            (f, t) => fetchNeracoosHistory(stationId, f, t),
-            from,
-            to
-          )
-      : (from, to) => fetchNdbcHistory(stationId, from, to),
+    ndbc: (from, to) => fetchNdbcHistory(stationId, from, to),
+    neracoos: (from, to) => fetchNeracoosHistory(stationId, from, to),
     smart_atlantic: (from, to) => fetchStationHistory(stationId, from, to),
     candhis: (from, to) => fetchCandhisHistory(stationId, from, to),
     luna_ocean: null,

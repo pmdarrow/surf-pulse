@@ -49,21 +49,3 @@ export async function fetchErddapTable(url: string): Promise<ErddapTable> {
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
   return (await response.json()) as ErddapTable;
 }
-
-/**
- * Fetch [from, to) from a primary archive, then ask a fallback for each month
- * the primary had nothing for.
- */
-export async function withFallbackMonths(
-  primary: (from: Date, to: Date) => Promise<ObservationData[]>,
-  fallback: (from: Date, to: Date) => Promise<ObservationData[]>,
-  from: Date,
-  to: Date
-): Promise<ObservationData[]> {
-  const results = await primary(from, to);
-  for (const range of monthRanges(from, to)) {
-    if (withinRange(results, range.from, range.to).length) continue;
-    results.push(...(await fallback(range.from, range.to)));
-  }
-  return results.sort((a, b) => a.timestamp!.getTime() - b.timestamp!.getTime());
-}

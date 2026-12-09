@@ -1,21 +1,27 @@
 /**
- * NERACOOS runs some of the Gulf of Maine buoys NDBC relays, and keeps their
- * full record on its ERDDAP server: weather every 10 minutes, waves hourly and
- * sea temperature every 30 minutes, back to 2001-2003. NDBC only keeps a few
- * months of these buoys, so this fills in their history.
+ * NERACOOS owns and runs several Gulf of Maine buoys (NDBC only relays them,
+ * with fewer readings and a delay). Its ERDDAP server has each buoy's full
+ * record: weather every 10 minutes, waves hourly with direction, and sea
+ * temperature every 30 minutes, back to 2001-2003.
  */
 
-import type { ObservationData } from "./base";
+import type { ObservationData, StationInfo } from "./base";
 import { erddapRecords, fetchErddapTable, monthRanges, withinRange } from "./history";
 import { msToKmh, parseFloat, parseTimestamp } from "./parsing";
 
 const ERDDAP = "https://data.neracoos.org/erddap/tabledap";
 
-/** NERACOOS platform names for the NDBC stations it runs. */
-export const NERACOOS_PLATFORMS: Record<string, string> = {
-  "44037": "M01", // Jordan Basin
-  "44034": "E01", // Eastern Maine Shelf
+const SOURCE = "neracoos" as const;
+
+/** The buoys we track, by NERACOOS platform name, with their NDBC numbers. */
+export const NERACOOS_BUOYS: Record<string, { name: string; ndbcId: string }> = {
+  M01: { name: "Jordan Basin", ndbcId: "44037" },
+  I01: { name: "Eastern Maine Shelf", ndbcId: "44034" },
 };
+
+/** The buoy's page on NERACOOS's Mariners' Dashboard. */
+export const neracoosStationUrl = (platform: string) =>
+  `https://mariners.neracoos.org/platform/${platform}`;
 
 type ArchiveRecord = Record<string, string | number | null>;
 type Fields = Partial<ObservationData>;
@@ -49,14 +55,12 @@ const DATASETS: Array<{ suffix: string; fields: string[]; read: (r: ArchiveRecor
       "dominant_wave_period",
       "max_wave_height",
       "mean_wave_direction",
-      "mean_wave_direction_spread",
     ],
     read: (r) => ({
       sigWaveHeightM: checked(r, "significant_wave_height"),
       peakWavePeriodS: checked(r, "dominant_wave_period"),
       maxWaveHeightM: checked(r, "max_wave_height"),
       waveDirDeg: checked(r, "mean_wave_direction"),
-      waveSpreadDeg: checked(r, "mean_wave_direction_spread"),
     }),
   },
   {
@@ -79,21 +83,18 @@ function datasetUrl(
 }
 
 /**
- * Fetch a NERACOOS buoy's readings in [from, to), recorded under its NDBC
- * station. Weather, waves and sea temperature taken at the same time share a row.
+ * Fetch a NERACOOS buoy's readings in [from, to). Weather, waves and sea
+ * temperature taken at the same time share a row.
  */
 export async function fetchNeracoosHistory(
   stationId: string,
   from: Date,
   to: Date
 ): Promise<ObservationData[]> {
-  const platform = NERACOOS_PLATFORMS[stationId];
-  if (!platform) return [];
-
   const byTime = new Map<number, ObservationData>();
   for (const range of monthRanges(from, to)) {
     for (const dataset of DATASETS) {
-      const records = erddapRecords(await fetchErddapTable(datasetUrl(platform, dataset, range)));
+      const records = erddapRecords(await fetchErddapTable(datasetUrl(stationId, dataset, range)));
       for (const record of records) {
         const timestamp = parseTimestamp(record.time);
         if (!timestamp) continue;
@@ -101,7 +102,7 @@ export async function fetchNeracoosHistory(
         const fields = Object.fromEntries(
           Object.entries(dataset.read(record)).filter(([, value]) => value !== undefined)
         );
-        const row = byTime.get(key) ?? { stationId, source: "ndbc", timestamp };
+        const row = byTime.get(key) ?? { stationId, source: SOURCE, timestamp };
         byTime.set(key, { ...row, ...fields });
       }
     }
@@ -109,4 +110,46 @@ export async function fetchNeracoosHistory(
   return withinRange([...byTime.values()], from, to).sort(
     (a, b) => a.timestamp!.getTime() - b.timestamp!.getTime()
   );
+}
+
+/** Hours of readings each live import asks for, so a missed run leaves no gap. */
+const RECENT_HOURS = 12;
+
+/** A buoy's readings from the last few hours, or null if NERACOOS can't be reached. */
+export async function fetchBuoyData(stationId: string): Promise<ObservationData[] | null> {
+  const now = new Date();
+  try {
+    return await fetchNeracoosHistory(
+      stationId,
+      new Date(now.getTime() - RECENT_HOURS * 3_600_000),
+      now
+    );
+  } catch (error) {
+    console.error(`[neracoos] ${stationId}:`, error);
+    return null;
+  }
+}
+
+/** The tracked buoys, placed where their latest weather reading was taken. */
+export async function listStations(): Promise<StationInfo[]> {
+  const stations: StationInfo[] = [];
+  for (const [platform, { name }] of Object.entries(NERACOOS_BUOYS)) {
+    const [latest] = erddapRecords(
+      await fetchErddapTable(
+        `${ERDDAP}/${platform}_met.json?time,latitude,longitude` +
+          `&orderByMax(${encodeURIComponent('"time"')})`
+      )
+    );
+    stations.push({
+      stationId: platform,
+      source: SOURCE,
+      stationName: name,
+      stationType: "buoy",
+      latitude: parseFloat(latest?.latitude),
+      longitude: parseFloat(latest?.longitude),
+      isActive: latest !== undefined,
+      webUrl: neracoosStationUrl(platform),
+    });
+  }
+  return stations;
 }

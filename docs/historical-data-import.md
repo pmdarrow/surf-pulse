@@ -9,19 +9,21 @@ npm run import-history -- --from 2025-01-01 [--to 2026-01-01] [--station ndbc:44
 It defaults to every tracked station, the past year, and the local database. Readings
 already stored are kept, so ranges can overlap and a failed run can be repeated.
 
-| Source                   | Archive                                 | Goes back to               |
-| ------------------------ | --------------------------------------- | -------------------------- |
-| Environment Canada buoys | CIOOS Pacific ERDDAP, then MEDS (below) | 1988-2003; 2019 (44488/9)  |
-| Environment Canada land  | GeoMet `climate-hourly`, hourly         | decades                    |
-| NDBC                     | stdmet files, realtime2; NERACOOS       | 1984 (44011), 2003 (44027) |
-| Smart Atlantic           | its ERDDAP, the full record             | 2013-2025 by buoy          |
-| CANDHIS                  | the station page's archive view         | Nov 2011, to last month    |
-| Luna Ocean               | none: the API only serves recent days   | -                          |
+| Source                   | Archive                                  | Goes back to               |
+| ------------------------ | ---------------------------------------- | -------------------------- |
+| Environment Canada buoys | CIOOS Pacific ERDDAP, then MEDS (below)  | 1988-2003; 2019 (44488/9)  |
+| Environment Canada land  | GeoMet `climate-hourly`, hourly          | decades                    |
+| NDBC                     | yearly + monthly stdmet files, realtime2 | 1984 (44011), 2003 (44027) |
+| NERACOOS                 | its ERDDAP, the full record              | 2003 (M01), 2001 (I01)     |
+| Smart Atlantic           | its ERDDAP, the full record              | 2013-2025 by buoy          |
+| CANDHIS                  | the station page's archive view          | Nov 2011, to last month    |
+| Luna Ocean               | none: the API only serves recent days    | -                          |
 
-NDBC keeps little of 44037 (Jordan Basin) and 44034 (Eastern Maine Shelf), so months it
-has nothing for come from NERACOOS, which runs both buoys (M01, E01) and keeps their
-full record on its ERDDAP from 2001-2003: weather every 10 minutes and waves hourly,
-with wave direction. Readings its quality checks mark suspect or failed are dropped.
+NERACOOS owns Jordan Basin (M01, NDBC 44037) and Eastern Maine Shelf (I01, NDBC 44034),
+and is their source here: NDBC keeps only a few months of them and relays fewer
+readings. Its ERDDAP has weather every 10 minutes, waves hourly with direction and sea
+temperature every 30 minutes. Readings its quality checks mark suspect or failed are
+dropped.
 
 Gaps: The land station archive has no gusts, reports wind direction to the nearest 10°,
 and gives station rather than sea-level pressure, so pressure is not imported for land

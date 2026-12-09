@@ -4,7 +4,7 @@
  * without the cookie start with a default set.
  */
 import { useCallback, useEffect, useState } from "react";
-import { TRACKED_STATIONS, stationKey } from "./stations";
+import { TRACKED_STATIONS, currentStationKey, stationKey } from "./stations";
 
 const COOKIE_NAME = "favs";
 const LEGACY_BOOKMARK_PREFIX = "surf-pulse:bookmark:";
@@ -21,7 +21,9 @@ function clean(keys: unknown): string[] {
   if (!Array.isArray(keys)) return [];
   const seen = new Set<string>();
   for (const key of keys) {
-    if (typeof key === "string" && trackedKeys.has(key)) seen.add(key);
+    if (typeof key !== "string") continue;
+    const current = currentStationKey(key);
+    if (trackedKeys.has(current)) seen.add(current);
   }
   return [...seen];
 }
