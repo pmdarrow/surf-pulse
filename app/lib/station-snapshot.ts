@@ -4,6 +4,9 @@ import { observations, stations, type Observation } from "@db/schema";
 import { toMapStation, type MapStation } from "./station-map";
 import { stationKey, type TrackedStation } from "./stations";
 
+/** How far back to look for a station's latest readings. */
+const LATEST_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
  * The reading each station shows: its latest observations, or the latest ones
  * inside a time window when looking at a past day.
@@ -15,6 +18,9 @@ export async function loadStationSnapshot(
   window?: { start: string; end: string }
 ): Promise<MapStation[]> {
   if (tracked.length === 0) return [];
+  // Searching every station's whole history takes seconds and holds up the
+  // database for everyone else. Older readings would only show out-of-date values.
+  const searchFrom = window?.start ?? new Date(now.getTime() - LATEST_LOOKBACK_MS).toISOString();
   const latestWhen = (...fields: AnyColumn[]) =>
     sql<string>`max(case when ${sql.join(
       fields.map((field) => sql`${field} is not null`),
@@ -49,7 +55,7 @@ export async function loadStationSnapshot(
             and(eq(observations.source, s.source), eq(observations.stationId, s.stationId))
           )
         ),
-        window && gte(observations.timestamp, window.start),
+        gte(observations.timestamp, searchFrom),
         window && lte(observations.timestamp, window.end)
       )
     )
