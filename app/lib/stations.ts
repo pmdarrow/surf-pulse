@@ -56,12 +56,6 @@ export const TRACKED_STATIONS: TrackedStation[] = [
   },
   {
     source: "smart_atlantic",
-    stationId: "SMA_saint_john",
-    displayName: "Saint John",
-    fallback: { latitude: 45.197, longitude: -66.0785, stationType: "buoy" },
-  },
-  {
-    source: "smart_atlantic",
     stationId: "SMA_st_johns",
     displayName: "St. John's",
     fallback: { latitude: 47.56716, longitude: -52.63058, stationType: "buoy" },
@@ -127,6 +121,7 @@ export const PAUSED_STATIONS: TrackedStation[] = [
   // The regular Red Island Shoal feed is stale. The burn-in feed is unsuitable for live display.
   { source: "smart_atlantic", stationId: "SMA_red_island_shoal" },
   { source: "smart_atlantic", stationId: "SMA_red_island_shoal_burnin" },
+  { source: "smart_atlantic", stationId: "SMA_saint_john", displayName: "Saint John" }, // Retired
   { source: "luna_ocean", stationId: "SPOT-31011C" }, // Wine Harbour
   { source: "luna_ocean", stationId: "SPOT-1285" }, // Cross Island
 ];
