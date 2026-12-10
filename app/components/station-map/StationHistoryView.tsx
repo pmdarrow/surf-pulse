@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -124,29 +125,38 @@ export function StationHistoryView({
         </div>
       ) : waiting || !loaded ? (
         <StationHistorySkeleton station={station} view={view} gutter={gutter} />
-      ) : table ? (
-        <StationHistoryTable
-          history={loaded}
-          olderPages={olderPages}
-          units={preferences}
-          fill={fill}
-          timeZone={timeZone}
-          onLoadOlder={loadOlder}
-        />
-      ) : Charts ? (
-        <Charts
-          history={loaded}
-          olderPages={olderPages}
-          windHeading={windHeading}
-          waveHeading={waveHeading}
-          periodHeading={periodHeading}
-          temperatureHeading={temperatureHeading}
-          units={preferences}
-          centerTime={centerTime}
-          headingClassName={gutter}
-          onLoadOlder={loadOlder}
-        />
-      ) : null}
+      ) : (
+        // The view not on show is built while the page is idle and kept, so switching
+        // between them only has to show one and hide the other.
+        <>
+          <Activity mode={table ? "visible" : "hidden"}>
+            <StationHistoryTable
+              history={loaded}
+              olderPages={olderPages}
+              units={preferences}
+              fill={fill}
+              timeZone={timeZone}
+              onLoadOlder={loadOlder}
+            />
+          </Activity>
+          {Charts && (
+            <Activity mode={table ? "hidden" : "visible"}>
+              <Charts
+                history={loaded}
+                olderPages={olderPages}
+                windHeading={windHeading}
+                waveHeading={waveHeading}
+                periodHeading={periodHeading}
+                temperatureHeading={temperatureHeading}
+                units={preferences}
+                centerTime={centerTime}
+                headingClassName={gutter}
+                onLoadOlder={loadOlder}
+              />
+            </Activity>
+          )}
+        </>
+      )}
       {olderLoading && (
         <p role="status" className="sr-only">
           Loading older readings…
