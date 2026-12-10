@@ -81,6 +81,8 @@ export async function loadStationSnapshot(
         and(
           eq(observations.source, latestTimes.source),
           eq(observations.stationId, latestTimes.stationId),
+          // Without this the database reads each station's whole history again.
+          gte(observations.timestamp, searchFrom),
           or(
             eq(observations.timestamp, latestTimes.timestamp),
             eq(observations.timestamp, latestTimes.windTimestamp),
