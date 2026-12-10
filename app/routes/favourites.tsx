@@ -242,7 +242,9 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
   };
 
   return (
-    <main className="min-h-dvh bg-background pb-28 text-foreground md:pb-10">
+    // No minimum height: the body already has this background, and a page held to the
+    // screen's height could scroll when Chrome's idea of that height was out of date.
+    <main className="bg-background pb-28 text-foreground md:pb-10">
       <PageHeader start={<Brand date={date} />} tabs={<TabBar active="favourites" date={date} />}>
         <HeaderControls viewDate={viewDate} />
       </PageHeader>

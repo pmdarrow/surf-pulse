@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Outlet, useLocation, useMatches, useNavigation, useRouteLoaderData } from "react-router";
 import { MapScreen } from "@/components/MapScreen";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { Toaster } from "@/components/ui/sonner";
 import { AppStateContext, type AppState } from "@/lib/app-state";
 import { parseFavourites, useFavourites } from "@/lib/favourites";
@@ -127,6 +128,8 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
           selection={selection}
         />
       )}
+      {/* Dragging the map moves the map, so pulling down to refresh is for the other pages. */}
+      <PullToRefresh enabled={!showMap} />
       {/* Messages sit above the tab bar that floats at the bottom of a phone screen. */}
       <Toaster
         position="bottom-center"

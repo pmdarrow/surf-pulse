@@ -139,7 +139,8 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
   return (
     <main
       className={cn(
-        "flex min-h-dvh flex-col bg-background text-foreground",
+        // No minimum height, like My stations: the body already has this background.
+        "flex flex-col bg-background text-foreground",
         table
           ? // The table scrolls with the page. On a phone it scrolls sideways with the page
             // too, so Safari keeps drawing it behind its toolbar, and the page is as wide as

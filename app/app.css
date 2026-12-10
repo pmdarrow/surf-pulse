@@ -8,6 +8,9 @@
   /* Two sizes between Tailwind's steps: small labels and axes, and controls and table text. */
   --text-2xs: 0.6875rem;
   --text-compact: 0.8125rem;
+  /* Turns a spoke at a time, like Safari's pull-to-refresh spinner (see `PullToRefresh`). */
+  --animate-spoke-spin: spoke-spin 0.8s linear infinite;
+  --animate-spoke-pop: spoke-pop 120ms ease-out;
   --shadow-control: 0 0 0 1px rgb(15 23 42 / 0.06), 0 3px 8px rgb(15 23 42 / 0.13);
   /* Cast upwards, for a sheet rising from the bottom of the screen. */
   --shadow-sheet: 0 -8px 30px rgb(15 23 42 / 0.18);
@@ -44,6 +47,17 @@
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+}
+
+@keyframes spoke-pop {
+  35% {
+    scale: 1.2;
+  }
+}
+@keyframes spoke-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -327,6 +341,21 @@
        because the table in its station card sticks inside the card, not to the screen. */
     --sticky-inset: var(--status-bar-strip);
   }
+}
+/* The installed app has its own pull-to-refresh (see `PullToRefresh`), which fetches only new
+   readings. Chrome on Android would also reload the whole page when pulled down, so the
+   browser's is turned off. `contain` does that but, unlike `none`, keeps the page bouncing
+   at the top on iOS, which leaves room for the refresh button. */
+@media (display-mode: standalone) {
+  html:not(.station-map-document),
+  html:not(.station-map-document) body {
+    overscroll-behavior-y: contain;
+  }
+}
+/* Pull-to-refresh moves the page down (see `PullToRefresh`). Not the bar fixed at the bottom,
+   and only while pulled, as moving something gives what it holds a new place to be fixed to. */
+html.pull-shifted main > :not(.fixed) {
+  translate: 0 var(--pull-shift, 0px);
 }
 /* On Android the map keeps running under the status bar. iOS never draws pages there, so the
    map gets the strip too. */
