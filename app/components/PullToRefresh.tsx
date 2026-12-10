@@ -13,6 +13,8 @@ const PULL_HOLD = 68;
 const RUBBER_BAND = 0.68;
 /** How quickly the page settles when let go: it covers most of the way in this long. */
 const SETTLE_MS = 110;
+/** The most one frame of settling moves the page on, so a stalled screen doesn't jump. */
+const MAX_STEP_MS = 50;
 /** The spinner stays at least this long, so a quick refresh still shows that it happened. */
 const MIN_SPIN_MS = 500;
 /** How far below the top of the page the spinner sits, and how big it is. */
@@ -68,17 +70,27 @@ function useInstalledApp() {
 // Touches here belong to something else: dragging a card in edit mode, menus and dialogs.
 const IGNORE = ".touch-none, [role='dialog'], [role='menu'], [data-radix-popper-content-wrapper]";
 
-/** Moves the page down by `pull` pixels (see `app.css`). */
+// What moves when the page is pulled: everything in the page but the bar fixed at the bottom.
+const SHIFTED = "main > :not(.fixed)";
+
+/**
+ * Moves the page down by `pull` pixels. Each part is moved by itself, rather than through a value
+ * every element of the page would inherit, which made the browser recheck the styles of every
+ * chart and table cell on each frame. A transform on a part marked to change one (see `app.css`)
+ * is moved as a whole, without the browser going through what's inside it again.
+ */
 function shiftPage(pull: number) {
-  const root = document.documentElement;
-  root.classList.add("pull-shifted");
-  root.style.setProperty("--pull-shift", `${pull}px`);
+  document.documentElement.classList.add("pull-shifted");
+  for (const element of document.querySelectorAll<HTMLElement>(SHIFTED)) {
+    element.style.transform = `translateY(${pull}px)`;
+  }
 }
 
 function unshiftPage() {
-  const root = document.documentElement;
-  root.classList.remove("pull-shifted");
-  root.style.removeProperty("--pull-shift");
+  document.documentElement.classList.remove("pull-shifted");
+  for (const element of document.querySelectorAll<HTMLElement>(SHIFTED)) {
+    element.style.removeProperty("transform");
+  }
 }
 
 type Phase = "idle" | "refreshing" | "done";
@@ -124,10 +136,14 @@ export function PullToRefresh({ enabled }: { enabled: boolean }) {
     const settle = (to: number, then?: () => void) => {
       cancelAnimationFrame(frame);
       let last = performance.now();
-      const step = (now: number) => {
-        const next = to + (offset - to) * Math.exp(-(now - last) / SETTLE_MS);
+      const step = () => {
+        // Timed by the clock rather than the frame's own timestamp, which can be from before
+        // the settling started, and never more than a frame or so at once after a stall.
+        const now = performance.now();
+        const elapsed = Math.min(Math.max(now - last, 0), MAX_STEP_MS);
         last = now;
-        if (Math.abs(next - to) < 0.5) {
+        const next = to + (offset - to) * Math.exp(-elapsed / SETTLE_MS);
+        if (!Number.isFinite(next) || Math.abs(next - to) < 0.5) {
           show(to);
           then?.();
           return;
@@ -147,7 +163,8 @@ export function PullToRefresh({ enabled }: { enabled: boolean }) {
       refreshing = true;
       setPhase("refreshing");
       const started = Date.now();
-      void refreshReadings(revalidate)
+      // The spinner shows the refresh, so the loading bar stays out of it.
+      void refreshReadings(revalidate, { quiet: true })
         .catch(() => {})
         .then(
           () => new Promise((resolve) => setTimeout(resolve, started + MIN_SPIN_MS - Date.now()))

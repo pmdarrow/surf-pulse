@@ -22,14 +22,37 @@ function subscribe(listener: () => void) {
 // When the app last asked for new readings, by itself or when pulled down.
 let lastRefresh = Date.now();
 
+// Whether a refresh with its own way of showing it, pulling down, is under way.
+let quiet = false;
+const quietListeners = new Set<() => void>();
+function setQuiet(next: boolean) {
+  quiet = next;
+  for (const listener of quietListeners) listener();
+}
+
 /**
  * Fetches the page's newest readings, including the ones parts of the page load for
- * themselves. Resolves once they have arrived.
+ * themselves. Resolves once they have arrived. A `quiet` refresh shows its own progress,
+ * so the loading bar leaves it alone.
  */
-export function refreshReadings(revalidate: () => Promise<void>) {
+export function refreshReadings(revalidate: () => Promise<void>, options?: { quiet?: boolean }) {
   lastRefresh = Date.now();
   announceRefresh();
-  return revalidate();
+  if (!options?.quiet) return revalidate();
+  setQuiet(true);
+  return revalidate().finally(() => setQuiet(false));
+}
+
+/** Whether a refresh that shows its own progress is under way (see `refreshReadings`). */
+export function useQuietRefresh() {
+  return useSyncExternalStore(
+    (listener) => {
+      quietListeners.add(listener);
+      return () => quietListeners.delete(listener);
+    },
+    () => quiet,
+    () => false
+  );
 }
 
 /** A number that goes up each time the app refreshes its readings. */

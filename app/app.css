@@ -352,10 +352,10 @@
     overscroll-behavior-y: contain;
   }
 }
-/* Pull-to-refresh moves the page down (see `PullToRefresh`). Not the bar fixed at the bottom,
-   and only while pulled, as moving something gives what it holds a new place to be fixed to. */
+/* Pull-to-refresh moves the page down (see `PullToRefresh`). While it does, the parts that move
+   get layers of their own, so moving them doesn't redraw what they hold. */
 html.pull-shifted main > :not(.fixed) {
-  translate: 0 var(--pull-shift, 0px);
+  will-change: transform;
 }
 /* On Android the map keeps running under the status bar. iOS never draws pages there, so the
    map gets the strip too. */

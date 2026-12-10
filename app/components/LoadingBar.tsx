@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useFetchers, useNavigation, useRevalidator } from "react-router";
+import { useQuietRefresh } from "@/lib/fresh-data";
 
 /** Wait this long before showing the bar, so quick loads don't flash it. */
 const SHOW_AFTER_MS = 150;
@@ -15,14 +16,17 @@ const FADE_MS = 300;
  * Moving between screens fetches data in the background instead of loading a new page,
  * so the browser shows no progress of its own. The bar can't know how far along a load
  * is, so it moves quickly at first and slows as it nears the end, then fills when done.
+ * A refresh from pulling the page down shows its own spinner instead.
  */
 export function LoadingBar() {
   const navigation = useNavigation();
   const revalidator = useRevalidator();
   const fetchers = useFetchers();
+  // Pulling down to refresh has its own spinner.
+  const quiet = useQuietRefresh();
   const busy =
     navigation.state !== "idle" ||
-    revalidator.state === "loading" ||
+    (revalidator.state === "loading" && !quiet) ||
     fetchers.some((fetcher) => fetcher.state !== "idle");
 
   // null while hidden; otherwise how much of the bar is filled, from 0 to 1.
