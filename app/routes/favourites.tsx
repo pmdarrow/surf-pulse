@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { StaleBadge } from "@/components/StaleBadge";
 import {
   Link,
   useLocation,
@@ -130,7 +131,14 @@ function readingTime(station: MapStation, { date, today, timeZone }: ViewDate) {
   const label = sameDay
     ? time
     : `${weekdayFormat(timeZone).format(new Date(station.timestamp))} ${time}`;
-  return station.stale ? `${label} · stale` : label;
+  return station.stale ? (
+    <>
+      {label}
+      <StaleBadge />
+    </>
+  ) : (
+    label
+  );
 }
 
 const card = "block rounded-2xl border border-card-edge bg-card p-3 shadow-card";

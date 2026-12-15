@@ -12,6 +12,7 @@ import {
   WIND_SPEED_LABELS,
   type UserPreferences,
 } from "@/lib/preferences";
+import { missedReportTimes, type ReportingSchedule } from "@/lib/missed-reports";
 import { historyRangeAt, type HistoryRange } from "@/lib/station-history-range";
 import { cn } from "@/lib/utils";
 import { localDate } from "@/lib/view-date";
@@ -19,6 +20,11 @@ import type { StationHistory } from "@/routes/station-history";
 import { BLUE_PILL_FILL, PERIOD_PILL_FILL, WIND_PILL_FILL } from "./scales";
 
 type Reading = StationHistory["readings"][number];
+
+type RowContent =
+  | { reading: Reading; missed?: undefined }
+  /** No report came when one was due. */
+  | { reading?: undefined; missed: true };
 
 interface Column {
   key: string;
@@ -285,6 +291,7 @@ export default function StationHistoryTable({
   units,
   fill = false,
   timeZone,
+  schedule,
   onLoadOlder,
 }: {
   history: StationHistory;
@@ -294,6 +301,8 @@ export default function StationHistoryTable({
   fill?: boolean;
   /** The zone times show in. The browser's own zone when left out. */
   timeZone?: string;
+  /** When the station reports, so the reports it missed get a row of their own. */
+  schedule?: ReportingSchedule | null;
   onLoadOlder?: (range: HistoryRange) => void;
 }) {
   const sentinel = useRef<HTMLTableRowElement>(null);
@@ -315,26 +324,38 @@ export default function StationHistoryTable({
       const time = Date.parse(reading.timestamp);
       if (Number.isFinite(time) && time >= start) byTime.set(time, reading);
     }
-    const sorted = [...byTime.entries()].sort(([a], [b]) => b - a);
-    const rows: {
+    const readingTimes = [...byTime.keys()].sort((a, b) => a - b);
+    const oldest = Date.parse(history.oldest ?? "");
+    const missed = missedReportTimes(
+      readingTimes,
+      schedule,
+      Number.isFinite(oldest) ? Math.max(start, oldest) : start,
+      Date.parse(history.end)
+    );
+    // Every reading and every missed report gets its own row, newest first, so each
+    // time is where you'd expect to find it.
+    const content: (RowContent & { time: number })[] = [
+      ...readingTimes.map((time) => ({ time, reading: byTime.get(time)! })),
+      ...missed.map((time) => ({ time, missed: true as const })),
+    ].sort((a, b) => b.time - a.time);
+    const rows: (RowContent & {
       time: number;
-      reading: Reading;
       day: string;
       newDay: boolean;
       striped: boolean;
-    }[] = [];
-    for (const [time, reading] of sorted) {
-      const day = formats.dayKey(time);
+    })[] = [];
+    for (const row of content) {
+      const day = formats.dayKey(row.time);
       const previous = rows.at(-1);
       // A divider goes above the first reading of each day.
       const newDay = !previous || previous.day !== day;
       // Stripes start afresh under each day, so its first reading is always plain.
       const striped = !newDay && !previous.striped;
-      rows.push({ time, reading, day, newDay, striped });
+      rows.push({ ...row, day, newDay, striped });
     }
-    const next = historyRangeAt(start - 1, initialStart, Date.parse(history.oldest ?? ""));
+    const next = historyRangeAt(start - 1, initialStart, oldest);
     return { rows, olderRange: next && Date.parse(next.start) < start ? next : null };
-  }, [history, olderPages, formats]);
+  }, [history, olderPages, formats, schedule]);
 
   const groups = useMemo(
     () =>
@@ -342,7 +363,7 @@ export default function StationHistoryTable({
         .map((group) => ({
           ...group,
           columns: group.columns.filter((column) =>
-            rows.some(({ reading }) => column.has(reading))
+            rows.some(({ reading }) => reading && column.has(reading))
           ),
         }))
         .filter((group) => group.columns.length > 0)
@@ -400,7 +421,7 @@ export default function StationHistoryTable({
   // the day.
   const flowLabel = cn(dayLabel, fill ? "md:sticky" : "sticky");
 
-  if (rows.length === 0) {
+  if (!rows.some(({ reading }) => reading)) {
     return (
       <p
         className={cn(
@@ -519,8 +540,20 @@ export default function StationHistoryTable({
             )}
           </thead>
           <tbody>
-            {rows.map(({ time, reading, day, newDay, striped }, rowIndex) => {
-              const zebra = striped ? "bg-zebra" : "bg-card";
+            {rows.map(({ time, reading, missed, day, newDay, striped }, rowIndex) => {
+              // Missed rows show the row's stripes through their cells, with a line under each
+              // so a run of them reads as separate rows. The line is a shadow, which leaves the
+              // row 40px tall and the stripes lined up from row to row. It's left off above a
+              // day divider, which has a border of its own.
+              const zebra = missed
+                ? cn(
+                    "bg-transparent",
+                    !rows[rowIndex + 1]?.newDay &&
+                      "shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--border)_70%,transparent)]"
+                  )
+                : striped
+                  ? "bg-zebra"
+                  : "bg-card";
               return [
                 newDay && (
                   <tr
@@ -548,20 +581,42 @@ export default function StationHistoryTable({
                     </th>
                   </tr>
                 ),
-                <tr key={time} className="h-10">
+                <tr
+                  key={time}
+                  // A missed row is a layer of its own, so its stripes can sit under its cells.
+                  className={cn("h-10", missed && "relative isolate bg-missing")}
+                  data-missed={missed ? "" : undefined}
+                >
                   <th
                     scope="row"
                     className={cn(
                       timeEdge,
                       "pr-2.5 pl-[var(--history-gutter,1rem)] text-left font-mono text-sm font-medium whitespace-nowrap",
+                      missed && "text-muted-foreground",
                       zebra
                     )}
                   >
-                    {formats.time.format(time)}
+                    {missed && (
+                      // One layer of stripes across the whole row. Painted on the row itself,
+                      // the browser would repeat them inside each cell, and cells that start
+                      // part way through a pixel would show them a little blurred.
+                      <span
+                        aria-hidden
+                        className="missed-hatch pointer-events-none absolute inset-0 -z-1"
+                      />
+                    )}
+                    {missed ? (
+                      // Clears the stripes just around the digits so the time stays readable.
+                      <span className="-mx-1 rounded-md bg-missing px-1 py-0.5">
+                        {formats.time.format(time)}
+                      </span>
+                    ) : (
+                      formats.time.format(time)
+                    )}
                   </th>
                   {groups.flatMap((group, groupIndex) =>
                     group.columns.map((column, index) => {
-                      const value = column.has(reading) ? column.render(reading) : null;
+                      const value = reading && column.has(reading) ? column.render(reading) : null;
                       return (
                         <td
                           key={column.key}
@@ -573,7 +628,12 @@ export default function StationHistoryTable({
                             zebra
                           )}
                         >
-                          <CellValue column={column} value={value} />
+                          {!missed ? (
+                            <CellValue column={column} value={value} />
+                          ) : (
+                            groupIndex === 0 &&
+                            index === 0 && <span className="sr-only">No reading</span>
+                          )}
                         </td>
                       );
                     })

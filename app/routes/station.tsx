@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { StaleBadge } from "@/components/StaleBadge";
 import {
   Link,
   useLocation,
@@ -127,13 +128,20 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
   }, [key, loaderData]);
 
   const kind = station.kind === "buoy" ? "Buoy" : "Wind station";
-  const status = date
-    ? station.timestamp
-      ? formatLongDay(date)
-      : `No readings on ${formatDay(date)}`
-    : station.timestamp
-      ? `${formatUpdatedAt(station.timestamp, viewDate.timeZone, viewDate.today)}${station.stale ? " · stale" : ""}`
-      : "No observations yet";
+  const status = date ? (
+    station.timestamp ? (
+      formatLongDay(date)
+    ) : (
+      `No readings on ${formatDay(date)}`
+    )
+  ) : station.timestamp ? (
+    <>
+      {formatUpdatedAt(station.timestamp, viewDate.timeZone, viewDate.today)}
+      {station.stale && <StaleBadge />}
+    </>
+  ) : (
+    "No observations yet"
+  );
   const gutter = "px-4 sm:px-6";
 
   return (

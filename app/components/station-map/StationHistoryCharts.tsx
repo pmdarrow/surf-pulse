@@ -15,6 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { StationHistory } from "@/routes/station-history";
 import { convertWaveHeight, convertWindSpeed, formatDir } from "@/lib/formatting";
 import { TEMPERATURE_LABELS, type TemperatureUnit } from "@/lib/preferences";
+import { missedReportTimes, type ReportingSchedule } from "@/lib/missed-reports";
 import { historyRangeAt, type HistoryRange } from "@/lib/station-history-range";
 import { observeHistoryScroll, traceHistoryScroll } from "./history-scroll-trace";
 import {
@@ -567,9 +568,12 @@ function HistoryAnnotations({
   dataStart,
   labelOffset,
   heightDecimals,
+  missedHours,
 }: {
   isWave: boolean;
   lines: ReturnType<typeof plotLines>;
+  /** Hours already shaded as missed, which need no dashes for their readings. */
+  missedHours: number[];
   /** Added to plotted values for their labels; temperatures are plotted above a floor. */
   labelOffset: number;
   /** Decimals in wave height labels: none in feet, where the chart has no room for them. */
@@ -602,6 +606,7 @@ function HistoryAnnotations({
   });
   const sideOf = new Map<SeriesKey, { below: Map<number, boolean>; flip: boolean }>(sides);
   const directionByHour = new Map(directions.map((point) => [point.time, point]));
+  const missed = new Set(missedHours);
   const timeY = baseline + timeOffset;
 
   return (
@@ -617,7 +622,7 @@ function HistoryAnnotations({
         const x = xScale(time);
         const hour = new Date(time).getHours();
         const direction = directionByHour.get(time);
-        const isLoadedHour = time >= dataStart;
+        const isLoadedHour = time >= dataStart && !missed.has(time);
         return (
           <g key={time} textAnchor="middle">
             {isLoadedHour &&
@@ -734,8 +739,14 @@ const HistoryChart = memo(function HistoryChart({
   pageEnd,
   temperature,
   floor,
+  lineEnd,
+  missedHours,
 }: {
   title: ChartTitle;
+  /** The hour of the newest reading. Lines stop there rather than run on into missed hours. */
+  lineEnd: number;
+  /** Hours the station was due to report and sent nothing. */
+  missedHours: number[];
   temperature: TemperatureUnit;
   /** The temperature in °C drawn at the baseline of the temperature chart. */
   floor: number;
@@ -810,17 +821,20 @@ const HistoryChart = memo(function HistoryChart({
                 : isPeriod
                   ? value
                   : convertWindSpeed(value, units.windSpeed),
-          range
+          { start: range.start, end: Math.min(range.end, lineEnd) }
         );
         return historyPlots(range, window.end).map((plot) => ({
           plot,
           lines: plotLines(converted, plot),
           directions: pointsInPlot(directions, plot),
+          missedHours: missedHours.filter((time) => time >= plot.start && time <= plot.end),
         }));
       }),
     [
       downloaded,
       window.end,
+      lineEnd,
+      missedHours,
       lines,
       directions,
       isWave,
@@ -857,12 +871,14 @@ const HistoryChart = memo(function HistoryChart({
             role="img"
             aria-label={`${title} chart, hourly ${lines.map(({ label }) => `${label.toLowerCase()} (${unit})`).join(" and ")}`}
           >
-            {plotData.map(({ plot, lines, directions }) => (
+            {plotData.map(({ plot, lines, directions, missedHours }) => (
               <HistoryPlot
                 key={`${unit}-${plot.end}`}
                 plot={plot}
                 lines={lines}
                 directions={directions}
+                missedHours={missedHours}
+                lineEnd={lineEnd}
                 height={height}
                 yMax={yMax}
                 timeOffset={timeOffset}
@@ -900,6 +916,8 @@ const HistoryPlot = memo(function HistoryPlot({
   plot,
   lines,
   directions,
+  missedHours,
+  lineEnd,
   height,
   yMax,
   timeOffset,
@@ -912,6 +930,10 @@ const HistoryPlot = memo(function HistoryPlot({
   floor,
 }: {
   plot: ReturnType<typeof historyPlots>[number];
+  /** Hours in this plot the station was due to report and sent nothing. */
+  missedHours: number[];
+  /** The hour of the newest reading, where the lines and their areas stop. */
+  lineEnd: number;
   labelOffset: number;
   /** Decimals in wave height labels: none in feet, where the chart has no room for them. */
   heightDecimals: number;
@@ -933,6 +955,13 @@ const HistoryPlot = memo(function HistoryPlot({
   const clipTop = PLOT_TOP - 4;
   const xScale = (time: number) => leftInset + (time - plot.start) * PIXELS_PER_MS;
   const valueScale = (baseline - PLOT_TOP) / yMax;
+  const missedBoxes = missedHours.map((time) => {
+    // The first missed hour after the last reading starts where the areas stop, so no
+    // blank half hour is left between them.
+    const start = time === lineEnd + HOUR ? xScale(lineEnd) : xScale(time) - HOUR_WIDTH / 2;
+    const x = Math.max(left, start);
+    return { time, x, width: Math.min(right, xScale(time) + HOUR_WIDTH / 2) - x };
+  });
   // Draw one SVG unit per reading unit, then animate the scale without rebuilding paths per frame.
   // The floor is part of that: when colder readings lower it, the line glides to its new
   // height rather than being redrawn too high and settling back.
@@ -964,7 +993,28 @@ const HistoryPlot = memo(function HistoryPlot({
           <clipPath id={clipId}>
             <rect x={left} y={clipTop} width={right - left} height={baseline - clipTop} />
           </clipPath>
+          {/* Pale diagonal stripes, the usual sign for "no data". */}
+          <pattern
+            id={`${clipId}-missed`}
+            width={6}
+            height={6}
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <line x1={0} y1={0} x2={0} y2={6} stroke="var(--missing-stripe)" strokeWidth={2} />
+          </pattern>
         </defs>
+        {/* A pale wash behind everything; its stripes go over the filled areas below. */}
+        {missedBoxes.map(({ time, x, width }) => (
+          <rect
+            key={time}
+            x={x}
+            y={PLOT_TOP}
+            width={width}
+            height={baseline - PLOT_TOP}
+            fill="var(--missing)"
+          />
+        ))}
         {GRID_FRACTIONS.map((fraction) => {
           const y = baseline - fraction * (baseline - PLOT_TOP);
           return (
@@ -993,6 +1043,19 @@ const HistoryPlot = memo(function HistoryPlot({
             )}
           </g>
         </g>
+        {missedBoxes.map(({ time, x, width }) => (
+          <rect
+            key={time}
+            data-history-missed={time}
+            x={x}
+            y={PLOT_TOP}
+            width={width}
+            height={baseline - PLOT_TOP}
+            fill={`url(#${clipId}-missed)`}
+          >
+            <title>No reading</title>
+          </rect>
+        ))}
         {plot.midnights.map((time) => (
           <line
             key={time}
@@ -1043,6 +1106,7 @@ const HistoryPlot = memo(function HistoryPlot({
           dataStart={dataStart}
           labelOffset={labelOffset}
           heightDecimals={heightDecimals}
+          missedHours={missedHours}
         />
       </svg>
     </div>
@@ -1066,8 +1130,11 @@ export default function StationHistoryCharts({
   units,
   centerTime,
   headingClassName,
+  schedule,
   onLoadOlder,
 }: {
+  /** When the station reports, so the hours it missed can be marked. */
+  schedule?: ReportingSchedule | null;
   /** Side padding for headings when the plots run to the edges of the screen. */
   headingClassName?: string;
   history: StationHistory;
@@ -1112,7 +1179,18 @@ export default function StationHistoryCharts({
               reading.waveDirDeg != null ||
               reading.wavePeriodS != null))
       );
-    const end = latest?.hour ?? startOfHour(Date.parse(history.end));
+    const lineEnd = latest?.hour ?? startOfHour(Date.parse(history.end));
+    // Run on past the last reading to the newest report the station has missed since, as
+    // the table does, however long ago the last reading was.
+    const newestMissed = latest
+      ? missedReportTimes(
+          initialSamples.map(({ time }) => time),
+          schedule,
+          latest.time,
+          Date.parse(history.end)
+        ).at(-1)
+      : undefined;
+    const end = newestMissed === undefined ? lineEnd : Math.max(lineEnd, startOfHour(newestMissed));
     return {
       start: Math.min(
         startOfHour(initialStart),
@@ -1120,8 +1198,9 @@ export default function StationHistoryCharts({
         end - MIN_TIMELINE_MS
       ),
       end,
+      lineEnd,
     };
-  }, [initialSamples, history.end, initialStart, oldest, showWind, showWaves]);
+  }, [initialSamples, history.end, initialStart, oldest, showWind, showWaves, schedule]);
 
   const {
     samples,
@@ -1156,6 +1235,20 @@ export default function StationHistoryCharts({
       waveDirections: waveLines.length ? hourlyValues(samples, (r) => r.waveDirDeg) : [],
     };
   }, [initialSamples, olderPages, showWind, showWaves]);
+
+  // An hour counts as missed when a report was due in it and the station sent nothing
+  // at all that hour.
+  const missedHours = useMemo(() => {
+    const times = samples.map(({ time }) => time).sort((a, b) => a - b);
+    const reported = new Set(samples.map(({ hour }) => hour));
+    const hours = new Set<number>();
+    const from = Number.isFinite(oldest) ? Math.max(window.start, oldest) : window.start;
+    for (const time of missedReportTimes(times, schedule, from, Date.parse(history.end))) {
+      const hour = startOfHour(time);
+      if (!reported.has(hour) && hour <= window.end) hours.add(hour);
+    }
+    return [...hours];
+  }, [samples, schedule, oldest, window, history.end]);
 
   const initialScaleStart = window.end - INITIAL_SCALE_MS;
   // Like the top of each scale, the bottom of the temperature chart follows the readings
@@ -1522,6 +1615,8 @@ export default function StationHistoryCharts({
                         floor={temperatureFloor}
                         days={days}
                         pageEnd={window.end - datePage * DATE_PAGE_MS}
+                        lineEnd={window.lineEnd}
+                        missedHours={missedHours}
                       />
                     )}
                   </section>

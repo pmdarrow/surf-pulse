@@ -9,6 +9,7 @@ import {
   type Ref,
   type RefObject,
 } from "react";
+import { StaleBadge } from "@/components/StaleBadge";
 import { Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -171,13 +172,20 @@ export function StationDetails({
   const allStale =
     station.timestamp != null &&
     Date.parse(currentTime) - Date.parse(station.timestamp) > 90 * 60_000;
-  const description = pastDate
-    ? station.timestamp
-      ? formatDay(pastDate)
-      : `No readings on ${formatDay(pastDate)}`
-    : updated
-      ? `${updated}${allStale ? " · stale" : ""}`
-      : "No observations yet";
+  const description = pastDate ? (
+    station.timestamp ? (
+      formatDay(pastDate)
+    ) : (
+      `No readings on ${formatDay(pastDate)}`
+    )
+  ) : updated ? (
+    <>
+      {updated}
+      {allStale && <StaleBadge />}
+    </>
+  ) : (
+    "No observations yet"
+  );
 
   return (
     <div

@@ -1,6 +1,7 @@
 import type { Observation, Station } from "@db/schema";
 import type { StationChipData } from "@/components/station-map/types";
 import { getStationUrl, toTitleCase } from "./formatting";
+import { parseReportingMinutes, type ReportingSchedule } from "./missed-reports";
 import { stationKey, type TrackedStation } from "./stations";
 
 export interface MapStation extends StationChipData {
@@ -15,6 +16,8 @@ export interface MapStation extends StationChipData {
   webUrl: string | null;
   airTempC?: number | null;
   seaTempC?: number | null;
+  /** When the station reports, so readings it missed can be shown. */
+  schedule?: ReportingSchedule | null;
 }
 
 type MapReading = Pick<
@@ -34,7 +37,8 @@ type MapReading = Pick<
 type MapMetadata = Pick<
   Station,
   "stationName" | "displayName" | "stationType" | "latitude" | "longitude" | "webUrl"
->;
+> &
+  Partial<Pick<Station, "reportingMinutes" | "reportingIntervalMinutes">>;
 
 /** Adapt stored observations without inventing readings for missing fields. */
 export function toMapStation(
@@ -97,6 +101,12 @@ export function toMapStation(
     webUrl: station?.webUrl ?? getStationUrl(tracked.source, tracked.stationId),
     airTempC: ordered.find((reading) => reading.airTempC != null)?.airTempC ?? null,
     seaTempC: ordered.find((reading) => reading.seaTempC != null)?.seaTempC ?? null,
+    schedule: station?.reportingIntervalMinutes
+      ? {
+          intervalMinutes: station.reportingIntervalMinutes,
+          minutes: parseReportingMinutes(station.reportingMinutes),
+        }
+      : null,
     stale:
       (!tracked.waveOnly && isStale(windObservation?.timestamp)) ||
       (kind === "buoy" && isStale(waveObservation?.timestamp)),

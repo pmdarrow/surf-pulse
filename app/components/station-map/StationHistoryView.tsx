@@ -136,6 +136,7 @@ export function StationHistoryView({
               units={preferences}
               fill={fill}
               timeZone={timeZone}
+              schedule={station.schedule}
               onLoadOlder={loadOlder}
             />
           </Activity>
@@ -151,6 +152,7 @@ export function StationHistoryView({
                 units={preferences}
                 centerTime={centerTime}
                 headingClassName={gutter}
+                schedule={station.schedule}
                 onLoadOlder={loadOlder}
               />
             </Activity>

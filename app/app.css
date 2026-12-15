@@ -118,6 +118,17 @@
  * Use an inset outline and box shadows so they follow the resizing chip surface
  * without changing its dimensions or leaving a stale halo during transitions.
  */
+/* The charts' stripes, for a missed reading's row in the table. The spacing (4px times the
+   square root of 2) repeats exactly five times down a 40px row, so the stripes carry on
+   unbroken from one missed row into the next. */
+@utility missed-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--missing-stripe) 0 1px,
+    transparent 1px 5.657px
+  );
+}
+
 @utility shadow-station-chip {
   box-shadow:
     inset 0 0 0 1px var(--station-outline, var(--chip-edge)),
@@ -178,6 +189,7 @@
   --color-accent-edge: var(--accent-edge);
   --color-tile-edge: var(--tile-edge);
   --color-zebra: var(--zebra);
+  --color-missing: var(--missing);
   --color-station-buoy: var(--station-buoy);
   --color-station-land: var(--station-land);
   --color-sidebar: var(--sidebar);
@@ -268,6 +280,10 @@
   /* Map chips keep a firm outline in a darker shade of their ink, so they stand off the map. */
   --chip-edge: color-mix(in srgb, var(--pill-ink) 62%, transparent);
   --zebra: #eaf8fa;
+  /* A report the station was due to send but didn't: rows in the table, hours in the charts. */
+  --missing: #fffdf5; /* amber-50 at half strength, as the old readings table had it */
+  /* The stripes over missed hours in the charts. */
+  --missing-stripe: rgb(217 150 40 / 0.4); /* see-through, so it shows on the filled areas too */
 
   /* Reading colours: pastel fills for chips and tiles, deeper lines for charts. */
   --pill-ink: #334155; /* slate-700 */
