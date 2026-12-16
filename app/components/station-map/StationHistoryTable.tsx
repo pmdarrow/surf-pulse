@@ -21,6 +21,9 @@ import { BLUE_PILL_FILL, PERIOD_PILL_FILL, WIND_PILL_FILL } from "./scales";
 
 type Reading = StationHistory["readings"][number];
 
+/** The fewest missed rows in a row that take turns between two ambers. */
+const MIN_STRIPED_MISSED_RUN = 3;
+
 type RowContent =
   | { reading: Reading; missed?: undefined }
   /** No report came when one was due. */
@@ -344,14 +347,33 @@ export default function StationHistoryTable({
       newDay: boolean;
       striped: boolean;
     })[] = [];
+    // Whether the last row was on a striped turn, counting every row, missed or not.
+    let shaded = false;
     for (const row of content) {
       const day = formats.dayKey(row.time);
       const previous = rows.at(-1);
       // A divider goes above the first reading of each day.
       const newDay = !previous || previous.day !== day;
       // Stripes start afresh under each day, so its first reading is always plain.
-      const striped = !newDay && !previous.striped;
+      shaded = !newDay && !shaded;
+      // Missed rows take turns between their two ambers among themselves instead, starting
+      // afresh with each run of them (see below).
+      const striped = row.missed ? !newDay && !!previous?.missed && !previous.striped : shaded;
       rows.push({ ...row, day, newDay, striped });
+    }
+    // Only a long run of missed rows needs its rows told apart. A shorter one stays all the
+    // paler amber, so a lone gap or two look alike wherever they fall.
+    for (let index = 0; index < rows.length;) {
+      let end = index;
+      while (rows[end]?.missed && (end === index || !rows[end].newDay)) end++;
+      if (end === index) {
+        index++;
+        continue;
+      }
+      if (end - index < MIN_STRIPED_MISSED_RUN) {
+        for (let row = index; row < end; row++) rows[row].striped = false;
+      }
+      index = end;
     }
     const next = historyRangeAt(start - 1, initialStart, oldest);
     return { rows, olderRange: next && Date.parse(next.start) < start ? next : null };
@@ -541,19 +563,8 @@ export default function StationHistoryTable({
           </thead>
           <tbody>
             {rows.map(({ time, reading, missed, day, newDay, striped }, rowIndex) => {
-              // Missed rows show the row's stripes through their cells, with a line under each
-              // so a run of them reads as separate rows. The line is a shadow, which leaves the
-              // row 40px tall and the stripes lined up from row to row. It's left off above a
-              // day divider, which has a border of its own.
-              const zebra = missed
-                ? cn(
-                    "bg-transparent",
-                    !rows[rowIndex + 1]?.newDay &&
-                      "shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--border)_70%,transparent)]"
-                  )
-                : striped
-                  ? "bg-zebra"
-                  : "bg-card";
+              // Missed rows show the row's stripes through their cells.
+              const zebra = missed ? "bg-transparent" : striped ? "bg-zebra" : "bg-card";
               return [
                 newDay && (
                   <tr
@@ -584,7 +595,16 @@ export default function StationHistoryTable({
                 <tr
                   key={time}
                   // A missed row is a layer of its own, so its stripes can sit under its cells.
-                  className={cn("h-10", missed && "relative isolate bg-missing")}
+                  className={cn(
+                    "h-10",
+                    // Missed rows take turns between two ambers, as other rows do between
+                    // white and the zebra colour, so a run of them still reads row by row.
+                    missed && "relative isolate bg-(--missed-row)",
+                    missed &&
+                      (striped
+                        ? "[--missed-row:var(--missing-zebra)]"
+                        : "[--missed-row:var(--missing)]")
+                  )}
                   data-missed={missed ? "" : undefined}
                 >
                   <th
@@ -607,7 +627,7 @@ export default function StationHistoryTable({
                     )}
                     {missed ? (
                       // Clears the stripes just around the digits so the time stays readable.
-                      <span className="-mx-1 rounded-md bg-missing px-1 py-0.5">
+                      <span className="-mx-1 rounded-md bg-(--missed-row) px-1 py-0.5">
                         {formats.time.format(time)}
                       </span>
                     ) : (
