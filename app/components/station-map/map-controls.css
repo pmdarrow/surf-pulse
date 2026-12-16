@@ -167,9 +167,13 @@
 .station-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
   padding: 0.5rem calc(var(--attribution-button-size) + 0.75rem) 0.5rem 0.75rem;
   min-height: calc(var(--attribution-button-size) + 0.5rem);
-  background: var(--card);
+  /* Frosted like the map's other controls (see control-surface in app.css). */
+  border: 1px solid color-mix(in srgb, var(--card) 75%, transparent);
+  background: color-mix(in srgb, var(--card) 74%, transparent);
   color: var(--muted-foreground);
-  box-shadow: 0 2px 8px rgb(15 23 42 / 0.18);
+  box-shadow: var(--shadow-control);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 
 .station-map .maplibregl-compact .maplibregl-ctrl-attrib-button {
@@ -219,9 +223,12 @@
     max-width: min(calc(100vw - 1rem), 24rem);
     padding: 0.5rem 0.75rem;
     border-radius: 0.75rem;
-    background: var(--card);
+    border: 1px solid color-mix(in srgb, var(--card) 75%, transparent);
+    background: color-mix(in srgb, var(--card) 74%, transparent);
     color: var(--muted-foreground);
-    box-shadow: 0 2px 8px rgb(15 23 42 / 0.18);
+    box-shadow: var(--shadow-control);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
   }
 }
 
