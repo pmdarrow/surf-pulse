@@ -956,10 +956,7 @@ const HistoryPlot = memo(function HistoryPlot({
   const xScale = (time: number) => leftInset + (time - plot.start) * PIXELS_PER_MS;
   const valueScale = (baseline - PLOT_TOP) / yMax;
   const missedBoxes = missedHours.map((time) => {
-    // The first missed hour after the last reading starts where the areas stop, so no
-    // blank half hour is left between them.
-    const start = time === lineEnd + HOUR ? xScale(lineEnd) : xScale(time) - HOUR_WIDTH / 2;
-    const x = Math.max(left, start);
+    const x = Math.max(left, xScale(time) - HOUR_WIDTH / 2);
     return { time, x, width: Math.min(right, xScale(time) + HOUR_WIDTH / 2) - x };
   });
   // Draw one SVG unit per reading unit, then animate the scale without rebuilding paths per frame.
@@ -976,9 +973,15 @@ const HistoryPlot = memo(function HistoryPlot({
     const line =
       "M" +
       points.map(({ time, value }) => `${xScale(time)},${baseline - value - floor}`).join("L");
+    // When the hour after the last reading was missed, the area runs on level to the edge of
+    // the last reading's hour, to meet that hour's stripes, as it would meet the next reading.
+    const areaEnd =
+      last.time === lineEnd && missedHours.includes(lineEnd + HOUR)
+        ? Math.min(right, xScale(last.time) + HOUR_WIDTH / 2)
+        : xScale(last.time);
     const area =
       key === "height" || key === "speed" || key === "period"
-        ? `${line}L${xScale(last.time)},${baseline}L${xScale(first.time)},${baseline}Z`
+        ? `${line}L${areaEnd},${baseline - last.value - floor}L${areaEnd},${baseline}L${xScale(first.time)},${baseline}Z`
         : null;
     return [{ key, line, area }];
   });
