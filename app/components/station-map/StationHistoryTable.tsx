@@ -104,6 +104,13 @@ function Direction({ degrees }: { degrees: number | null }) {
   );
 }
 
+/** How much of its group's colour a pill in the rows takes, mixed with the card. */
+function pillStrength(pill: string) {
+  if (pill === BLUE_PILL_FILL) return 40;
+  if (pill === WIND_PILL_FILL) return 85;
+  return 55;
+}
+
 /** A reading as it shows in its cell, in a pill for the headline reading of a group. */
 function CellValue({ column, value }: { column: Column; value: ReactNode }) {
   if (value === null) return <span className="text-muted-foreground/60">–</span>;
@@ -111,7 +118,12 @@ function CellValue({ column, value }: { column: Column; value: ReactNode }) {
   return (
     <span
       className="-mr-1.5 inline-block rounded-md px-1.5 py-0.5"
-      style={{ background: column.pill }}
+      // A paler shade of the group's colour than the reading cards and header chips use, so a
+      // column of them doesn't crowd the table. Each colour is toned to look about as light as
+      // the others: the waves blue is the strongest, the wind purple the faintest.
+      style={{
+        background: `color-mix(in srgb, ${column.pill} ${pillStrength(column.pill)}%, var(--card))`,
+      }}
     >
       {value}
     </span>
