@@ -346,14 +346,16 @@
 }
 @media (display-mode: standalone) {
   html {
-    /* The header's buttons sit far enough below the strip to keep their shadows whole. */
+    /* Keep the same space for the strip and button shadows even where Android shows
+       the map in place of the strip. */
+    --status-bar-clearance: max(env(safe-area-inset-top, 0px), 12px);
     --header-top: max(
       calc(0.75rem + env(safe-area-inset-top, 0px)),
-      calc(var(--status-bar-strip, 0px) + 6px)
+      calc(var(--status-bar-clearance) + 6px)
     );
   }
   html:not(.station-map-document) {
-    --status-bar-strip: max(env(safe-area-inset-top, 0px), 12px);
+    --status-bar-strip: var(--status-bar-clearance);
     /* Sticky headers pin below the strip instead of under it. The map leaves this unset,
        because the table in its station card sticks inside the card, not to the screen. */
     --sticky-inset: var(--status-bar-strip);
@@ -379,7 +381,7 @@ html.pull-shifted main > :not(.fixed) {
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) {
     html.station-map-document {
-      --status-bar-strip: max(env(safe-area-inset-top, 0px), 12px);
+      --status-bar-strip: var(--status-bar-clearance);
     }
   }
 }
