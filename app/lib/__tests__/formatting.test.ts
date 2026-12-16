@@ -11,6 +11,8 @@ import {
   formatDir,
   formatDegrees,
   formatUpdatedAt,
+  formatTime,
+  formatAxisHour,
   toTitleCase,
   formatSource,
   getStationUrl,
@@ -206,6 +208,40 @@ describe("formatUpdatedAt", () => {
     expect(formatUpdatedAt("2026-04-25T01:30:00.000Z", zone, "2026-04-24")).toBe(
       "Updated at 10:30 PM"
     );
+  });
+
+  it("can give the time on a 24-hour clock", () => {
+    expect(formatUpdatedAt("2026-04-24T23:05:00.000Z", zone, "2026-04-25", "24h")).toBe(
+      "Updated Fri 20:05"
+    );
+  });
+});
+
+describe("formatTime", () => {
+  const zone = "America/Halifax";
+
+  it("uses a 12-hour clock by default", () => {
+    expect(formatTime("2026-04-25T15:16:00.000Z", zone)).toBe("12:16 PM");
+  });
+
+  it("uses a 24-hour clock when asked, with midnight as 00", () => {
+    expect(formatTime("2026-04-25T20:05:00.000Z", zone, "24h")).toBe("17:05");
+    expect(formatTime("2026-04-25T03:05:00.000Z", zone, "24h")).toBe("00:05");
+  });
+});
+
+describe("formatAxisHour", () => {
+  it("gives short 12-hour labels by default", () => {
+    expect(formatAxisHour(0)).toBe("12a");
+    expect(formatAxisHour(9)).toBe("9a");
+    expect(formatAxisHour(12)).toBe("12p");
+    expect(formatAxisHour(17)).toBe("5p");
+  });
+
+  it("gives two-digit hours on a 24-hour clock", () => {
+    expect(formatAxisHour(0, "24h")).toBe("00");
+    expect(formatAxisHour(9, "24h")).toBe("09");
+    expect(formatAxisHour(17, "24h")).toBe("17");
   });
 });
 

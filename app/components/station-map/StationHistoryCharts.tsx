@@ -13,8 +13,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { StationHistory } from "@/routes/station-history";
-import { convertWaveHeight, convertWindSpeed, formatDir } from "@/lib/formatting";
-import { TEMPERATURE_LABELS, type TemperatureUnit } from "@/lib/preferences";
+import {
+  clockOptions,
+  convertWaveHeight,
+  convertWindSpeed,
+  formatAxisHour,
+  formatDir,
+} from "@/lib/formatting";
+import { TEMPERATURE_LABELS, type TemperatureUnit, type TimeFormat } from "@/lib/preferences";
 import { missedReportTimes, type ReportingSchedule } from "@/lib/missed-reports";
 import { historyRangeAt, type HistoryRange } from "@/lib/station-history-range";
 import { observeHistoryScroll, traceHistoryScroll } from "./history-scroll-trace";
@@ -424,14 +430,21 @@ const fullHistoryDateFormat = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   year: "numeric",
 });
-const observationTimeFormat = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZoneName: "short",
-});
+/** When a reading was taken, for the note on its point: "Dec 8, 5:05 PM AST". */
+const observationTimeFormats: Record<TimeFormat, Intl.DateTimeFormat> = {
+  "12h": new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...clockOptions("12h"),
+    timeZoneName: "short",
+  }),
+  "24h": new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...clockOptions("24h"),
+    timeZoneName: "short",
+  }),
+};
 
 function nextMidnight(time: number) {
   const date = new Date(time);
@@ -569,9 +582,11 @@ function HistoryAnnotations({
   labelOffset,
   heightDecimals,
   missedHours,
+  timeFormat,
 }: {
   isWave: boolean;
   lines: ReturnType<typeof plotLines>;
+  timeFormat: TimeFormat;
   /** Hours already shaded as missed, which need no dashes for their readings. */
   missedHours: number[];
   /** Added to plotted values for their labels; temperatures are plotted above a floor. */
@@ -662,7 +677,7 @@ function HistoryAnnotations({
                       {label}
                       {observedAt == null
                         ? " not reported"
-                        : ` · ${observationTimeFormat.format(observedAt)}`}
+                        : ` · ${observationTimeFormats[timeFormat].format(observedAt)}`}
                     </title>
                     {value != null && (
                       <circle
@@ -697,7 +712,7 @@ function HistoryAnnotations({
                 {direction && (
                   <title>
                     From {formatDir(direction.value)} ·{" "}
-                    {observationTimeFormat.format(direction.observedAt)}
+                    {observationTimeFormats[timeFormat].format(direction.observedAt)}
                   </title>
                 )}
                 <Direction
@@ -714,7 +729,7 @@ function HistoryAnnotations({
               fill={hour === 0 ? "var(--foreground)" : "var(--muted-foreground)"}
               className={hour === 0 ? "font-semibold" : undefined}
             >
-              {`${hour % 12 || 12}${hour < 12 ? "a" : "p"}`}
+              {formatAxisHour(hour, timeFormat)}
             </text>
           </g>
         );
@@ -741,8 +756,10 @@ const HistoryChart = memo(function HistoryChart({
   floor,
   lineEnd,
   missedHours,
+  timeFormat,
 }: {
   title: ChartTitle;
+  timeFormat: TimeFormat;
   /** The hour of the newest reading. Lines stop there rather than run on into missed hours. */
   lineEnd: number;
   /** Hours the station was due to report and sent nothing. */
@@ -879,6 +896,7 @@ const HistoryChart = memo(function HistoryChart({
                 directions={directions}
                 missedHours={missedHours}
                 lineEnd={lineEnd}
+                timeFormat={timeFormat}
                 height={height}
                 yMax={yMax}
                 timeOffset={timeOffset}
@@ -918,6 +936,7 @@ const HistoryPlot = memo(function HistoryPlot({
   directions,
   missedHours,
   lineEnd,
+  timeFormat,
   height,
   yMax,
   timeOffset,
@@ -934,6 +953,7 @@ const HistoryPlot = memo(function HistoryPlot({
   missedHours: number[];
   /** The hour of the newest reading, where the lines and their areas stop. */
   lineEnd: number;
+  timeFormat: TimeFormat;
   labelOffset: number;
   /** Decimals in wave height labels: none in feet, where the chart has no room for them. */
   heightDecimals: number;
@@ -1110,6 +1130,7 @@ const HistoryPlot = memo(function HistoryPlot({
           labelOffset={labelOffset}
           heightDecimals={heightDecimals}
           missedHours={missedHours}
+          timeFormat={timeFormat}
         />
       </svg>
     </div>
@@ -1148,7 +1169,7 @@ export default function StationHistoryCharts({
   periodHeading?: ReactNode;
   /** Shown above the air and sea temperature chart when the station reports either. */
   temperatureHeading?: ReactNode;
-  units: ChipUnits & { temperature?: TemperatureUnit };
+  units: ChipUnits & { temperature?: TemperatureUnit; timeFormat?: TimeFormat };
   /** Start with this time in the middle of the view, rather than at the latest reading. */
   centerTime?: number;
   onLoadOlder?: (range: HistoryRange) => void;
@@ -1620,6 +1641,7 @@ export default function StationHistoryCharts({
                         pageEnd={window.end - datePage * DATE_PAGE_MS}
                         lineEnd={window.lineEnd}
                         missedHours={missedHours}
+                        timeFormat={units.timeFormat ?? "12h"}
                       />
                     )}
                   </section>

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { parseFavourites } from "@/lib/favourites";
 import { formatTime } from "@/lib/formatting";
+import type { TimeFormat } from "@/lib/preferences";
 import { isRecent } from "@/lib/fresh-data";
 import { useAppState } from "@/lib/app-state";
 import type { MapStation } from "@/lib/station-map";
@@ -122,10 +123,14 @@ export function shouldRevalidate({
 const weekdayFormat = (timeZone: string) =>
   new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone });
 
-/** "5:05 PM", with the weekday when the reading is from another day than the one shown. */
-function readingTime(station: MapStation, { date, today, timeZone }: ViewDate) {
+/** "5:05 PM" or "17:05", with the weekday when the reading is from another day than the one shown. */
+function readingTime(
+  station: MapStation,
+  { date, today, timeZone }: ViewDate,
+  timeFormat: TimeFormat
+) {
   if (!station.timestamp) return date ? "No readings" : "No readings yet";
-  const time = formatTime(station.timestamp, timeZone);
+  const time = formatTime(station.timestamp, timeZone, timeFormat);
   if (date) return `${weekdayFormat(timeZone).format(new Date(station.timestamp))} ${time}`;
   const sameDay = localDate(new Date(station.timestamp), timeZone) === today;
   const label = sameDay
@@ -329,7 +334,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                           {station.name}
                         </h2>
                         <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-                          {readingTime(station, viewDate)}
+                          {readingTime(station, viewDate, preferences.timeFormat)}
                         </span>
                         <button
                           type="button"
@@ -367,7 +372,7 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                         {station.name}
                       </h2>
                       <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-                        {readingTime(station, viewDate)}
+                        {readingTime(station, viewDate, preferences.timeFormat)}
                       </span>
                       <ChevronRight
                         className="ml-auto size-5 shrink-0 self-center text-foreground"

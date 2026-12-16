@@ -168,7 +168,12 @@ export function StationDetails({
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const updated =
     station.timestamp &&
-    formatUpdatedAt(station.timestamp, zone, today ?? localDate(Date.parse(currentTime), zone));
+    formatUpdatedAt(
+      station.timestamp,
+      zone,
+      today ?? localDate(Date.parse(currentTime), zone),
+      units.timeFormat
+    );
   const allStale =
     station.timestamp != null &&
     Date.parse(currentTime) - Date.parse(station.timestamp) > 90 * 60_000;

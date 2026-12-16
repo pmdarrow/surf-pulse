@@ -4,7 +4,7 @@
 
 import { CANDHIS_STATION } from "@scrapers/candhis";
 import { neracoosStationUrl } from "@scrapers/neracoos";
-import type { WindSpeedUnit, WaveHeightUnit, TemperatureUnit } from "./preferences";
+import type { WindSpeedUnit, WaveHeightUnit, TemperatureUnit, TimeFormat } from "./preferences";
 import { localDate } from "./view-date";
 
 const CARDINAL_DIRECTIONS = [
@@ -84,21 +84,36 @@ export function degToCardinal(degrees: number | null): string | null {
   return CARDINAL_DIRECTIONS[index];
 }
 
-export function formatTime(timestamp: string, timeZone?: string): string {
-  return new Date(timestamp).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone,
-  });
+/** The clock options for a time format: "5:05 PM" for 12-hour, "17:05" for 24-hour. */
+export function clockOptions(timeFormat: TimeFormat): Intl.DateTimeFormatOptions {
+  return { hour: "numeric", minute: "2-digit", hourCycle: timeFormat === "24h" ? "h23" : "h12" };
+}
+
+export function formatTime(
+  timestamp: string,
+  timeZone?: string,
+  timeFormat: TimeFormat = "12h"
+): string {
+  return new Date(timestamp).toLocaleTimeString("en-US", { ...clockOptions(timeFormat), timeZone });
+}
+
+/** An hour on a chart's time axis: "5p" and "12a", or "17" and "00". */
+export function formatAxisHour(hour: number, timeFormat: TimeFormat = "12h"): string {
+  if (timeFormat === "24h") return String(hour).padStart(2, "0");
+  return `${hour % 12 || 12}${hour < 12 ? "a" : "p"}`;
 }
 
 /**
  * When a station last reported: "Updated at 5:05 PM", or "Updated Mon 5:05 PM" when the
  * reading is from another day than `today` (YYYY-MM-DD in `timeZone`).
  */
-export function formatUpdatedAt(timestamp: string, timeZone: string, today: string): string {
-  const time = formatTime(timestamp, timeZone);
+export function formatUpdatedAt(
+  timestamp: string,
+  timeZone: string,
+  today: string,
+  timeFormat: TimeFormat = "12h"
+): string {
+  const time = formatTime(timestamp, timeZone, timeFormat);
   if (localDate(new Date(timestamp), timeZone) === today) return `Updated at ${time}`;
   const weekday = new Date(timestamp).toLocaleDateString("en-US", { weekday: "short", timeZone });
   return `Updated ${weekday} ${time}`;

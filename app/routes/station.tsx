@@ -136,7 +136,12 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
     )
   ) : station.timestamp ? (
     <>
-      {formatUpdatedAt(station.timestamp, viewDate.timeZone, viewDate.today)}
+      {formatUpdatedAt(
+        station.timestamp,
+        viewDate.timeZone,
+        viewDate.today,
+        preferences.timeFormat
+      )}
       {station.stale && <StaleBadge />}
     </>
   ) : (

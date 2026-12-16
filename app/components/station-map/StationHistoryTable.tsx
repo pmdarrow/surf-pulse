@@ -4,12 +4,14 @@ import {
   convertWaveHeight,
   convertWindSpeed,
   formatDegrees,
+  clockOptions,
   formatDir,
 } from "@/lib/formatting";
 import {
   TEMPERATURE_LABELS,
   WAVE_HEIGHT_LABELS,
   WIND_SPEED_LABELS,
+  type TimeFormat,
   type UserPreferences,
 } from "@/lib/preferences";
 import { missedReportTimes, type ReportingSchedule } from "@/lib/missed-reports";
@@ -77,11 +79,11 @@ export function withHeadline(group: Group): Group {
  * Times and days in one time zone. A page drawn on the server names the zone, so the
  * server and the browser show the same times; the server's own clock is on UTC.
  */
-function zoneFormats(timeZone: string | undefined) {
+function zoneFormats(timeZone: string | undefined, timeFormat: TimeFormat) {
   const zone = timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return {
-    // A fixed locale keeps times in the same "5:05 PM" form as the rest of the app.
-    time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }),
+    // A fixed locale keeps times in the same "5:05 PM" or "17:05" form as the rest of the app.
+    time: new Intl.DateTimeFormat("en-US", { ...clockOptions(timeFormat), timeZone: zone }),
     day: new Intl.DateTimeFormat("en-US", {
       weekday: "short",
       month: "short",
@@ -325,7 +327,10 @@ export default function StationHistoryTable({
   /** The day of the rows at the top of the screen, while the table scrolls with the page. */
   const [topDay, setTopDay] = useState<number | null>(null);
 
-  const formats = useMemo(() => zoneFormats(timeZone), [timeZone]);
+  const formats = useMemo(
+    () => zoneFormats(timeZone, units.timeFormat),
+    [timeZone, units.timeFormat]
+  );
   const { rows, olderRange } = useMemo(() => {
     const initialStart = Date.parse(history.start);
     // Show the unbroken run of pages behind the first one, even if pages arrive out of order.

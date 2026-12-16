@@ -5,17 +5,21 @@
 export type WindSpeedUnit = "knots" | "mph" | "kmh";
 export type WaveHeightUnit = "feet" | "meters";
 export type TemperatureUnit = "celsius" | "fahrenheit";
+/** Times as "5:05 PM" or as "17:05". */
+export type TimeFormat = "12h" | "24h";
 
 export interface UserPreferences {
   windSpeed: WindSpeedUnit;
   waveHeight: WaveHeightUnit;
   temperature: TemperatureUnit;
+  timeFormat: TimeFormat;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   windSpeed: "knots",
   waveHeight: "feet",
   temperature: "celsius",
+  timeFormat: "12h",
 };
 
 const COOKIE_NAME = "prefs";
@@ -45,6 +49,9 @@ export function parsePreferences(cookieHeader: string | null): UserPreferences {
       temperature: isValidTemperature(parsed.temperature)
         ? parsed.temperature
         : DEFAULT_PREFERENCES.temperature,
+      timeFormat: isValidTimeFormat(parsed.timeFormat)
+        ? parsed.timeFormat
+        : DEFAULT_PREFERENCES.timeFormat,
     };
   } catch {
     return DEFAULT_PREFERENCES;
@@ -90,6 +97,10 @@ function isValidWaveHeight(value: unknown): value is WaveHeightUnit {
 
 function isValidTemperature(value: unknown): value is TemperatureUnit {
   return value === "celsius" || value === "fahrenheit";
+}
+
+function isValidTimeFormat(value: unknown): value is TimeFormat {
+  return value === "12h" || value === "24h";
 }
 
 // Unit labels for display

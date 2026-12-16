@@ -17,6 +17,7 @@ import {
   type WindSpeedUnit,
   type WaveHeightUnit,
   type TemperatureUnit,
+  type TimeFormat,
 } from "@/lib/preferences";
 
 type Props = {
@@ -37,6 +38,10 @@ export function PreferencesDropdown({ preferences, onChange, compact }: Props) {
 
   const handleTemperatureChange = (value: string) => {
     onChange({ ...preferences, temperature: value as TemperatureUnit });
+  };
+
+  const handleTimeFormatChange = (value: string) => {
+    onChange({ ...preferences, timeFormat: value as TimeFormat });
   };
 
   const unitSummary = [
@@ -91,6 +96,17 @@ export function PreferencesDropdown({ preferences, onChange, compact }: Props) {
         >
           <DropdownMenuRadioItem value="celsius">Celsius</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="fahrenheit">Fahrenheit</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuLabel>Time</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={preferences.timeFormat}
+          onValueChange={handleTimeFormatChange}
+        >
+          <DropdownMenuRadioItem value="12h">12-hour (5:05 PM)</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="24h">24-hour (17:05)</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
