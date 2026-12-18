@@ -115,7 +115,12 @@ export default function DataSources({
         </PageHeader>
       </div>
       <div className="mx-auto max-w-2xl space-y-4 px-4 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-6">
-        <h1 className="text-2xl leading-8 font-medium">Data sources &amp; licences</h1>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl leading-8 font-medium">Data sources &amp; licences</h1>
+          <p className="text-sm leading-relaxed text-pretty text-muted-foreground">
+            Surf Pulse relies on station data from the providers credited below.
+          </p>
+        </div>
 
         <Provider source="environment_canada" name="Environment and Climate Change Canada">
           <p>
