@@ -16,14 +16,18 @@ function args(path: string, rows: string[][] = []) {
   };
 }
 
+function renderSources(candhis: { observed: string; fetched: string } | null = null) {
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <DataSources loaderData={{ candhis }} />
+    </MemoryRouter>
+  );
+}
+
 describe("station credits", () => {
   it("links every tracked station to a provider section even without a station URL or readings", () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <DataSources loaderData={{ candhis: null }} />
-      </MemoryRouter>
-    );
-    expect(html).not.toContain("Last retrieved");
+    const html = renderSources();
+    expect(html).not.toContain("Latest reading");
     expect(html).toContain("Data provided by ECCC. All rights reserved.");
     expect(html).toContain("https://creativecommons.org/licenses/by/4.0/");
     for (const station of TRACKED_STATIONS) {
@@ -37,6 +41,36 @@ describe("station credits", () => {
       if (station.source === "smart_atlantic") {
         expect(html).toContain(`/erddap/info/${station.stationId}/index.html`);
       }
+    }
+  });
+
+  it("keeps partner credits, licence notices and optional terms visible without expanding datasets", () => {
+    const html = renderSources().replace(/<details>.*?<\/details>/gs, "");
+    for (const notice of [
+      "Department of National Defence (DND)",
+      "NAV CANADA",
+      "Fisheries and Oceans Canada",
+      "Data Server End-use Licence",
+      "Open Government Licence – Canada",
+      "Xeos Technologies",
+      "Canadian Coast Guard",
+      "Marine Institute",
+      "converts units and adjusts directional measurements",
+      "DTAM 975 and Cerema",
+      "University of Maine",
+      "NOAA National Data Buoy Center",
+      "public domain unless otherwise indicated",
+    ]) {
+      expect(html).toContain(notice);
+    }
+    for (const url of [
+      "https://www.smartatlantic.ca/terms.html",
+      "https://www.data.gouv.fr/pages/legal/licences/etalab-2-0",
+      "https://candhis.cerema.fr/doc/01_Utilisation.fr.pdf",
+      "https://data.neracoos.org/erddap/legal.html",
+      "https://www.weather.gov/disclaimer",
+    ]) {
+      expect(html).toContain(`href="${url}"`);
     }
   });
 
@@ -55,6 +89,14 @@ describe("station credits", () => {
     const request = args("/data-sources", [["2026-11-03T03:30:00Z", "2026-11-03T04:10:00Z"]]);
     const data = await sourcesLoader(request as unknown as Parameters<typeof sourcesLoader>[0]);
     expect(data.candhis).toEqual({ observed: "Nov 2, 2026", fetched: "Nov 3, 2026" });
+    expect(renderSources(data.candhis)).toContain("taken on Nov 2, 2026, retrieved on Nov 3, 2026");
+  });
+
+  it("shows the date once when the Candhis reading was taken and retrieved the same day", () => {
+    const date = "Nov 2, 2026";
+    const html = renderSources({ observed: date, fetched: date });
+    expect(html).toContain(`taken and retrieved on ${date}`);
+    expect(html.match(/Nov 2, 2026/g)).toHaveLength(1);
   });
 
   it.each(["", "?before=2026-11-02", "?until=2026-11-02", "?start=2026-11-01&end=2026-11-02"])(

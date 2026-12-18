@@ -10,7 +10,7 @@ import { Brand, PageHeader } from "@/components/AppChrome";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cloudflareContext } from "@/lib/cloudflare-context";
-import { TRACKED_STATIONS, type Source } from "@/lib/stations";
+import { findTrackedStation, type Source } from "@/lib/stations";
 import { timeZoneFromCookie } from "@/lib/view-date";
 import type { Route } from "./+types/data-sources";
 
@@ -64,11 +64,28 @@ function Provider({
       id={source}
       className="scroll-mt-[calc(4.25rem+env(safe-area-inset-top,0px))] rounded-2xl target:ring-2 target:ring-accent-edge"
     >
-      <Card className="gap-2.5 rounded-2xl border-card-edge p-4 text-sm leading-relaxed text-muted-foreground shadow-card sm:p-5 [&_a]:text-accent-foreground [&_a]:underline [&_a]:decoration-primary/60 [&_a]:underline-offset-2 [&_a:hover]:decoration-current">
-        <h2 className="text-lg leading-6 font-semibold text-foreground">{name}</h2>
+      <Card className="gap-2.5 rounded-2xl border-card-edge p-4 text-sm leading-relaxed text-pretty text-muted-foreground shadow-card sm:p-5 [&_a]:text-accent-foreground [&_a]:underline [&_a]:decoration-primary/60 [&_a]:underline-offset-2 [&_a:hover]:decoration-current">
+        <h2 className="text-lg leading-6 font-semibold text-balance text-foreground">{name}</h2>
         {children}
       </Card>
     </section>
+  );
+}
+
+function Terms({ children }: { children: ReactNode }) {
+  return (
+    <footer className="flex flex-wrap items-baseline gap-x-5 gap-y-2 border-t border-card-edge pt-2.5">
+      {children}
+    </footer>
+  );
+}
+
+function SmartAtlanticDataset({ id }: { id: string }) {
+  const station = findTrackedStation("smart_atlantic", id);
+  return (
+    <a href={`https://www.smartatlantic.ca/erddap/info/${id}/index.html`}>
+      {station?.displayName ?? id}
+    </a>
   );
 }
 
@@ -99,11 +116,6 @@ export default function DataSources({
       </div>
       <div className="mx-auto max-w-2xl space-y-4 px-4 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-6">
         <h1 className="text-2xl leading-8 font-medium">Data sources &amp; licences</h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Surf Pulse is independent of these providers. We show readings in your local time, convert
-          units and round values for display. Reports can arrive late or change after quality
-          checks.
-        </p>
 
         <Provider source="environment_canada" name="Environment and Climate Change Canada">
           <p>
@@ -111,137 +123,120 @@ export default function DataSources({
             <a href="https://eccc-msc.github.io/open-data/msc-data/obs_station/readme_obs_insitu_swobdatamart_en/">
               weather and buoy observations
             </a>{" "}
-            and{" "}
-            <a href="https://api.weather.gc.ca/collections/climate-hourly">
-              hourly climate records
-            </a>
-            . The Department of National Defence (DND) supplies readings from Osborne Head and
-            Halifax Kootenay. NAV CANADA supplies readings from Yarmouth and Sydney Airport.
+            and <a href="https://api.weather.gc.ca/collections/climate-hourly">hourly records</a>,
+            including readings from the Department of National Defence (DND) and NAV CANADA.
           </p>
           <p>
-            <a href="https://api.weather.gc.ca/collections/swob-marine-stations/items?f=json&amp;limit=1000">
-              Marine buoys
-            </a>{" "}
-            · Data provided by ECCC. All rights reserved.
+            <span className="font-medium text-foreground">Marine buoys</span> · Data provided by
+            ECCC. All rights reserved.
           </p>
-          <p>
-            Contains information licenced under the{" "}
-            <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">
-              Data Server End-use Licence of Environment and Climate Change Canada
-            </a>
-            .
-          </p>
-          <h3 className="mt-1 font-semibold text-foreground">Buoy archives</h3>
-          <p>
-            CIOOS Pacific hosts the{" "}
-            <a href="https://data.cioospacific.ca/erddap/info/ECCC_MSC_BUOYS/index.html">
-              ECCC buoy archive
-            </a>
-            . For earlier months we use the{" "}
-            <a href="https://data.cioospacific.ca/erddap/info/DFO_MEDS_BUOYS/index.html">
-              Marine Environmental Data Service archive
-            </a>{" "}
-            from Fisheries and Oceans Canada (DFO). We omit wave readings flagged as doubtful or
-            wrong.
-          </p>
-          <p>
-            Contains information licensed under the{" "}
-            <a href="https://open.canada.ca/en/open-government-licence-canada/">
-              Open Government Licence – Canada
-            </a>
-            .
-          </p>
+          <Terms>
+            <p>
+              Contains information licenced under the{" "}
+              <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">
+                Data Server End-use Licence of Environment and Climate Change Canada
+              </a>
+              .
+            </p>
+            <p>
+              <span className="font-medium text-foreground">Buoy archives</span> ·{" "}
+              <a href="https://data.cioospacific.ca/erddap/info/ECCC_MSC_BUOYS/index.html">ECCC</a>{" "}
+              and{" "}
+              <a href="https://data.cioospacific.ca/erddap/info/DFO_MEDS_BUOYS/index.html">
+                Fisheries and Oceans Canada
+              </a>{" "}
+              via CIOOS Pacific. Contains information licensed under the{" "}
+              <a href="https://open.canada.ca/en/open-government-licence-canada/">
+                Open Government Licence – Canada
+              </a>
+              .
+            </p>
+          </Terms>
         </Provider>
 
         <Provider source="smart_atlantic" name="SmartAtlantic">
           <p>
-            Xeos Technologies provides the wave data for Meagher’s Beach, with contributions from
-            the Canadian Coast Guard. The Marine Institute of Memorial University of Newfoundland
-            provides the other three datasets.
+            Xeos Technologies provides wave data for{" "}
+            <SmartAtlanticDataset id="SmartAtlantic_XEOS_hkb_buoy" />, with contributions from the
+            Canadian Coast Guard.
           </p>
-          <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-            {TRACKED_STATIONS.filter((station) => station.source === "smart_atlantic").map(
-              ({ stationId, displayName }) => (
-                <li key={stationId}>
-                  <a href={`https://www.smartatlantic.ca/erddap/info/${stationId}/index.html`}>
-                    {displayName ?? stationId}
-                  </a>
-                </li>
-              )
-            )}
-          </ul>
-          <p>Surf Pulse converts units and adjusts directional measurements for consistency.</p>
           <p>
-            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> ·{" "}
-            <a href="https://www.smartatlantic.ca/terms.html">SmartAtlantic terms</a>
+            Memorial University’s Marine Institute provides readings from{" "}
+            <SmartAtlanticDataset id="SMA_st_johns" />,{" "}
+            <SmartAtlanticDataset id="SMA_Holyrood_Buoy2" /> and{" "}
+            <SmartAtlanticDataset id="SMA_MAMKA_Buoy" />.
           </p>
+          <p>Surf Pulse converts units and adjusts directional measurements for consistency.</p>
+          <Terms>
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+            <a href="https://www.smartatlantic.ca/terms.html">SmartAtlantic terms</a>
+          </Terms>
         </Provider>
 
         <Provider source="candhis" name="Candhis">
           <p>
             DTAM 975 and Cerema provide wave observations for{" "}
-            <a href={CANDHIS_STATION.webUrl}>Saint-Pierre and Miquelon (97501)</a> through Candhis.
+            <a href={CANDHIS_STATION.webUrl}>{CANDHIS_STATION.stationName}</a>.
           </p>
           {candhis && (
-            <p>
-              Latest observation · {candhis.observed}
-              <br />
-              Last retrieved by Surf Pulse · {candhis.fetched}
+            <p className="text-balance">
+              {candhis.observed === candhis.fetched
+                ? `Latest reading taken and retrieved on ${candhis.observed}.`
+                : `Latest reading taken on ${candhis.observed}, retrieved on ${candhis.fetched}.`}
             </p>
           )}
-          <p>
+          <Terms>
             <a href="https://www.data.gouv.fr/pages/legal/licences/etalab-2-0">
               Etalab Open Licence 2.0
-            </a>{" "}
-            ·{" "}
+            </a>
             <a href="https://candhis.cerema.fr/doc/01_Utilisation.fr.pdf">
               Candhis terms (PDF, French)
             </a>
-          </p>
+          </Terms>
         </Provider>
 
-        <Provider source="neracoos" name="University of Maine and NERACOOS">
-          <p>
-            The University of Maine’s Physical Oceanography Group operates these buoys. The Gulf of
-            Maine Research Institute distributes the readings through NERACOOS, part of the U.S.
-            Integrated Ocean Observing System.
-          </p>
-          <ul className="space-y-2">
-            {Object.entries(NERACOOS_BUOYS).map(([id, { name }]) => (
-              <li key={id}>
-                <span className="block font-medium text-foreground">
-                  {name} ({id})
-                </span>
-                <a href={`https://data.neracoos.org/erddap/info/${id}_met/index.html`}>Weather</a> ·{" "}
-                <a href={`https://data.neracoos.org/erddap/info/${id}_waves/index.html`}>Waves</a> ·{" "}
-                <a href={`https://data.neracoos.org/erddap/info/${id}_ocean_001m/index.html`}>
-                  Water temperature
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p>
-            We omit values flagged as suspect, failed or missing. These datasets allow free use and
-            redistribution. They carry no warranty and are unsuitable for legal use.{" "}
+        <Provider source="neracoos" name="NERACOOS">
+          <p>The University of Maine supplies weather, wave and water temperature readings.</p>
+          <details>
+            <summary className="cursor-pointer font-medium text-foreground">Buoy datasets</summary>
+            <ul className="mt-2 space-y-2">
+              {Object.entries(NERACOOS_BUOYS).map(([id, { name }]) => (
+                <li key={id} className="flex flex-wrap gap-x-4 gap-y-1">
+                  <span className="basis-full font-medium text-foreground">
+                    {name} ({id})
+                  </span>
+                  {[
+                    ["met", "Weather"],
+                    ["waves", "Waves"],
+                    ["ocean_001m", "Water temperature"],
+                  ].map(([dataset, label]) => (
+                    <a
+                      key={dataset}
+                      href={`https://data.neracoos.org/erddap/info/${id}_${dataset}/index.html`}
+                      aria-label={`${label} at ${name}`}
+                    >
+                      {label}
+                    </a>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </details>
+          <Terms>
             <a href="https://data.neracoos.org/erddap/legal.html">NERACOOS terms</a>
-          </p>
+          </Terms>
         </Provider>
 
         <Provider source="ndbc" name="NOAA National Data Buoy Center">
           <p>
-            NOAA’s National Data Buoy Center (NDBC) supplies observations and archives for{" "}
-            <a href="https://www.ndbc.noaa.gov/station_page.php?station=44011">
-              Georges Bank (44011)
-            </a>{" "}
-            and{" "}
-            <a href="https://www.ndbc.noaa.gov/station_page.php?station=44027">Jonesport (44027)</a>
-            .
+            Buoy observations from{" "}
+            <a href="https://www.ndbc.noaa.gov/station_page.php?station=44011">Georges Bank</a> and{" "}
+            <a href="https://www.ndbc.noaa.gov/station_page.php?station=44027">Jonesport</a> are in
+            the public domain unless otherwise indicated.
           </p>
-          <p>
-            These data are in the public domain unless otherwise indicated. Surf Pulse charts and
-            tables are independent of NOAA.{" "}
+          <Terms>
             <a href="https://www.weather.gov/disclaimer">National Weather Service terms</a>
-          </p>
+          </Terms>
         </Provider>
       </div>
     </main>
