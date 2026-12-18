@@ -176,3 +176,8 @@ cloudflared access curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-
 [The log script](scripts/pull-logs.ts) reads `CLOUDFLARE_ACCOUNT_ID` and
 `CLOUDFLARE_API_TOKEN` from the environment and falls back to the 1Password CLI.
 Use `-t` for an end time, `-l` for a result limit or `-j` for JSON.
+
+## License
+
+Surf Pulse's source code is available under the [MIT License](LICENSE).
+Third-party station data and map tiles remain subject to their providers' terms.
