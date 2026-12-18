@@ -133,16 +133,28 @@ export function toTitleCase(str: string): string {
   return str.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-export function formatSource(source: string): string {
-  const sourceNames: Record<string, string> = {
-    environment_canada: "Environment Canada",
-    smart_atlantic: "Smart Atlantic",
-    luna_ocean: "Luna Ocean",
-    ndbc: "NDBC",
-    candhis: "Candhis (Cerema)",
-    neracoos: "NERACOOS",
-  };
-  return sourceNames[source] ?? source.replace(/_/g, " ");
+/** Credit the originator as well as the service that distributes its readings. */
+export function formatSource(source: string, stationId: string): string {
+  switch (source) {
+    case "environment_canada":
+      if (stationId === "CAOS" || stationId === "CAHK") return "DND via ECCC";
+      if (stationId === "CYQI" || stationId === "CYQY") return "NAV CANADA via ECCC";
+      return "ECCC";
+    case "smart_atlantic":
+      return stationId === "SmartAtlantic_XEOS_hkb_buoy"
+        ? "Xeos Technologies via SmartAtlantic"
+        : "Marine Institute via SmartAtlantic";
+    case "candhis":
+      return "Candhis · DTAM 975 / Cerema";
+    case "neracoos":
+      return "University of Maine via NERACOOS";
+    case "ndbc":
+      return "NOAA NDBC";
+    case "luna_ocean":
+      return "Luna Ocean";
+    default:
+      return source.replace(/_/g, " ");
+  }
 }
 
 export function getStationUrl(source: string, stationId: string): string | null {

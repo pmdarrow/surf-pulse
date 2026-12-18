@@ -67,6 +67,10 @@ export function historyApiPath(station: StationTarget) {
   return `/api/history/${stationSegments(station)}`;
 }
 
+export function dataSourcesPath(source?: string) {
+  return source ? `/data-sources#${encodeURIComponent(source)}` : "/data-sources";
+}
+
 /** The same address with a different day, keeping the station and view. */
 export function pathForDate(pathname: string, search: string, date: string | null) {
   const query = new URLSearchParams(search);

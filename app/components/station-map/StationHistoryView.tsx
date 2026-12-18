@@ -1,8 +1,8 @@
 import { Activity } from "react";
+import { StationCredit } from "@/components/StationCredit";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatSource } from "@/lib/formatting";
 import { DEFAULT_PREFERENCES, type UserPreferences } from "@/lib/preferences";
 import type { StationHistory } from "@/routes/station-history";
 import type { MapStation } from "@/lib/station-map";
@@ -104,7 +104,11 @@ export function StationHistoryView({
   const waiting = !failed && (loaded === undefined || (!table && !Charts));
 
   return (
-    <div className="station-history" aria-busy={waiting}>
+    <div
+      // Let the footer stick to the sheet’s scroll area as the table moves sideways.
+      className={cn("station-history", table && !fill && "contents")}
+      aria-busy={waiting}
+    >
       {failed ? (
         <div className={gutter}>
           <Alert variant="destructive" className="mt-2 py-1">
@@ -172,24 +176,14 @@ export function StationHistoryView({
           </Button>
         </div>
       )}
-      {loaded !== undefined && !(fill && table) && (
-        <p className={cn("mt-5 text-xs leading-4 wrap-break-word text-muted-foreground", gutter)}>
-          Source: {formatSource(station.source)} ·{" "}
-          {station.webUrl ? (
-            <a
-              href={station.webUrl}
-              target="_blank"
-              rel="noreferrer"
-              title="Open station page"
-              className="underline decoration-border underline-offset-2 hover:decoration-current"
-            >
-              {station.stationId}
-            </a>
-          ) : (
-            station.stationId
-          )}
-        </p>
-      )}
+      <StationCredit
+        station={station}
+        className={cn(
+          gutter,
+          table ? "sticky left-0 pt-3" : "mt-5",
+          table && fill && "pb-3 max-md:w-screen"
+        )}
+      />
     </div>
   );
 }

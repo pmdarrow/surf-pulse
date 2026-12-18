@@ -263,15 +263,27 @@ describe("toTitleCase", () => {
 });
 
 describe("formatSource", () => {
-  it("formats known sources", () => {
-    expect(formatSource("environment_canada")).toBe("Environment Canada");
-    expect(formatSource("smart_atlantic")).toBe("Smart Atlantic");
-    expect(formatSource("luna_ocean")).toBe("Luna Ocean");
-    expect(formatSource("ndbc")).toBe("NDBC");
+  it.each([
+    ["environment_canada", "44258", "ECCC"],
+    ["environment_canada", "CWWE", "ECCC"],
+    ["environment_canada", "CAOS", "DND via ECCC"],
+    ["environment_canada", "CAHK", "DND via ECCC"],
+    ["environment_canada", "CYQI", "NAV CANADA via ECCC"],
+    ["environment_canada", "CYQY", "NAV CANADA via ECCC"],
+    ["smart_atlantic", "SmartAtlantic_XEOS_hkb_buoy", "Xeos Technologies via SmartAtlantic"],
+    ["smart_atlantic", "SMA_st_johns", "Marine Institute via SmartAtlantic"],
+    ["smart_atlantic", "SMA_Holyrood_Buoy2", "Marine Institute via SmartAtlantic"],
+    ["smart_atlantic", "SMA_MAMKA_Buoy", "Marine Institute via SmartAtlantic"],
+    ["neracoos", "I01", "University of Maine via NERACOOS"],
+    ["candhis", "97501", "Candhis · DTAM 975 / Cerema"],
+    ["ndbc", "44011", "NOAA NDBC"],
+    ["luna_ocean", "SPOT-1285", "Luna Ocean"],
+  ])("credits the provider of %s station %s", (source, stationId, credit) => {
+    expect(formatSource(source, stationId)).toBe(credit);
   });
 
   it("falls back to replacing underscores for unknown sources", () => {
-    expect(formatSource("some_other_source")).toBe("some other source");
+    expect(formatSource("some_other_source", "test")).toBe("some other source");
   });
 });
 
