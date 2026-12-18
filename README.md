@@ -10,7 +10,7 @@ choices in browser cookies, so you don't need an account.
 
 ## Run locally
 
-You'll need Node.js 24, npm and curl. If you're on Node.js 22, use 22.22.0 or later.
+You'll need Node.js 24, npm and curl.
 The app can populate a local Cloudflare D1 database from public feeds without Cloudflare
 credentials or access to production.
 
@@ -103,10 +103,6 @@ Environment Canada buoy imports cover the last twelve hours, including reports f
 previous day. For the Chedabucto Bay buoys, the importer stores significant, peak, average
 and maximum average wave heights separately. The map uses the latest wind and wave reports
 separately because stations can report them at different times.
-
-The [CANDHIS station page](https://candhis.cerema.fr/_public_/campagne.php?Y2FtcD05NzUwMQ==)
-publishes observations from Cerema and DTAM 975 under the
-[Etalab Open Licence](https://candhis.cerema.fr/doc/01_Utilisation.fr.pdf).
 
 ## Contributing
 
