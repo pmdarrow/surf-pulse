@@ -7,11 +7,13 @@ npm run import-history -- --from 2025-01-01 [--to 2026-01-01] [--station ndbc:44
 ```
 
 It defaults to every tracked station, the past year, and the local database. Readings
-already stored are kept, so ranges can overlap and a failed run can be repeated.
+already stored are never replaced: a run only adds new rows and fills empty readings in
+stored ones. So ranges can overlap, a failed run can be repeated, and running a range
+again fills gaps that a newer importer can now cover.
 
 | Source                   | Archive                                  | Goes back to               |
 | ------------------------ | ---------------------------------------- | -------------------------- |
-| Environment Canada buoys | CIOOS Pacific ERDDAP, then MEDS (below)  | 1988-2003; 2019 (44488/9)  |
+| Environment Canada buoys | CIOOS Pacific ERDDAP, MEDS, OSMC (below) | 1988-2003; 2019 (44488/9)  |
 | Environment Canada land  | GeoMet `climate-hourly`, hourly          | decades                    |
 | NDBC                     | yearly + monthly stdmet files, realtime2 | 1984 (44011), 2003 (44027) |
 | NERACOOS                 | its ERDDAP, the full record              | 2003 (M01), 2001 (I01)     |
@@ -30,6 +32,14 @@ and gives station rather than sea-level pressure, so pressure is not imported fo
 stations.
 
 ## Environment Canada buoys
+
+Each month is read from the full report archive on CIOOS Pacific first. When a month has
+no reports, or any report lacks significant height, max height or peak period, MEDS and
+then OSMC fill the gaps. Readings are matched by hour, since the archives time the same
+report a few minutes apart (:05, :20 and :00), and each only fills readings still empty.
+Before 2024 the report archive mostly lacks significant and max height, so this matters:
+44258 from Dec 2022 to Dec 2023 only sent mean height over the archive and MEDS, and its
+significant height comes from OSMC. Nothing has its max height for that year.
 
 ### Source: CIOOS Pacific ERDDAP (`ECCC_MSC_BUOYS`)
 
@@ -94,12 +104,19 @@ Units are already in our standard (km/h, metres, °C, hPa, degrees).
 
 - **NDBC historical:** Mirrors EC buoy data but the MWD (mean wave direction) column is
   all `MM` (missing) for Canadian buoys. NDBC receives the data without direction.
-- **DFO MEDS ERDDAP (`DFO_MEDS_BUOYS`):** Used for months the SWOB mirror doesn't cover.
+- **DFO MEDS ERDDAP (`DFO_MEDS_BUOYS`):** Fills gaps in the SWOB mirror, first.
   Hourly wind (1°, with gusts), sea-level pressure, temperatures, significant and max
   wave height and peak period, from 1988 (44137, 44139), 2000 (44258) and 2003 (44150).
   It has no wave direction and no Chedabucto Bay buoys. Directional data exists only in
   raw Co-Quad spectral files which would need signal processing to extract direction.
   Values of 10000 mean missing, and wave readings flagged 3 or 4 (doubtful, wrong) are
   dropped. The buoys have multi-month outages, e.g. 44258 from mid-2020 into 2021.
+- **NOAA OSMC ERDDAP (`OSMC_flattened`):** Fills what MEDS leaves. It keeps the reports
+  buoys relay over the WMO's weather network, from about 2019, keyed by 5-digit WMO ID.
+  Significant wave height (its only wave field), wind in whole m/s, wind direction,
+  temperatures and sea-level pressure. Its server rejects unencoded `"`, `<` and `>`, and
+  long ranges time out, so it is read a month at a time.
+- **Copernicus Marine in-situ (`INSITU_GLO_PHYBGCWAV_DISCRETE_MYNRT_013_030`):** Has
+  public per-buoy files, but its wave data for these buoys is MEDS's, with the same gaps.
 - **EC SWOB Datamart:** Only retains the last 30 days.
 - **EC Climate Historical API (`climate-hourly`):** Land stations only, no marine buoys.

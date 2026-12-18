@@ -47,10 +47,32 @@ function sqlValue(value: unknown): string {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+/** Readings a later import may add to a row already stored. */
+const MEASUREMENTS = COLUMNS.filter(
+  ({ key }) => !["stationId", "source", "timestamp", "scrapedAt"].includes(key)
+).map(({ name }) => name);
+
 /**
- * Build SQL that adds observations without touching rows already stored, so
- * readings the live import collected are never replaced by archive copies.
- * Observations without a time or any measurement are left out.
+ * Only fill a stored row's empty readings, and only touch rows that gain one,
+ * so readings already stored are never replaced and re-runs write nothing new.
+ */
+const FILL_EMPTY_READINGS =
+  "\nON CONFLICT (station_id, source, timestamp) DO UPDATE SET\n" +
+  MEASUREMENTS.map((name) => `${name} = COALESCE(observations.${name}, excluded.${name})`).join(
+    ",\n"
+  ) +
+  "\nWHERE " +
+  MEASUREMENTS.map(
+    (name) => `(observations.${name} IS NULL AND excluded.${name} IS NOT NULL)`
+  ).join(" OR ") +
+  ";";
+
+/**
+ * Build SQL that adds observations. Where a row is already stored (from the
+ * live import or an earlier run) it only fills that row's empty readings, so
+ * nothing stored is replaced and running a range again fills gaps that other
+ * archives can now cover. Observations without a time or any measurement are
+ * left out.
  */
 export function historyInsertSql(
   list: ObservationData[],
@@ -72,7 +94,7 @@ export function historyInsertSql(
     statements.push(
       `INSERT INTO observations (${COLUMNS.map(({ name }) => name).join(",")}) VALUES\n` +
         rows.slice(i, i + ROWS_PER_STATEMENT).join(",\n") +
-        "\nON CONFLICT DO NOTHING;"
+        FILL_EMPTY_READINGS
     );
   }
   return { sql: statements.join("\n"), rows: rows.length };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { historyFetcher, historyInsertSql } from "../import-history";
 
 describe("historyInsertSql", () => {
-  it("adds readings without replacing stored ones and skips empty readings", () => {
+  it("adds readings, only filling a stored row's empty ones, and skips empty readings", () => {
     const { sql, rows } = historyInsertSql(
       [
         {
@@ -21,7 +21,15 @@ describe("historyInsertSql", () => {
     expect(sql).toMatch(/^INSERT INTO observations \(station_id,source,timestamp,/);
     expect(sql).toContain("'O''Brien','ndbc','2025-07-01T00:00:00.000Z',NULL");
     expect(sql).toContain(",1.5,");
-    expect(sql).toMatch(/'2026-01-01T00:00:00\.000Z'\)\nON CONFLICT DO NOTHING;$/);
+    expect(sql).toContain(
+      "'2026-01-01T00:00:00.000Z')\nON CONFLICT (station_id, source, timestamp)"
+    );
+    expect(sql).toContain(
+      "sig_wave_height_m = COALESCE(observations.sig_wave_height_m, excluded.sig_wave_height_m)"
+    );
+    expect(sql).toContain("(observations.sea_temp_c IS NULL AND excluded.sea_temp_c IS NOT NULL)");
+    expect(sql).not.toContain("scraped_at = ");
+    expect(sql).not.toContain("timestamp = ");
   });
 
   it("splits large imports into several statements", () => {

@@ -37,7 +37,8 @@
 import type { ObservationData, StationInfo } from "./base";
 import { fetchBuoyData as fetchNdbcBuoyData } from "./ndbc";
 import { msToKmh, parseFloat, parseInt, parseTimestamp } from "./parsing";
-import { erddapRecords, fetchErddapTable, monthRanges, withinRange } from "./history";
+import { erddapRecords, fetchErddapTable, fillByHour, monthRanges, withinRange } from "./history";
+import { fetchOsmcHistory } from "./osmc";
 import { kmhToKnots, mToFeet } from "@/lib/formatting";
 
 const SOURCE = "environment_canada" as const;
@@ -571,10 +572,19 @@ async function fetchMedsMonth(stationId: string, range: { from: Date; to: Date }
   return records.map((record) => parseMedsRecord(stationId, record));
 }
 
+/** A month needs other archives when it has no reports or any lacks these. */
+const KEY_WAVE_FIELDS = ["sigWaveHeightM", "maxWaveHeightM", "peakWavePeriodS"] as const;
+
+const hasGaps = (reports: ObservationData[]) =>
+  reports.length === 0 ||
+  reports.some((report) => KEY_WAVE_FIELDS.some((field) => report[field] === undefined));
+
 /**
- * Fetch a buoy's past reports in [from, to). Each month comes from the full
- * report archive on CIOOS Pacific (2019 or 2021 onward, wave direction from
- * 2024), or from the MEDS archive for months it doesn't cover.
+ * Fetch a buoy's past reports in [from, to), month by month. The full report
+ * archive on CIOOS Pacific comes first (2019 or 2021 onward; before 2024 it
+ * mostly lacks significant and max wave height, and wave direction). When a
+ * month has gaps, DFO's quality-checked MEDS archive fills them, then the
+ * relayed reports NOAA's OSMC keeps.
  */
 export async function fetchBuoyHistory(
   stationId: string,
@@ -583,8 +593,16 @@ export async function fetchBuoyHistory(
 ): Promise<ObservationData[]> {
   const results: ObservationData[] = [];
   for (const range of monthRanges(from, to)) {
-    const reports = await fetchSwobArchiveMonth(stationId, range);
-    results.push(...(reports.length ? reports : await fetchMedsMonth(stationId, range)));
+    let reports = await fetchSwobArchiveMonth(stationId, range);
+    if (hasGaps(reports)) {
+      reports = fillByHour(reports, await fetchMedsMonth(stationId, range));
+      const station = { stationId, source: SOURCE };
+      reports = fillByHour(
+        reports,
+        await fetchOsmcHistory(archiveBuoyId(stationId), station, range)
+      );
+    }
+    results.push(...reports);
   }
   return withinRange(results, from, to);
 }

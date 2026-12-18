@@ -8,8 +8,10 @@ import { server } from "./setup";
 import { fetchBuoyHistory as fetchEcBuoyHistory, parseClimateHour } from "../environment-canada";
 import { fetchBuoyHistory as fetchNdbcHistory } from "../ndbc";
 import { CANDHIS_STATION, fetchCandhisHistory } from "../candhis";
-import { monthRanges } from "../history";
+import { fillByHour, monthRanges } from "../history";
 import { fetchNeracoosHistory, listStations as listNeracoosStations } from "../neracoos";
+
+const OSMC_URL = "https://osmc.noaa.gov/erddap/tabledap/OSMC_flattened.json";
 
 const gzip = (text: string) =>
   new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
@@ -26,6 +28,31 @@ describe("monthRanges", () => {
       ["2025-02-01T00:00:00.000Z", "2025-03-01T00:00:00.000Z"],
       ["2025-03-01T00:00:00.000Z", "2025-03-02T00:00:00.000Z"],
     ]);
+  });
+});
+
+describe("fillByHour", () => {
+  it("fills only missing readings in the same hour and keeps other hours", () => {
+    const at = (time: string) => new Date(`2023-10-01T${time}:00Z`);
+    const main = [
+      { stationId: "1", source: "ndbc" as const, timestamp: at("00:05"), sigWaveHeightM: 1 },
+    ];
+    const other = [
+      {
+        stationId: "1",
+        source: "ndbc" as const,
+        timestamp: at("00:20"),
+        sigWaveHeightM: 2,
+        seaTempC: 9,
+      },
+      { stationId: "1", source: "ndbc" as const, timestamp: at("01:20"), sigWaveHeightM: 3 },
+    ];
+
+    expect(fillByHour(main, other)).toEqual([
+      { stationId: "1", source: "ndbc", timestamp: at("00:05"), sigWaveHeightM: 1, seaTempC: 9 },
+      { stationId: "1", source: "ndbc", timestamp: at("01:20"), sigWaveHeightM: 3 },
+    ]);
+    expect(main[0]).not.toHaveProperty("seaTempC");
   });
 });
 
@@ -104,8 +131,14 @@ describe("Environment Canada history", () => {
           query = decodeURIComponent(new URL(request.url).search);
           return HttpResponse.json({
             table: {
-              columnNames: ["time", "avg_sig_wave_hgt_pst20mts", "avg_pk_wave_dir_pst20mts"],
-              rows: [["2025-07-01T00:00:00Z", 1.2, 183]],
+              columnNames: [
+                "time",
+                "avg_sig_wave_hgt_pst20mts",
+                "max_wave_hgt_pst20mts",
+                "pk_wave_pd_pst20mts",
+                "avg_pk_wave_dir_pst20mts",
+              ],
+              rows: [["2025-07-01T00:00:00Z", 1.2, 2.1, 9, 183]],
             },
           });
         }
@@ -132,6 +165,7 @@ describe("Environment Canada history", () => {
   it("falls back to the MEDS archive for months the report archive lacks", async () => {
     let medsQuery = "";
     server.use(
+      http.get(OSMC_URL, () => new HttpResponse(null, { status: 404 })),
       http.get(
         "https://data.cioospacific.ca/erddap/tabledap/ECCC_MSC_BUOYS.json",
         () => new HttpResponse(null, { status: 404 })
@@ -186,6 +220,81 @@ describe("Environment Canada history", () => {
     expect(result[1].windSpeedKmh).toBe(9);
     expect(result[2].sigWaveHeightM).toBeUndefined();
     expect(result[2].windDirDeg).toBe(200);
+  });
+
+  it("fills readings the report archive lacks from MEDS, then OSMC, by hour", async () => {
+    let osmcUrl = "";
+    server.use(
+      http.get("https://data.cioospacific.ca/erddap/tabledap/ECCC_MSC_BUOYS.json", () =>
+        HttpResponse.json({
+          table: {
+            columnNames: [
+              "time",
+              "avg_wave_hgt_pst20mts",
+              "pk_wave_pd_pst20mts",
+              "avg_wnd_spd_pst10mts",
+            ],
+            rows: [
+              ["2023-10-01T00:05:00Z", 0.5, 10, 12.2],
+              ["2023-10-01T01:05:00Z", 0.4, 9, 13.7],
+            ],
+          },
+        })
+      ),
+      http.get("https://data.cioospacific.ca/erddap/tabledap/DFO_MEDS_BUOYS.json", () =>
+        HttpResponse.json({
+          table: {
+            columnNames: ["time", "Q_FLAG", "VCAR", "VTPK", "VCMX", "WSPD"],
+            rows: [["2023-10-01T00:20:00Z", 1, 0.9, 11, 1.5, 4]],
+          },
+        })
+      ),
+      http.get(OSMC_URL, ({ request }) => {
+        osmcUrl = request.url;
+        return HttpResponse.json({
+          table: {
+            columnNames: ["time", "wvht", "windspd", "winddir", "sst", "atmp", "slp"],
+            rows: [
+              ["2023-10-01T00:00:00Z", 0.8, 3, 60, 15.1, 15, 1022.4],
+              ["2023-10-01T01:00:00Z", 0.7, 4, 70, 15.1, 15, 1022.5],
+              ["2023-10-01T02:00:00Z", 0.8, 5, 80, null, 14.4, 1022.1],
+            ],
+          },
+        });
+      })
+    );
+
+    const result = await fetchEcBuoyHistory(
+      "44258",
+      new Date("2023-10-01T00:00:00Z"),
+      new Date("2023-10-02T00:00:00Z")
+    );
+
+    // OSMC's server refuses quotes and comparison signs that aren't encoded.
+    expect(osmcUrl).toContain("platform_code=%2244258%22");
+    expect(osmcUrl).toContain("time%3E%3D2023-10-01T00:00:00.000Z");
+    expect(result.map((r) => r.timestamp)).toEqual([
+      new Date("2023-10-01T00:05:00Z"),
+      new Date("2023-10-01T01:05:00Z"),
+      new Date("2023-10-01T02:00:00Z"),
+    ]);
+    // The report archive's own readings stay; MEDS fills before OSMC.
+    expect(result[0]).toMatchObject({
+      meanWaveHeightM: 0.5,
+      peakWavePeriodS: 10,
+      sigWaveHeightM: 0.9,
+      maxWaveHeightM: 1.5,
+      windDirDeg: 60,
+      seaTempC: 15.1,
+    });
+    expect(result[1]).toMatchObject({
+      meanWaveHeightM: 0.4,
+      sigWaveHeightM: 0.7,
+      peakWavePeriodS: 9,
+    });
+    expect(result[1].maxWaveHeightM).toBeUndefined();
+    expect(result[2]).toMatchObject({ sigWaveHeightM: 0.8, windSpeedKmh: 18, pressureHpa: 1022.1 });
+    expect(result[2].seaTempC).toBeUndefined();
   });
 
   it("converts climate archive wind direction from tens of degrees", () => {

@@ -49,3 +49,41 @@ export async function fetchErddapTable(url: string): Promise<ErddapTable> {
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
   return (await response.json()) as ErddapTable;
 }
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Fill gaps in one archive's readings from another. Archives time the same
+ * hourly report a few minutes apart, so readings are matched by UTC hour: each
+ * of the main readings takes the other's values only for fields it lacks, and
+ * the other's readings for hours the main archive has nothing become their own.
+ */
+export function fillByHour(main: ObservationData[], other: ObservationData[]): ObservationData[] {
+  const hourOf = (observation: ObservationData) =>
+    observation.timestamp ? Math.floor(observation.timestamp.getTime() / HOUR_MS) : undefined;
+
+  const result = main.map((observation) => ({ ...observation }));
+  const byHour = new Map<number, ObservationData>();
+  for (const observation of result) {
+    const hour = hourOf(observation);
+    if (hour !== undefined && !byHour.has(hour)) byHour.set(hour, observation);
+  }
+
+  for (const extra of other) {
+    const hour = hourOf(extra);
+    if (hour === undefined) continue;
+    const match = byHour.get(hour);
+    if (!match) {
+      const copy = { ...extra };
+      byHour.set(hour, copy);
+      result.push(copy);
+      continue;
+    }
+    const target = match as unknown as Record<string, unknown>;
+    for (const [field, value] of Object.entries(extra)) {
+      if (value !== undefined && target[field] === undefined) target[field] = value;
+    }
+  }
+
+  return result.sort((a, b) => (a.timestamp?.getTime() ?? 0) - (b.timestamp?.getTime() ?? 0));
+}
