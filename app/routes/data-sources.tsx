@@ -170,11 +170,7 @@ export default function DataSources({
               )
             )}
           </ul>
-          <p>
-            We convert magnetic bearings to true north where needed and express wave direction as
-            the direction waves come from. We convert wind speeds from metres per second to
-            kilometres per hour.
-          </p>
+          <p>Surf Pulse converts units and adjusts directional measurements for consistency.</p>
           <p>
             <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> ·{" "}
             <a href="https://www.smartatlantic.ca/terms.html">SmartAtlantic terms</a>
