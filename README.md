@@ -1,180 +1,182 @@
 # Surf Pulse 🌊
 
-A surf conditions tracker that aggregates wave and wind data from multiple sources to help make informed surf decisions for Nova Scotia.
+[Surf Pulse](https://surfpulse.app/) tracks surf conditions around Nova Scotia using wave,
+wind and temperature readings from buoys and coastal weather stations across the Northwest Atlantic.
 
-**Live:** https://surf-pulse.pmdarrow.workers.dev
+[Open the map](https://surfpulse.app/map) to compare conditions, then select a station to see
+its charts and readings table. Star a station to add it to **My stations**. You can reorder
+your list, choose units and switch between 12-hour and 24-hour time. The app saves these
+choices in browser cookies, so you don't need an account.
 
-## Data Sources
+## Run locally
 
-Surf Pulse scrapes and normalizes data from these sources:
+You'll need Node.js 24, npm and curl. If you're on Node.js 22, use 22.22.0 or later.
+The app can populate a local Cloudflare D1 database from public feeds without Cloudflare
+credentials or access to production.
 
-- **Environment Canada** — Buoys and land weather stations (NDBC/MEDS format)
-- **Smart Atlantic** — Atlantic Canada buoy data
-- **Luna Ocean** — Sofar Spotter buoys
-- **NDBC** — Gulf of Maine and Georges Bank buoys
-- **Candhis (Cerema / DTAM 975)** — Saint-Pierre and Miquelon wave observations
+**1. Install dependencies, create the database and start the jobs Worker.** Run these
+commands from the repository root and confirm the local migrations when prompted.
 
-All data is normalized to consistent units (km/h, meters, Celsius, etc.) and stored in a unified schema.
-
-## Tech Stack
-
-- **Runtime:** Cloudflare Workers (2 workers: app + jobs)
-- **Database:** Cloudflare D1 (SQLite)
-- **Frontend:** React Router v8 + TailwindCSS
-- **ORM:** Drizzle
-- **Scraping:** Cron-triggered every 10 minutes via jobs worker
-
-## Development
-
-### Prerequisites
-
-- Node.js 22.22+ (or Node.js 24 LTS)
-
-### Setup
-
-```bash
-npm install
-npm run db:applymigrations   # Set up local D1 database
-npm run db:pull              # Copy production data to local (optional)
+```sh
+npm ci
+npm run db:applymigrations
+npm run dev:jobs
 ```
 
-### Run locally
+**2. Load station locations first, then readings.** In a second terminal, use the address
+Wrangler printed. The default is `http://localhost:8787`. If that port is busy, run
+`npm run dev:jobs -- --port 8790` and change the port in both commands below.
 
-```bash
+```sh
+curl -fsS -X POST http://localhost:8787/api/scrape-stations
+curl -fsS -X POST http://localhost:8787/api/scrape-observations
+```
+
+Check `total` in the first response and `stored` and `failed` in the second. Migrations
+alone leave most stations without coordinates. If a feed was unavailable, you can rerun
+either job. Wrangler simulates Cloudflare Access locally and does not run cron automatically.
+
+**3. Start the app** in the second terminal from the repository root.
+
+```sh
 npm run dev
 ```
 
-App runs at `http://localhost:5173`
+Open [localhost:5173](http://localhost:5173) or the URL printed by Vite. Look for Halifax
+Harbour under **My stations**. Use the same URL in the iOS Simulator, or the **Network**
+URL on a phone connected to the same Wi-Fi.
 
-Use that address in the iOS simulator. On an iPhone connected to the same Wi-Fi as your Mac,
-use the `Network` address printed by the dev server.
+Both Workers share local data under `.wrangler/state`. You can stop the jobs Worker after
+loading data. On subsequent visits, run `npm run dev` alone or restart the jobs Worker and
+repeat the observations request for fresh readings.
 
-### Pages
+### Try a past date
 
-Every screen has an address that can be bookmarked or shared.
+Import one week of Georges Bank readings into local D1, then open
+[the January 4 table](http://localhost:5173/stations/ndbc/44011?view=table&date=2025-01-04).
 
-| Address                        | Shows                                             |
-| ------------------------------ | ------------------------------------------------- |
-| `/`                            | My stations: your starred stations and readings   |
-| `/stations/:source/:stationId` | One station's charts; add `?view=table` for table |
-| `/map`                         | All stations on the map                           |
-| `/map/:source/:stationId`      | The map with a station's card open                |
-
-Add `?date=YYYY-MM-DD` to any of them for a past day. Past days show each station's reading
-from around noon, and charts open centred on noon.
-
-### Commands
-
-| Command             | Description                                    |
-| ------------------- | ---------------------------------------------- |
-| `npm run dev`       | Start dev server with HMR                      |
-| `npm run dev:jobs`  | Start jobs worker locally                      |
-| `npm run build`     | Build for production                           |
-| `npm run deploy`    | Build and deploy all workers to Cloudflare     |
-| `npm run test`      | Run tests                                      |
-| `npm run format`    | Format code with Prettier                      |
-| `npm run lint`      | Lint and auto-fix                              |
-| `npm run typecheck` | Type check                                     |
-| `npm run precommit` | Run all checks (format, lint, typecheck, test) |
-
-### Database Commands
-
-| Command                           | Description                             |
-| --------------------------------- | --------------------------------------- |
-| `npm run db:makemigrations`       | Generate migrations from schema changes |
-| `npm run db:applymigrations`      | Apply migrations locally                |
-| `npm run db:applymigrations:prod` | Apply migrations to production          |
-| `npm run db:pull`                 | Copy production data to local DB        |
-
-### Debugging
-
-| Command                                                                                              | Description                         |
-| ---------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `npm run pull-logs -- -w surf-pulse-jobs -f "2 hours ago"`                                           | Pull recent jobs worker logs        |
-| `npm run pull-logs -- -w surf-pulse -f "1 hour ago"`                                                 | Pull recent app worker logs         |
-| `npm run pull-logs -- -w surf-pulse-jobs -f "2025-01-24T10:00:00Z" -t "2025-01-24T12:00:00Z" -l 500` | Pull logs for a specific time range |
-
-## Project Structure
-
-```
-surf-pulse/
-├── app/                    # React Router app
-│   ├── components/         # React components
-│   ├── jobs/               # Scraper job definitions
-│   └── routes/             # Page routes
-├── db/
-│   ├── schema.ts           # Drizzle schema
-│   └── migrations/         # D1 migrations
-├── lib/
-│   └── scrapers/           # Data source scrapers
-├── workers/
-│   ├── app.ts              # Main app worker (serves frontend)
-│   └── jobs.ts             # Jobs worker (cron + scraper endpoints)
-├── wrangler.jsonc          # Main app Cloudflare config
-└── wrangler.jobs.jsonc     # Jobs worker Cloudflare config
+```sh
+npm run import-history -- --station ndbc:44011 --from 2025-01-01 --to 2025-01-08
 ```
 
-## Workers
+Dates are UTC and the end date is exclusive. Existing readings are preserved. With no
+arguments the script requests the past year for every tracked station. Use `--dry-run` to
+fetch without writing. See [historical data import](docs/historical-data-import.md) for
+archive coverage and gaps.
 
-The app is split into two Cloudflare Workers for separate analytics tracking:
+## Pages and data
 
-- **surf-pulse** — Main app serving the frontend
-- **surf-pulse-jobs** — Handles cron triggers and scraper API endpoints
+| Address                           | What it shows                                                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `/`                               | My stations, initially Halifax Harbour, Osborne Head and Western Head                                             |
+| `/map`                            | All tracked stations with known locations                                                                         |
+| `/map/:source/:stationId`         | The map with a station open                                                                                       |
+| `/stations/:source/:stationId`    | A station's readings and history, e.g. [Halifax Harbour](https://surfpulse.app/stations/environment_canada/44258) |
+| `/api/history/:source/:stationId` | The public JSON history used by charts and tables                                                                 |
 
-## Manual jobs
+Add `?view=table` to a station page or map selection to open the table. Add `?date=YYYY-MM-DD` to a
+page to see a past day in your time zone. The map and station summaries show readings
+from around local noon. Charts open centred on noon. Live pages refresh every ten minutes
+while visible. In the installed app, pull down on **My stations** or a station page to refresh.
 
-The jobs Worker requires Cloudflare Access for every HTTP request. Cron triggers run
-independently. The public app does not call these endpoints.
+The [history API](app/routes/station-history.ts) accepts `before` for older pages, `until`
+for a historical cutoff, or a `start` and `end` pair for a range of up to four days.
 
-| Endpoint                                                    | Description                                       |
-| ----------------------------------------------------------- | ------------------------------------------------- |
-| `POST /api/scrape-stations`                                 | Fetch and store station metadata from all sources |
-| `POST /api/scrape-observations`                             | Fetch latest observations for configured stations |
-| `POST /api/detect-reporting-interval`                       | Recalculate reporting intervals                   |
-| `POST /api/detect-available-fields`                         | Recalculate the fields available at each station  |
-| `GET /api/debug/station?source=environment_canada&id=44258` | Inspect recent observations                       |
+### Station coverage
 
-### Triggering locally
+[The station list](app/lib/stations.ts) controls which stations appear in the app and
+which observations the jobs Worker collects. The metadata job imports a wider catalogue.
 
-Wrangler simulates Access locally through `access.dev` in `wrangler.jobs.jsonc`.
-Use the local D1 database for development.
+| Source                                                   | Tracked stations                                                |
+| -------------------------------------------------------- | --------------------------------------------------------------- |
+| [Environment Canada](lib/scrapers/environment-canada.ts) | Offshore buoys and land weather stations, using SWOB-ML reports |
+| [Smart Atlantic](lib/scrapers/smart-atlantic.ts)         | Meagher's Beach, St. John's, Holyrood Bay and Hermitage Bay     |
+| [NDBC](lib/scrapers/ndbc.ts)                             | Georges Bank and Jonesport                                      |
+| [NERACOOS](lib/scrapers/neracoos.ts)                     | Jordan Basin (`M01`) and Eastern Maine Shelf (`I01`)            |
+| [CANDHIS](lib/scrapers/candhis.ts)                       | Saint-Pierre and Miquelon (`97501`)                             |
 
-```bash
-# Start the jobs worker
-npm run dev:jobs
+Old NDBC links for `44037` and `44034` redirect to the corresponding NERACOOS stations.
+Herring Cove, Red Island Shoal and the two Luna Ocean stations (Wine Harbour and Cross Island)
+are paused. Saint John is retired. The live jobs skip these stations and keep their history.
 
-# In another terminal, trigger scrapers
-curl -X POST http://localhost:8787/api/scrape-stations
-curl -X POST http://localhost:8787/api/scrape-observations
+Environment Canada buoy imports cover the last twelve hours, including reports from the
+previous day. For the Chedabucto Bay buoys, the importer stores significant, peak, average
+and maximum average wave heights separately. The map uses the latest wind and wave reports
+separately because stations can report them at different times.
+
+The [CANDHIS station page](https://candhis.cerema.fr/_public_/campagne.php?Y2FtcD05NzUwMQ==)
+publishes observations from Cerema and DTAM 975 under the
+[Etalab Open Licence](https://candhis.cerema.fr/doc/01_Utilisation.fr.pdf).
+
+## Contributing
+
+Work on a branch and open a pull request against `master`. Fork the repository first
+if you don't have write access. Run these checks before opening your pull request.
+
+```sh
+npm run format:check
+npm run lint:check
+npm run typecheck
+npm test
 ```
 
-### Triggering in production
+The Husky pre-commit hook runs `npm run precommit`, which formats files, applies ESLint
+fixes, checks types and runs the tests. It then stages **all tracked changes** with
+`git add -u`. Check for unrelated edits before committing.
 
-In Cloudflare, protect the jobs Worker under **Access → All traffic** with an
-allow policy for the owner's exact email. This covers production and preview URLs.
-Without an authenticated Access context the Worker returns 403.
+| Task                                                           | Command                            |
+| -------------------------------------------------------------- | ---------------------------------- |
+| Apply Prettier or ESLint fixes                                 | `npm run format` or `npm run lint` |
+| Generate a migration after changing [the schema](db/schema.ts) | `npm run db:makemigrations`        |
+| Apply [migrations](db/migrations) locally                      | `npm run db:applymigrations`       |
+| Build for production                                           | `npm run build`                    |
+| Build and preview locally                                      | `npm run preview`                  |
+
+### How the app fits together
+
+- [The app Worker](workers/app.ts) renders [pages](app/routes.ts) on the server with
+  React Router v8. The [UI](app/components) uses React, Tailwind CSS and MapLibre GL.
+- [The jobs Worker](workers/jobs.ts) runs [jobs](app/jobs) that fetch and normalize
+  [source data](lib/scrapers) into common units (km/h, metres and °C). Both Workers use
+  Drizzle to access the same D1 database.
+- [The app configuration](wrangler.jsonc) and [jobs configuration](wrangler.jobs.jsonc)
+  define the `DB` binding. Only the jobs Worker has scheduled triggers.
+
+## Jobs and deployment
+
+The public app reads from D1. It never calls the manual jobs endpoints. In production,
+cron runs independently of HTTP requests.
+
+| Jobs Worker endpoint                                        | Purpose                                    | Production schedule (UTC) |
+| ----------------------------------------------------------- | ------------------------------------------ | ------------------------- |
+| `POST /api/scrape-stations`                                 | Update station metadata                    | Manual                    |
+| `POST /api/scrape-observations`                             | Store recent readings                      | Every 10 minutes          |
+| `POST /api/detect-reporting-interval`                       | Estimate when each station reports         | 00:17 and 12:17           |
+| `POST /api/detect-available-fields`                         | Identify measurements each station reports | Manual                    |
+| `GET /api/debug/station?source=environment_canada&id=44258` | Inspect recent readings and delays         | Manual                    |
+
+### Production access
+
+These commands require maintainer access. Keep **Access → All traffic** enabled on
+`surf-pulse-jobs` for production and preview URLs, with an allow policy for the owner's
+exact email. The Worker returns 403 if the Access context is missing.
 
 For manual runs, use [cloudflared](https://developers.cloudflare.com/cloudflare-one/tutorials/cli/)
-and sign in when prompted. These commands write to the production database.
+and sign in when prompted. **Both commands write to production.**
 
-```bash
+```sh
 cloudflared access curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-stations -X POST
 cloudflared access curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-observations -X POST
 ```
 
-## Station coverage
+| Command                                                    | Effect                                                                                   |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `npm run db:applymigrations:prod`                          | Apply pending migrations to production D1                                                |
+| `npm run deploy`                                           | Build and deploy the app Worker, then deploy the jobs Worker. Run migrations separately. |
+| `npm run import-history -- --remote`                       | Import archived readings into production D1                                              |
+| `npm run db:pull`                                          | **Replace local data** with an export from production                                    |
+| `npm run pull-logs -- -w surf-pulse-jobs -f "2 hours ago"` | Read recent jobs logs. Use `-w surf-pulse` for app logs.                                 |
 
-The default table, map, and observation importer use the active list in `app/lib/stations.ts`.
-Herring Cove, Red Island Shoal, Cross Island, and Wine Harbour are paused there and excluded from imports,
-including station metadata updates. Their historical data and scraper support are retained.
-Re-enable them explicitly if they return; there is no automatic restart date.
-
-Environment Canada buoy imports include the available reports from the last twelve hours,
-including previous-day archives. Chedabucto's significant, peak, average, and maximum average
-wave statistics are stored separately, as is maximum average wind speed. The map uses the
-latest wind and wave reports separately and shows their observation ages in station details.
-
-Saint-Pierre and Miquelon (97501) is imported from the
-[public Candhis station page](https://candhis.cerema.fr/_public_/campagne.php?Y2FtcD05NzUwMQ==).
-The page publishes observations from Cerema and DTAM 975 under the
-[Etalab Open Licence](https://candhis.cerema.fr/doc/01_Utilisation.fr.pdf).
+[The log script](scripts/pull-logs.ts) reads `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN` from the environment and falls back to the 1Password CLI.
+Use `-t` for an end time, `-l` for a result limit or `-j` for JSON.
