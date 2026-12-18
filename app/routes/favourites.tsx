@@ -14,7 +14,7 @@ import { ReadingsStrip } from "@/components/ReadingsStrip";
 import { Button } from "@/components/ui/button";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { parseFavourites } from "@/lib/favourites";
-import { formatSource, formatTime } from "@/lib/formatting";
+import { formatTime } from "@/lib/formatting";
 import type { TimeFormat } from "@/lib/preferences";
 import { isRecent } from "@/lib/fresh-data";
 import { useAppState } from "@/lib/app-state";
@@ -354,9 +354,6 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                           <GripVertical className="size-5" aria-hidden />
                         </button>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {formatSource(station.source, station.stationId)}
-                      </p>
                       <ReadingsStrip station={station} units={preferences} className="mt-2" />
                     </div>
                   </div>
@@ -382,9 +379,6 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                         aria-hidden
                       />
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {formatSource(station.source, station.stationId)}
-                    </p>
                     <ReadingsStrip station={station} units={preferences} className="mt-2" />
                   </Link>
                 )}

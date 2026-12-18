@@ -1,9 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { StationCredit } from "@/components/StationCredit";
+import { DEFAULT_PREFERENCES } from "@/lib/preferences";
+import { toMapStation } from "@/lib/station-map";
 import { TRACKED_STATIONS } from "@/lib/stations";
 import { dataSourcesPath } from "@/lib/urls";
+import AppLayout from "../app-layout";
 import DataSources, { loader as sourcesLoader } from "../data-sources";
+import Favourites from "../favourites";
 import { loader as historyLoader } from "../station-history";
 
 function args(path: string, rows: string[][] = []) {
@@ -25,6 +29,48 @@ function renderSources(candhis: { observed: string; fetched: string } | null = n
 }
 
 describe("station credits", () => {
+  it.each(["/", "/?edit=1"])("links to credits once below My stations (%s)", (path) => {
+    const station = toMapStation(
+      {
+        source: "environment_canada",
+        stationId: "CAOS",
+        displayName: "Osborne Head",
+        fallback: { latitude: 44.6, longitude: -63.4, stationType: "land" },
+      },
+      undefined,
+      [],
+      new Date()
+    )!;
+    const favourites = [station.id];
+    const viewDate = { date: null, today: "2026-12-08", timeZone: "America/Halifax" };
+    const layout = { favourites, preferences: DEFAULT_PREFERENCES, stationView: "chart" as const };
+    const list = { favourites, stations: [station], viewDate };
+    const match = { params: {}, pathname: "/", handle: undefined };
+    const matches: Parameters<typeof Favourites>[0]["matches"] = [
+      { ...match, id: "root", loaderData: undefined },
+      { ...match, id: "routes/app-layout", loaderData: layout },
+      { ...match, id: "routes/favourites", loaderData: list },
+    ];
+    const router = createMemoryRouter(
+      [
+        {
+          element: <AppLayout params={{}} matches={matches} loaderData={layout} />,
+          children: [
+            {
+              index: true,
+              element: <Favourites params={{}} matches={matches} loaderData={list} />,
+            },
+          ],
+        },
+      ],
+      { initialEntries: [path] }
+    );
+    const html = renderToStaticMarkup(<RouterProvider router={router} />);
+    expect(html).toContain("Osborne Head");
+    expect(html).not.toMatch(/DND|ECCC/);
+    expect(html.match(/href="\/data-sources"/g)).toHaveLength(1);
+  });
+
   it("links every tracked station to a provider section even without a station URL or readings", () => {
     const html = renderSources();
     expect(html).not.toContain("Latest reading");
