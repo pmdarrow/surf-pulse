@@ -199,7 +199,7 @@ export function StationDetails({
       }}
       role="region"
       aria-labelledby={titleId}
-      className="station-details absolute inset-x-0 bottom-0 z-20 min-w-0 data-[position=closed]:pointer-events-none md:top-[calc(var(--map-header-clearance,0px)+0.75rem)] md:right-auto md:bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] md:left-[max(0.75rem,env(safe-area-inset-left,0px))] md:w-[min(25rem,50%)]"
+      className="station-details absolute inset-x-0 bottom-0 z-20 min-w-0 md:top-[calc(var(--map-header-clearance,0px)+0.75rem)] md:right-auto md:bottom-[calc(0.75rem+var(--map-bottom-inset,0px))] md:left-[max(0.75rem,env(safe-area-inset-left,0px))] md:w-[min(25rem,50%)]"
       data-position={position}
       data-animate-entrance={animateEntrance ? "" : undefined}
       {...sheetDrag}

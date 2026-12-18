@@ -148,7 +148,7 @@ function setSnapDuration(sheet: HTMLElement, duration: number) {
 function configureSnap(sheet: HTMLElement, stop: SheetStop, fromTop: number) {
   const motion = sheetSnapMotion(stop.position, stop.top - fromTop);
   setSnapDuration(sheet, motion.duration);
-  sheet.style.setProperty("--station-sheet-snap-easing", motion.easing);
+  sheet.style.transitionTimingFunction = motion.easing;
 }
 
 function releaseVelocity(drag: Drag, top: number, time: number) {
@@ -429,6 +429,13 @@ export function useStationSheetDrag(
       }
     },
     onClickCapture(event: MouseEvent<HTMLDivElement>) {
+      // Changing inherited styles like pointer-events makes Safari restyle the entire
+      // history before it can draw the slide. Ignore clicks here while the sheet exits.
+      if (position === "closed") {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (event.detail > 0 && suppressClick.current) {
         event.stopPropagation();
         suppressClick.current = false;
