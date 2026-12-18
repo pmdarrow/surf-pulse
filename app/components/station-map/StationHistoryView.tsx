@@ -1,4 +1,5 @@
 import { Activity } from "react";
+import { StationCredit } from "@/components/StationCredit";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -103,7 +104,11 @@ export function StationHistoryView({
   const waiting = !failed && (loaded === undefined || (!table && !Charts));
 
   return (
-    <div className="station-history" aria-busy={waiting}>
+    <div
+      // Let the footer stick to the sheet’s scroll area as the table moves sideways.
+      className={cn("station-history", table && !fill && "contents")}
+      aria-busy={waiting}
+    >
       {failed ? (
         <div className={gutter}>
           <Alert variant="destructive" className="mt-2 py-1">
@@ -171,6 +176,14 @@ export function StationHistoryView({
           </Button>
         </div>
       )}
+      <StationCredit
+        station={station}
+        className={cn(
+          gutter,
+          table ? "sticky left-0 pt-3" : "mt-5",
+          table && fill && "pb-3 max-md:w-screen"
+        )}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { StationCredit } from "@/components/StationCredit";
-import { StationDetails } from "@/components/station-map/StationDetails";
+import { StationHistoryView } from "@/components/station-map/StationHistoryView";
 import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 import { toMapStation } from "@/lib/station-map";
 import { findTrackedStation, TRACKED_STATIONS } from "@/lib/stations";
@@ -84,6 +84,8 @@ describe("station credits", () => {
         </MemoryRouter>
       );
       expect(credit).toContain(`href="${dataSourcesPath(station.source)}"`);
+      expect(credit).toContain(station.stationId);
+      expect(credit).not.toContain('target="_blank"');
       expect(html).toContain(`id="${station.source}"`);
       if (station.source === "smart_atlantic") {
         expect(html).toContain(`/erddap/info/${station.stationId}/index.html`);
@@ -121,26 +123,30 @@ describe("station credits", () => {
     }
   });
 
-  it("keeps both buoy links in the map card’s update line", () => {
-    const currentTime = "2026-12-08T16:00:00Z";
+  it.each([
+    { view: "chart", fill: false },
+    { view: "chart", fill: true },
+    { view: "table", fill: false },
+    { view: "table", fill: true },
+  ] as const)("puts both links in the $view footer (fill=$fill)", ({ view, fill }) => {
+    const end = "2026-12-08T16:00:00Z";
     const buoy = findTrackedStation("neracoos", "M01")!;
-    const station = toMapStation(buoy, undefined, [], new Date(currentTime))!;
+    const station = toMapStation(buoy, undefined, [], new Date(end))!;
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <StationDetails
-          station={{ ...station, timestamp: currentTime }}
+        <StationHistoryView
+          station={station}
           units={DEFAULT_PREFERENCES}
-          currentTime={currentTime}
-          timeZone="America/Halifax"
-          onClose={vi.fn()}
-          detailsRef={{ current: null }}
+          view={view}
+          fill={fill}
+          initialHistory={{ start: "2026-12-06T16:00:00Z", end, readings: [], nextBefore: null }}
         />
       </MemoryRouter>
     );
-    const description = html.match(/data-slot="card-description"[^>]*>(.*?)<\/div>/s)?.[1];
-    expect(description).toContain("Updated at 12:00 PM");
-    expect(description).toContain('href="/data-sources#neracoos"');
-    expect(description).toContain('href="https://mariners.neracoos.org/platform/M01"');
+    const footer = html.match(/<footer[^>]*>(.*?)<\/footer>/s)?.[1];
+    expect(footer).toContain("University of Maine via NERACOOS");
+    expect(footer).toContain('href="/data-sources#neracoos"');
+    expect(footer).toContain('href="https://mariners.neracoos.org/platform/M01"');
   });
 
   it("distinguishes the Candhis observation date from the retrieval date in local time", async () => {

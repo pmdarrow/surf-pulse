@@ -10,7 +10,6 @@ import {
   type RefObject,
 } from "react";
 import { StaleBadge } from "@/components/StaleBadge";
-import { StationCredit } from "@/components/StationCredit";
 import { Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -209,7 +208,7 @@ export function StationDetails({
       }}
     >
       <Card className="station-details-card h-full gap-0 overflow-hidden rounded-t-2xl rounded-b-none border-0 py-0 shadow-sheet select-text [--details-padding:clamp(0.875rem,5vw,1.25rem)] md:rounded-2xl md:border md:shadow-lg">
-        <div data-sheet-drag className="shrink-0 pb-2 md:pt-5">
+        <div data-sheet-drag className="shrink-0 pb-3 md:pt-5">
           <button
             type="button"
             className="control-focus flex h-[1.625rem] w-full cursor-grab touch-none items-start justify-center pt-2 select-none [--control-focus-offset:-2px] [-webkit-tap-highlight-color:transparent] active:cursor-grabbing md:hidden"
@@ -220,7 +219,7 @@ export function StationDetails({
           >
             <span className="pointer-events-none h-1 w-10 rounded-full bg-border" />
           </button>
-          <CardHeader className={`items-center gap-x-2 px-0 ${panelPadding}`}>
+          <CardHeader className={`gap-x-2 px-0 ${panelPadding}`}>
             <div className="min-w-0">
               <h2
                 id={titleId}
@@ -231,8 +230,9 @@ export function StationDetails({
               >
                 {station.name}
               </h2>
+              <CardDescription className="text-xs leading-4">{description}</CardDescription>
             </div>
-            <CardAction className="row-span-1 flex gap-2">
+            <CardAction className="flex gap-2">
               {onViewChange && (
                 <Button
                   type="button"
@@ -265,10 +265,6 @@ export function StationDetails({
                 <X className="size-4" />
               </Button>
             </CardAction>
-            <CardDescription className="col-span-full flex flex-wrap items-center justify-between gap-x-2 text-xs leading-4">
-              <span>{description}</span>
-              <StationCredit station={station} />
-            </CardDescription>
           </CardHeader>
         </div>
 

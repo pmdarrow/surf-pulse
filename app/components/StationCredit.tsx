@@ -1,21 +1,24 @@
-import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { formatSource } from "@/lib/formatting";
 import type { MapStation } from "@/lib/station-map";
 import { dataSourcesPath } from "@/lib/urls";
+import { cn } from "@/lib/utils";
 
 const link =
-  "control-focus inline-flex min-h-6 items-center gap-0.5 underline decoration-border underline-offset-2 hover:decoration-current";
+  "control-focus underline decoration-border underline-offset-2 hover:decoration-current";
 
 export function StationCredit({
   station,
+  className,
 }: {
   station: Pick<MapStation, "source" | "stationId" | "webUrl">;
+  className?: string;
 }) {
   const { source, stationId, webUrl } = station;
   const credit = formatSource(source, stationId);
   return (
-    <span className="inline-flex items-center gap-2">
+    <footer className={cn("text-xs leading-5 wrap-break-word text-muted-foreground", className)}>
+      Source:{" "}
       <Link
         to={dataSourcesPath(source)}
         state={{ fromSurfPulse: true }}
@@ -23,19 +26,21 @@ export function StationCredit({
         aria-label={`${credit} — Data sources & licences`}
       >
         {credit}
-      </Link>
-      {webUrl && (
+      </Link>{" "}
+      ·{" "}
+      {webUrl ? (
         <a
           href={webUrl}
           target="_blank"
           rel="noreferrer"
           className={link}
-          title={`Open station ${stationId}`}
+          title="Open station page"
         >
-          {source === "smart_atlantic" ? "Buoy" : stationId}
-          <ArrowUpRight className="size-3.5" aria-hidden />
+          {stationId}
         </a>
+      ) : (
+        stationId
       )}
-    </span>
+    </footer>
   );
 }
