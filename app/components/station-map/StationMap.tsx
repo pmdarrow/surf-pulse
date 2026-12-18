@@ -8,11 +8,13 @@ import {
   type ComponentType,
 } from "react";
 import { createPortal } from "react-dom";
+import { useLinkClickHandler } from "react-router";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-controls.css";
 import type { MapStation } from "@/lib/station-map";
+import { dataSourcesPath } from "@/lib/urls";
 import {
   StationChip,
   STATION_CHIP_ANCHOR,
@@ -145,6 +147,9 @@ export function StationMap({
   details,
   renderDetails: Details = StationDetails,
 }: Props) {
+  const openSources = useLinkClickHandler<HTMLDivElement>(dataSourcesPath(), {
+    state: { fromSurfPulse: true },
+  });
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const detailsRef = useRef<HTMLElement>(null);
@@ -291,7 +296,12 @@ export function StationMap({
             super.onRemove();
           }
         }
-        map.addControl(new StationAttributionControl({ compact: true }));
+        map.addControl(
+          new StationAttributionControl({
+            compact: true,
+            customAttribution: `<a href="${dataSourcesPath()}">Data sources &amp; licences</a>`,
+          })
+        );
         map.on("click", requestDetailsClose);
         const isStationTarget = (target: EventTarget | null) =>
           target instanceof Element && target.closest("[data-station-id]") !== null;
@@ -590,6 +600,15 @@ export function StationMap({
     <div className="relative min-h-0 flex-1 md:isolate">
       <div
         ref={containerRef}
+        onClick={(event) => {
+          // MapLibre builds the link. Use client navigation to keep this map mounted.
+          if (
+            event.target instanceof HTMLAnchorElement &&
+            event.target.getAttribute("href") === dataSourcesPath()
+          ) {
+            openSources(event);
+          }
+        }}
         className="station-map h-full w-full bg-muted select-none [-webkit-touch-callout:none] max-md:isolate [&_.maplibregl-ctrl-top-right]:top-[var(--map-header-clearance,0px)]!"
         aria-label="Wind and buoy station map"
       />

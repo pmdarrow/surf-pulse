@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { StaleBadge } from "@/components/StaleBadge";
+import { StationCredit } from "@/components/StationCredit";
 import { Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -266,6 +267,9 @@ export function StationDetails({
               </Button>
             </CardAction>
           </CardHeader>
+          <div className={panelPadding}>
+            <StationCredit station={station} />
+          </div>
         </div>
 
         <CardContent

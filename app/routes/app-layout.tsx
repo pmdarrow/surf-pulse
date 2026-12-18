@@ -129,7 +129,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         />
       )}
       {/* Dragging the map moves the map, so pulling down to refresh is for the other pages. */}
-      <PullToRefresh enabled={!showMap} />
+      <PullToRefresh enabled={!showMap && knownDay !== undefined} />
       {/* Messages sit above the tab bar that floats at the bottom of a phone screen. */}
       <Toaster
         position="bottom-center"

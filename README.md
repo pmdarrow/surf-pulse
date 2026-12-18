@@ -71,6 +71,7 @@ archive coverage and gaps.
 | `/`                               | My stations, initially Halifax Harbour, Osborne Head and Western Head                                             |
 | `/map`                            | All tracked stations with known locations                                                                         |
 | `/map/:source/:stationId`         | The map with a station open                                                                                       |
+| `/data-sources`                   | Station providers, dataset links, licences and how Surf Pulse processes readings                                  |
 | `/stations/:source/:stationId`    | A station's readings and history, e.g. [Halifax Harbour](https://surfpulse.app/stations/environment_canada/44258) |
 | `/api/history/:source/:stationId` | The public JSON history used by charts and tables                                                                 |
 
@@ -81,6 +82,8 @@ while visible. In the installed app, pull down on **My stations** or a station p
 
 The [history API](app/routes/station-history.ts) accepts `before` for older pages, `until`
 for a historical cutoff, or a `start` and `end` pair for a range of up to four days.
+Successful responses include an HTTP `Link` header with `rel="describedby"` pointing to
+the provider's section of [Data sources & licences](app/routes/data-sources.tsx).
 
 ### Station coverage
 

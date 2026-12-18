@@ -2,7 +2,6 @@ import { Activity } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatSource } from "@/lib/formatting";
 import { DEFAULT_PREFERENCES, type UserPreferences } from "@/lib/preferences";
 import type { StationHistory } from "@/routes/station-history";
 import type { MapStation } from "@/lib/station-map";
@@ -171,24 +170,6 @@ export function StationHistoryView({
             Try again
           </Button>
         </div>
-      )}
-      {loaded !== undefined && !(fill && table) && (
-        <p className={cn("mt-5 text-xs leading-4 wrap-break-word text-muted-foreground", gutter)}>
-          Source: {formatSource(station.source)} ·{" "}
-          {station.webUrl ? (
-            <a
-              href={station.webUrl}
-              target="_blank"
-              rel="noreferrer"
-              title="Open station page"
-              className="underline decoration-border underline-offset-2 hover:decoration-current"
-            >
-              {station.stationId}
-            </a>
-          ) : (
-            station.stationId
-          )}
-        </p>
       )}
     </div>
   );

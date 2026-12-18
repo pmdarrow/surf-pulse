@@ -10,6 +10,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { ChevronLeft } from "lucide-react";
 import { BottomTabBar, HeaderControls, PageHeader, TabBar } from "@/components/AppChrome";
 import { ReadingsStrip } from "@/components/ReadingsStrip";
+import { StationCredit } from "@/components/StationCredit";
 import { Button } from "@/components/ui/button";
 // Bundled with the page rather than fetched on first use, so the charts can draw as soon as
 // the page starts up.
@@ -185,7 +186,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
 
       <div
         className={cn(
-          "mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-3.5 pb-3.5",
+          "mx-auto w-full max-w-3xl shrink-0 pb-3.5",
           table && "sticky left-0 mx-0 w-screen md:static md:mx-auto md:w-full",
           gutter
         )}
@@ -226,8 +227,11 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
             ))}
           </div>
         </div>
+        <StationCredit station={station} />
         {/* With no reading, the line under the name already says so. */}
-        {station.timestamp && <ReadingsStrip station={station} units={preferences} />}
+        {station.timestamp && (
+          <ReadingsStrip station={station} units={preferences} className="mt-2" />
+        )}
       </div>
 
       {/* On a phone the history runs edge to edge. With more room it becomes a card in

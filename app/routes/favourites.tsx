@@ -14,14 +14,14 @@ import { ReadingsStrip } from "@/components/ReadingsStrip";
 import { Button } from "@/components/ui/button";
 import { cloudflareContext } from "@/lib/cloudflare-context";
 import { parseFavourites } from "@/lib/favourites";
-import { formatTime } from "@/lib/formatting";
+import { formatSource, formatTime } from "@/lib/formatting";
 import type { TimeFormat } from "@/lib/preferences";
 import { isRecent } from "@/lib/fresh-data";
 import { useAppState } from "@/lib/app-state";
 import type { MapStation } from "@/lib/station-map";
 import { loadStationSnapshot } from "@/lib/station-snapshot";
 import { TRACKED_STATIONS, stationKey } from "@/lib/stations";
-import { favouritesPath, mapPath, stationPath } from "@/lib/urls";
+import { dataSourcesPath, favouritesPath, mapPath, stationPath } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 import { localDate, noonWindow, resolveViewDate, type ViewDate } from "@/lib/view-date";
 import { toast } from "sonner";
@@ -354,6 +354,9 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                           <GripVertical className="size-5" aria-hidden />
                         </button>
                       </div>
+                      <p className="text-xs text-muted-foreground">
+                        {formatSource(station.source, station.stationId)}
+                      </p>
                       <ReadingsStrip station={station} units={preferences} className="mt-2" />
                     </div>
                   </div>
@@ -379,6 +382,9 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
                         aria-hidden
                       />
                     </div>
+                    <p className="text-xs text-muted-foreground">
+                      {formatSource(station.source, station.stationId)}
+                    </p>
                     <ReadingsStrip station={station} units={preferences} className="mt-2" />
                   </Link>
                 )}
@@ -397,6 +403,15 @@ export default function Favourites({ loaderData }: Route.ComponentProps) {
             Add stations from the map
           </Link>
         )}
+        <div className="mt-4 text-center">
+          <Link
+            to={dataSourcesPath()}
+            state={{ fromSurfPulse: true }}
+            className="control-focus inline-block py-2 text-xs text-muted-foreground underline decoration-border underline-offset-2 hover:decoration-current"
+          >
+            Data sources &amp; licences
+          </Link>
+        </div>
       </div>
 
       <BottomTabBar active="favourites" date={date} />
