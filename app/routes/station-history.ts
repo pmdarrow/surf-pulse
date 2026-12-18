@@ -14,6 +14,7 @@ type HistoryField =
   | "windDirDeg"
   | "sigWaveHeightM"
   | "maxWaveHeightM"
+  | "meanWaveHeightM"
   | "waveDirDeg"
   | "sigWavePeriodS"
   | "peakWavePeriodS"

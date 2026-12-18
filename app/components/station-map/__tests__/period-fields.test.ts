@@ -16,12 +16,15 @@ describe("periodFields", () => {
     });
   });
 
-  it("falls back to mean period when there is no significant period", () => {
+  it("draws peak period alone when there is no significant period", () => {
     expect(
       periodFields([reading({ meanWavePeriodS: 6 }), reading({ peakWavePeriodS: 9 })])
-    ).toEqual({
-      period: "meanWavePeriodS",
-      period2: "peakWavePeriodS",
+    ).toEqual({ period: "peakWavePeriodS" });
+  });
+
+  it("prefers the period of the biggest waves to mean period", () => {
+    expect(periodFields([reading({ maxWavePeriodS: 10, meanWavePeriodS: 6 })])).toEqual({
+      period: "maxWavePeriodS",
     });
   });
 

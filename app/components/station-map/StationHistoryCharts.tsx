@@ -107,19 +107,29 @@ const PERIOD_NAMES = {
 type PeriodField = keyof typeof PERIOD_NAMES;
 type SeriesField = (typeof seriesFields)[SeriesKey] | PeriodField;
 
+/** Periods in order of use to a surfer; mean is last as short wind chop drags it down. */
+const PERIOD_PRIORITY = [
+  "sigWavePeriodS",
+  "peakWavePeriodS",
+  "maxWavePeriodS",
+  "meanWavePeriodS",
+] as const;
+
 /**
- * The period lines a station can draw: an overall period (significant, or else mean) as
- * the solid line, and the peak period (or else the period of the biggest waves) dotted.
- * A station that reports only one of them gets that one as the solid line.
+ * The period lines a station can draw: the first period it reports, in order of
+ * priority, as the solid line. Only significant period gets a dotted line, the peak
+ * period (or else the period of the biggest waves), which like the chart's other dotted
+ * lines runs above the solid one.
  */
 export function periodFields(readings: HistoryReading[]) {
   const reported = (field: PeriodField) => readings.some((reading) => reading[field] != null);
-  const overall = (["sigWavePeriodS", "meanWavePeriodS"] as const).find(reported);
-  const peak = (["peakWavePeriodS", "maxWavePeriodS"] as const).find(reported);
+  const first = PERIOD_PRIORITY.find(reported);
   const fields: Partial<Record<SeriesKey, PeriodField>> = {};
-  if (overall) fields.period = overall;
-  if (overall && peak) fields.period2 = peak;
-  else if (peak) fields.period = peak;
+  if (first) fields.period = first;
+  if (first === "sigWavePeriodS") {
+    const upper = (["peakWavePeriodS", "maxWavePeriodS"] as const).find(reported);
+    if (upper) fields.period2 = upper;
+  }
   return fields;
 }
 const fahrenheitScale = (unit: TemperatureUnit) => (unit === "fahrenheit" ? 1.8 : 1);

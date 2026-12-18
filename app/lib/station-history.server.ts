@@ -13,6 +13,7 @@ const historyFields = {
   windDirDeg: observations.windDirDeg,
   sigWaveHeightM: observations.sigWaveHeightM,
   maxWaveHeightM: observations.maxWaveHeightM,
+  meanWaveHeightM: observations.meanWaveHeightM,
   waveDirDeg: observations.waveDirDeg,
   sigWavePeriodS: observations.sigWavePeriodS,
   peakWavePeriodS: observations.peakWavePeriodS,
@@ -22,7 +23,7 @@ const historyFields = {
   seaTempC: observations.seaTempC,
   wavePeriodS: sql<
     number | null
-  >`coalesce(${observations.sigWavePeriodS}, ${observations.peakWavePeriodS}, ${observations.meanWavePeriodS}, ${observations.maxWavePeriodS})`,
+  >`coalesce(${observations.sigWavePeriodS}, ${observations.peakWavePeriodS}, ${observations.maxWavePeriodS}, ${observations.meanWavePeriodS})`,
 };
 
 const stationFilter = (station: Pick<TrackedStation, "source" | "stationId">) =>
