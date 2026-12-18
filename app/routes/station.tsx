@@ -25,7 +25,7 @@ import { loadStationSnapshot } from "@/lib/station-snapshot";
 import { findTrackedStation } from "@/lib/stations";
 import { favouritesPath, parseView, stationPath, type HistoryView } from "@/lib/urls";
 import { cn } from "@/lib/utils";
-import { dayEnd, formatDay, formatLongDay, noonWindow, resolveViewDate } from "@/lib/view-date";
+import { dayEnd, formatDay, noonWindow, resolveViewDate } from "@/lib/view-date";
 import type { Route } from "./+types/station";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -131,7 +131,7 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
   const kind = station.kind === "buoy" ? "Buoy" : "Wind station";
   const status = date ? (
     station.timestamp ? (
-      formatLongDay(date)
+      formatDay(date)
     ) : (
       `No readings on ${formatDay(date)}`
     )
@@ -191,20 +191,13 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
           gutter
         )}
       >
-        {/* The view switch shares the title's line, so the readings start higher up. */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-[1.375rem] leading-7 font-medium wrap-break-word">
-              {station.name}
-            </h1>
-            <p className="text-xs leading-4 text-muted-foreground">
-              {kind} · {status}
-            </p>
-          </div>
+        {/* Give the status and credit the full width under the view switch on small screens. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+          <h1 className="text-[1.375rem] leading-7 font-medium wrap-break-word">{station.name}</h1>
           <div
             role="group"
             aria-label="View"
-            className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-border bg-muted p-1"
+            className="-mt-1 flex h-10 items-center gap-1 rounded-full border border-border bg-muted p-1 sm:row-span-2 sm:mt-0"
           >
             {VIEWS.map(({ view: option, label }) => (
               <Link
@@ -226,11 +219,16 @@ export default function StationPage({ loaderData }: Route.ComponentProps) {
               </Link>
             ))}
           </div>
+          <p className="col-span-full flex flex-wrap items-center justify-between gap-x-2 text-xs leading-4 text-muted-foreground sm:col-span-1 sm:justify-start sm:gap-x-3">
+            <span>
+              {kind} · {status}
+            </span>
+            <StationCredit station={station} />
+          </p>
         </div>
-        <StationCredit station={station} />
         {/* With no reading, the line under the name already says so. */}
         {station.timestamp && (
-          <ReadingsStrip station={station} units={preferences} className="mt-2" />
+          <ReadingsStrip station={station} units={preferences} className="mt-1" />
         )}
       </div>
 

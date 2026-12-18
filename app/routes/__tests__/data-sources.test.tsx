@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { StationCredit } from "@/components/StationCredit";
+import { StationDetails } from "@/components/station-map/StationDetails";
 import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 import { toMapStation } from "@/lib/station-map";
-import { TRACKED_STATIONS } from "@/lib/stations";
+import { findTrackedStation, TRACKED_STATIONS } from "@/lib/stations";
 import { dataSourcesPath } from "@/lib/urls";
 import AppLayout from "../app-layout";
 import DataSources, { loader as sourcesLoader } from "../data-sources";
@@ -120,15 +121,26 @@ describe("station credits", () => {
     }
   });
 
-  it("keeps the external station link alongside the credit", () => {
-    const webUrl = "https://mariners.neracoos.org/platform/M01";
-    const credit = renderToStaticMarkup(
+  it("keeps both buoy links in the map card’s update line", () => {
+    const currentTime = "2026-12-08T16:00:00Z";
+    const buoy = findTrackedStation("neracoos", "M01")!;
+    const station = toMapStation(buoy, undefined, [], new Date(currentTime))!;
+    const html = renderToStaticMarkup(
       <MemoryRouter>
-        <StationCredit station={{ source: "neracoos", stationId: "M01", webUrl }} />
+        <StationDetails
+          station={{ ...station, timestamp: currentTime }}
+          units={DEFAULT_PREFERENCES}
+          currentTime={currentTime}
+          timeZone="America/Halifax"
+          onClose={vi.fn()}
+          detailsRef={{ current: null }}
+        />
       </MemoryRouter>
     );
-    expect(credit).toContain(`href="${webUrl}"`);
-    expect(credit).toContain('href="/data-sources#neracoos"');
+    const description = html.match(/data-slot="card-description"[^>]*>(.*?)<\/div>/s)?.[1];
+    expect(description).toContain("Updated at 12:00 PM");
+    expect(description).toContain('href="/data-sources#neracoos"');
+    expect(description).toContain('href="https://mariners.neracoos.org/platform/M01"');
   });
 
   it("distinguishes the Candhis observation date from the retrieval date in local time", async () => {

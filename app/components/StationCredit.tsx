@@ -1,11 +1,11 @@
-import { ArrowUpRight, Info } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { formatSource } from "@/lib/formatting";
 import type { MapStation } from "@/lib/station-map";
 import { dataSourcesPath } from "@/lib/urls";
 
 const link =
-  "control-focus inline-flex items-center gap-1 underline decoration-border underline-offset-2 hover:decoration-current";
+  "control-focus inline-flex min-h-6 items-center gap-0.5 underline decoration-border underline-offset-2 hover:decoration-current";
 
 export function StationCredit({
   station,
@@ -15,14 +15,13 @@ export function StationCredit({
   const { source, stationId, webUrl } = station;
   const credit = formatSource(source, stationId);
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-xs leading-6 text-muted-foreground">
+    <span className="inline-flex items-center gap-2">
       <Link
         to={dataSourcesPath(source)}
         state={{ fromSurfPulse: true }}
         className={link}
         aria-label={`${credit} — Data sources & licences`}
       >
-        <Info className="size-3.5" aria-hidden />
         {credit}
       </Link>
       {webUrl && (
@@ -37,6 +36,6 @@ export function StationCredit({
           <ArrowUpRight className="size-3.5" aria-hidden />
         </a>
       )}
-    </p>
+    </span>
   );
 }
