@@ -121,25 +121,48 @@ The app is split into two Cloudflare Workers for separate analytics tracking:
 - **surf-pulse** — Main app serving the frontend
 - **surf-pulse-jobs** — Handles cron triggers and scraper API endpoints
 
-## Scraper Endpoints
+## Manual jobs
 
-The scraper endpoints are served by the jobs worker at `https://surf-pulse-jobs.pmdarrow.workers.dev`.
+The jobs Worker requires Cloudflare Access for every HTTP request. Cron triggers run
+independently. The public app does not call these endpoints.
 
-| Endpoint                       | Description                                       |
-| ------------------------------ | ------------------------------------------------- |
-| `GET /api/scrape-stations`     | Fetch and store station metadata from all sources |
-| `GET /api/scrape-observations` | Fetch latest observations for configured stations |
+| Endpoint                                                    | Description                                       |
+| ----------------------------------------------------------- | ------------------------------------------------- |
+| `POST /api/scrape-stations`                                 | Fetch and store station metadata from all sources |
+| `POST /api/scrape-observations`                             | Fetch latest observations for configured stations |
+| `POST /api/detect-reporting-interval`                       | Recalculate reporting intervals                   |
+| `POST /api/detect-available-fields`                         | Recalculate the fields available at each station  |
+| `GET /api/debug/station?source=environment_canada&id=44258` | Inspect recent observations                       |
 
 ### Triggering locally
+
+Wrangler simulates Access locally through `access.dev` in `wrangler.jobs.jsonc`.
+Use the local D1 database for development.
 
 ```bash
 # Start the jobs worker
 npm run dev:jobs
 
 # In another terminal, trigger scrapers
-curl http://localhost:8787/api/scrape-observations
-curl http://localhost:8787/api/scrape-stations
+curl -X POST http://localhost:8787/api/scrape-stations
+curl -X POST http://localhost:8787/api/scrape-observations
 ```
+
+### Triggering in production
+
+In Cloudflare, protect the jobs Worker under **Access → All traffic** with an
+allow policy for the owner's exact email. This covers production and preview URLs.
+Without an authenticated Access context the Worker returns 403.
+
+For manual runs, use [cloudflared](https://developers.cloudflare.com/cloudflare-one/tutorials/cli/)
+and sign in when prompted. These commands write to the production database.
+
+```bash
+cloudflared access curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-stations -X POST
+cloudflared access curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-observations -X POST
+```
+
+## Station coverage
 
 The default table, map, and observation importer use the active list in `app/lib/stations.ts`.
 Herring Cove, Red Island Shoal, Cross Island, and Wine Harbour are paused there and excluded from imports,
@@ -151,14 +174,7 @@ including previous-day archives. Chedabucto's significant, peak, average, and ma
 wave statistics are stored separately, as is maximum average wind speed. The map uses the
 latest wind and wave reports separately and shows their observation ages in station details.
 
-### Triggering in production
-
 Saint-Pierre and Miquelon (97501) is imported from the
 [public Candhis station page](https://candhis.cerema.fr/_public_/campagne.php?Y2FtcD05NzUwMQ==).
 The page publishes observations from Cerema and DTAM 975 under the
 [Etalab Open Licence](https://candhis.cerema.fr/doc/01_Utilisation.fr.pdf).
-
-```bash
-curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-stations
-curl https://surf-pulse-jobs.pmdarrow.workers.dev/api/scrape-observations
-```

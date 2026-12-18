@@ -10,6 +10,11 @@
   "compatibility_date": "2025-04-04",
   "main": "./workers/jobs.ts",
 
+  // Wrangler simulates Access only during local development.
+  "access": {
+    "dev": { "aud": "local-jobs" },
+  },
+
   "d1_databases": [
     {
       "binding": "DB",

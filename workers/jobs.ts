@@ -5,7 +5,7 @@
  * Separated from the main app worker for better separation of concerns.
  */
 
-import { drizzle } from "drizzle-orm/d1";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { and, desc, eq } from "drizzle-orm";
 import { observations } from "@db/schema";
 import { scrapeObservations } from "@/jobs/scrape-observations";
@@ -20,44 +20,54 @@ interface JobsEnv {
 const CRON_SCRAPE_OBSERVATIONS = "*/10 * * * *";
 const CRON_DETECT_REPORTING_INTERVAL = "17 */12 * * *";
 
+const manualJobs = new Map<string, (db: DrizzleD1Database) => Promise<object>>([
+  ["/api/scrape-observations", scrapeObservations],
+  ["/api/scrape-stations", scrapeStations],
+  ["/api/detect-reporting-interval", detectReportingInterval],
+  ["/api/detect-available-fields", detectAvailableFields],
+]);
+
+function methodNotAllowed(allowed: "GET" | "POST") {
+  return Response.json(
+    { error: "Method not allowed" },
+    { status: 405, headers: { Allow: allowed } }
+  );
+}
+
 export default {
   /**
    * HTTP handler for manual job triggers.
    * Consolidated here for separate analytics tracking in Cloudflare dashboard.
    */
-  async fetch(request: Request, env: JobsEnv): Promise<Response> {
+  async fetch(request: Request, env: JobsEnv, ctx: ExecutionContext): Promise<Response> {
+    // Cloudflare sets this context only after Access authenticates a request.
+    if (!ctx.access) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const url = new URL(request.url);
     const path = url.pathname;
-    const db = drizzle(env.DB);
 
     try {
-      if (path === "/api/scrape-observations") {
-        console.log("[jobs] Manual trigger: scrape-observations");
-        const result = await scrapeObservations(db);
-        return Response.json({ success: true, ...result });
-      }
+      const job = manualJobs.get(path);
+      if (job) {
+        if (request.method !== "POST") return methodNotAllowed("POST");
 
-      if (path === "/api/scrape-stations") {
-        console.log("[jobs] Manual trigger: scrape-stations");
-        const result = await scrapeStations(db);
-        return Response.json({ success: true, ...result });
-      }
+        // A browser might send an Access cookie with a cross-origin form submission.
+        const origin = request.headers.get("Origin");
+        if (origin !== null && origin !== url.origin) {
+          return Response.json({ error: "Forbidden" }, { status: 403 });
+        }
 
-      if (path === "/api/detect-reporting-interval") {
-        console.log("[jobs] Manual trigger: detect-reporting-interval");
-        const result = await detectReportingInterval(db);
-        return Response.json({ success: true, ...result });
-      }
-
-      if (path === "/api/detect-available-fields") {
-        console.log("[jobs] Manual trigger: detect-available-fields");
-        const result = await detectAvailableFields(db);
+        console.log("[jobs] Manual trigger:", path);
+        const result = await job(drizzle(env.DB));
         return Response.json({ success: true, ...result });
       }
 
       // Debug endpoint: /api/debug/station?source=environment_canada&id=44258&limit=10
       // Shows recent observations for a station to help investigate stale data issues
       if (path === "/api/debug/station") {
+        if (request.method !== "GET") return methodNotAllowed("GET");
         const source = url.searchParams.get("source");
         const stationId = url.searchParams.get("id");
         const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "10"), 50);
@@ -67,7 +77,7 @@ export default {
         }
 
         const now = new Date();
-        const recentObs = await db
+        const recentObs = await drizzle(env.DB)
           .select({
             timestamp: observations.timestamp,
             scrapedAt: observations.scrapedAt,
@@ -130,9 +140,7 @@ export default {
       return Response.json({ error: "Not found" }, { status: 404 });
     } catch (error) {
       console.error("[jobs] Error:", error);
-      const message = error instanceof Error ? error.message : String(error);
-      const stack = error instanceof Error ? error.stack : undefined;
-      return Response.json({ success: false, error: message, stack }, { status: 500 });
+      return Response.json({ success: false, error: "Internal server error" }, { status: 500 });
     }
   },
 
