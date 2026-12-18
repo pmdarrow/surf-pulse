@@ -47,6 +47,9 @@ export function Brand({ date }: { date: string | null }) {
 }
 
 /** A calendar day as the date the calendar component works with, and back. */
+/** The month and year dropdowns start where the imported history does. */
+const OLDEST_DAY = "2021-12-01";
+
 function calendarDate(day: string) {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(year, month - 1, date);
@@ -110,6 +113,8 @@ function DatePicker({
         selected={calendarDate(selected)}
         defaultMonth={calendarDate(selected)}
         today={calendarDate(today)}
+        captionLayout="dropdown"
+        startMonth={calendarDate(OLDEST_DAY)}
         endMonth={calendarDate(today)}
         disabled={{ after: calendarDate(today) }}
         formatters={{ formatWeekdayName: (date) => narrowWeekday.format(date) }}
