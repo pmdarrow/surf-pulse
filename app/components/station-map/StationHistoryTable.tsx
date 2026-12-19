@@ -199,14 +199,6 @@ function tableGroups(units: UserPreferences): Group[] {
           widest: "88.8",
         },
         {
-          key: "mean",
-          label: "Mean",
-          headline: true,
-          has: (r) => r.meanWaveHeightM !== null,
-          render: (r) => height(r.meanWaveHeightM),
-          widest: "88.8",
-        },
-        {
           key: "waveDir",
           label: "Dir",
           text: true,
