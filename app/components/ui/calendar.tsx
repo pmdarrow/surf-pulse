@@ -29,6 +29,7 @@ function Calendar({
         className
       )}
       captionLayout={captionLayout}
+      navLayout="after"
       formatters={{
         formatMonthDropdown: (date) => date.toLocaleString("default", { month: "short" }),
         ...formatters,
@@ -36,11 +37,11 @@ function Calendar({
       classNames={{
         root: cn("w-full", defaultClassNames.root),
         months: cn("relative flex flex-col gap-4 md:flex-row", defaultClassNames.months),
-        month: cn("flex w-full flex-col gap-2.5", defaultClassNames.month),
-        nav: cn(
-          "absolute inset-x-0 top-0 flex w-full items-center justify-end gap-2",
-          defaultClassNames.nav
+        month: cn(
+          "flex w-full flex-wrap items-center justify-between gap-2.5",
+          defaultClassNames.month
         ),
+        nav: cn("flex items-center gap-2", defaultClassNames.nav),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant }),
           "size-(--cell-size) border border-border p-0 select-none aria-disabled:opacity-50",
@@ -51,14 +52,8 @@ function Calendar({
           "size-(--cell-size) border border-border p-0 select-none aria-disabled:opacity-50",
           defaultClassNames.button_next
         ),
-        month_caption: cn(
-          "flex h-(--cell-size) w-full items-center pl-1",
-          defaultClassNames.month_caption
-        ),
-        dropdowns: cn(
-          "flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium",
-          defaultClassNames.dropdowns
-        ),
+        month_caption: cn("flex h-(--cell-size) items-center", defaultClassNames.month_caption),
+        dropdowns: cn("flex items-center gap-1.5 text-sm font-medium", defaultClassNames.dropdowns),
         dropdown_root: cn(
           "relative rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
           defaultClassNames.dropdown_root
